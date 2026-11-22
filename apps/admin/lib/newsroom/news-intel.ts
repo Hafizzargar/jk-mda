@@ -21,11 +21,18 @@ export interface NewsIntelItem {
 }
 
 export const OFFICIAL_NEWS_FEEDS = [
-  { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2' },
+  // --- Priority 1: Leading Jammu & Kashmir Regional Platforms ---
+  { name: 'Greater Kashmir', url: 'https://www.greaterkashmir.com/feed/' },
+  { name: 'Daily Excelsior', url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name: 'Kashmir Observer', url: 'https://kashmirobserver.net/feed/' },
+  { name: 'Kashmir Life', url: 'https://kashmirlife.net/feed/' },
+  { name: 'Rising Kashmir', url: 'https://risingkashmir.com/feed/' },
+
+  // --- Priority 2: Official Regional & National Desks ---
   { name: 'AIR News Regional', url: 'https://www.newsonair.gov.in/feed/' },
+  { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2' },
   { name: 'DD News National', url: 'https://ddnews.gov.in/en/feed/' },
   { name: 'The Hindu National', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
-  { name: 'Greater Kashmir RSS', url: 'https://www.greaterkashmir.com/feed/' },
 ];
 
 export const FALLBACK_FREE_MODELS = [
