@@ -235,7 +235,7 @@ export default function AIDraftsApprovalPage() {
             </span>
           </div>
           <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Regional stories collected from Daily Excelsior, Greater Kashmir, Kashmir Observer and official wires, waiting for editorial sign-off.
+            Autonomous surveillance from Greater Kashmir, Daily Excelsior, Al Jazeera, Kashmir Observer &amp; verified wires awaiting editorial sign-off.
           </p>
         </div>
 

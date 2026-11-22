@@ -33,6 +33,10 @@ export const OFFICIAL_NEWS_FEEDS = [
   { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2' },
   { name: 'DD News National', url: 'https://ddnews.gov.in/en/feed/' },
   { name: 'The Hindu National', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
+
+  // --- Priority 3: International & Global Desks ---
+  { name: 'Al Jazeera International', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
+  { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
 ];
 
 export const FALLBACK_FREE_MODELS = [
