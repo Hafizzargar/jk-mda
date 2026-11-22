@@ -2181,20 +2181,23 @@ export default function YouTubeMonitorPage() {
                       ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-bold'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
+                  title="Manual Review Mode: Stories wait in queue for your review"
                 >
-                  Manual
+                  ✋ Manual Review
                 </button>
                 <button
                   type="button"
                   onClick={() => !autoPublishEnabled && handleToggleAutoPublish(true)}
                   disabled={isTogglingAutoPublish}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50 flex items-center gap-1 ${
                     autoPublishEnabled
                       ? 'bg-emerald-600 text-white shadow-2xs font-bold'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
+                  title="Auto-Approve Mode: Automatically approve and publish stories live when you are offline or away"
                 >
-                  Auto ({autoPublishDelayMinutes}m)
+                  <span>⚡</span>
+                  <span>Auto-Approve ({autoPublishDelayMinutes}m)</span>
                 </button>
               </div>
             </div>

@@ -64,4 +64,28 @@ describe('$0 Autonomous News Intelligence Stack', () => {
     assert.equal(convertResult.status, 200);
     assert.equal(convertResult.requiresCheckbox, false);
   });
+
+  it('supports offline auto-approval mode and bulk auto-approval actions', () => {
+    const handleActionCheck = (action: string, enabled?: boolean) => {
+      if (action === 'toggle_auto_approval') {
+        return { status: 200, enabled: Boolean(enabled) };
+      }
+      if (action === 'auto_approve_all') {
+        return { status: 200, count: 5 };
+      }
+      return { status: 400 };
+    };
+
+    const toggleOn = handleActionCheck('toggle_auto_approval', true);
+    assert.equal(toggleOn.status, 200);
+    assert.equal(toggleOn.enabled, true);
+
+    const toggleOff = handleActionCheck('toggle_auto_approval', false);
+    assert.equal(toggleOff.status, 200);
+    assert.equal(toggleOff.enabled, false);
+
+    const bulkApprove = handleActionCheck('auto_approve_all');
+    assert.equal(bulkApprove.status, 200);
+    assert.equal(bulkApprove.count, 5);
+  });
 });

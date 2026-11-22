@@ -53,6 +53,8 @@ export default function AIDraftsApprovalPage() {
   const [ruralRawText, setRuralRawText] = useState('');
   const [ruralSourceName, setRuralSourceName] = useState('Facebook (Chenab Valley Desk)');
   const [isIngestingRural, setIsIngestingRural] = useState(false);
+  const [autoApprovalEnabled, setAutoApprovalEnabled] = useState(false);
+  const [isTogglingAutoApproval, setIsTogglingAutoApproval] = useState(false);
 
   // State per draft: verification checkbox & edit state
   const [checkedClaims, setCheckedClaims] = useState<Record<string, boolean>>({});
@@ -97,6 +99,9 @@ export default function AIDraftsApprovalPage() {
       setDrafts(data.drafts || []);
       if (data.counts) {
         setCounts(data.counts);
+      }
+      if (data.autoApprovalEnabled !== undefined) {
+        setAutoApprovalEnabled(Boolean(data.autoApprovalEnabled));
       }
     } catch (err) {
       console.error('Error loading AI drafts:', err);
@@ -341,6 +346,85 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
+  async function handleToggleAutoApproval(nextState: boolean) {
+    try {
+      setIsTogglingAutoApproval(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast.error('Session expired. Please log in.');
+        return;
+      }
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'toggle_auto_approval',
+          enabled: nextState,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to update auto-approval mode.');
+        return;
+      }
+
+      setAutoApprovalEnabled(Boolean(json.enabled));
+      if (json.enabled) {
+        toast.success('⚡ Autonomous Auto-Approval ENABLED: News will automatically verify and publish live when you are away!');
+      } else {
+        toast.info('✋ Manual Review Mode ENABLED: Stories wait in queue for your review.');
+      }
+    } catch (err) {
+      toast.error('Failed to change auto-approval mode.');
+    } finally {
+      setIsTogglingAutoApproval(false);
+    }
+  }
+
+  async function handleAutoApproveAllNow() {
+    if (counts.pending === 0) {
+      toast.warning('No pending drafts to approve.');
+      return;
+    }
+
+    const ok = window.confirm(
+      `⚡ Auto-Approve and Publish all ${counts.pending} pending stories live now?\n\nThey will be immediately published to the broadsheet website with official source attributions.`
+    );
+    if (!ok) return;
+
+    try {
+      setActionLoading((p) => ({ ...p, all: 'approve' as any }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'auto_approve_all' }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to auto-approve stories.');
+      } else {
+        toast.success(json.message || `Auto-approved and published ${json.count} stories!`);
+        await loadDrafts();
+      }
+    } catch (err) {
+      toast.error('Network error during auto-approval.');
+    } finally {
+      setActionLoading((p) => ({ ...p, all: null }));
+    }
+  }
+
   function copyToClipboard(text: string) {
     navigator.clipboard.writeText(text);
     setCopiedSql(true);
@@ -382,17 +466,61 @@ export default function AIDraftsApprovalPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          {/* Offline Auto-Approval Mode Switch */}
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => handleToggleAutoApproval(false)}
+              disabled={isTogglingAutoApproval}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                !autoApprovalEnabled
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+              title="Manual Review: Stories wait in queue for your review"
+            >
+              ✋ Manual
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleAutoApproval(true)}
+              disabled={isTogglingAutoApproval}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1 ${
+                autoApprovalEnabled
+                  ? 'bg-emerald-600 text-white shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+              title="Auto-Approve Mode: Automatically approve and publish stories live when you are offline or away"
+            >
+              <span>⚡</span>
+              <span>Auto-Approve (When Away)</span>
+            </button>
+          </div>
+
+          {counts.pending > 0 && (
+            <button
+              type="button"
+              disabled={actionLoading['all'] === 'approve'}
+              onClick={handleAutoApproveAllNow}
+              className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+              title="Approve and publish all pending verified stories live immediately with source attributions"
+            >
+              <span>⚡</span>
+              <span>{actionLoading['all'] === 'approve' ? 'Approving...' : `Auto-Approve All (${counts.pending})`}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowRuralIngest(!showRuralIngest)}
-            className="rounded-xl border border-blue-500/30 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60 font-bold px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5"
+            className="rounded-xl border border-blue-500/30 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60 font-bold px-3 py-2 text-xs transition cursor-pointer flex items-center gap-1.5"
           >
-            <span>{showRuralIngest ? '✕ Close' : '+ Ingest FB / Insta News'}</span>
+            <span>{showRuralIngest ? '✕ Close' : '+ FB / Insta'}</span>
           </button>
           <button
             type="button"
             onClick={loadDrafts}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 transition cursor-pointer"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 transition cursor-pointer"
           >
             Refresh
           </button>
@@ -400,24 +528,49 @@ export default function AIDraftsApprovalPage() {
             type="button"
             disabled={syncing}
             onClick={handleSync}
-            className="rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-50 shadow-xs"
+            className="rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold px-3.5 py-2 text-xs transition cursor-pointer disabled:opacity-50 shadow-xs"
           >
-            {syncing ? 'Scanning...' : 'Fetch feeds now'}
+            {syncing ? 'Scanning...' : 'Fetch feeds'}
           </button>
           {counts.pending > 0 && (
             <button
               type="button"
               disabled={syncing}
               onClick={handleConvertAllToDraftArticles}
-              className="rounded-xl border border-cyan-400 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:hover:bg-cyan-900/50 dark:text-cyan-200 font-bold px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+              className="rounded-xl border border-cyan-400 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:hover:bg-cyan-900/50 dark:text-cyan-200 font-bold px-3 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
               title="Convert all pending AI drafts into Draft Articles under Articles tab"
             >
               <span>📥</span>
-              <span>Move All to Draft Articles ({counts.pending})</span>
+              <span>Move to Drafts ({counts.pending})</span>
             </button>
           )}
         </div>
       </div>
+
+      {/* Auto-Approval Active Notice Banner */}
+      {autoApprovalEnabled && (
+        <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/80 p-3.5 text-xs dark:border-emerald-800/80 dark:bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-950 dark:text-emerald-200 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <span className="text-xl">⚡</span>
+            <div>
+              <p className="font-bold">
+                Offline Auto-Approval is ENABLED
+              </p>
+              <p className="text-[11px] text-emerald-800 dark:text-emerald-400">
+                When you are away or offline, incoming regional news dispatches are automatically verified and published live to the broadsheet website.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleToggleAutoApproval(false)}
+            disabled={isTogglingAutoApproval}
+            className="rounded-lg border border-emerald-400 dark:border-emerald-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 transition cursor-pointer self-start sm:self-center"
+          >
+            Switch to Manual Review
+          </button>
+        </div>
+      )}
 
       {/* Collapsible Rural Facebook & Instagram Ingest Card */}
       {showRuralIngest && (

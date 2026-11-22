@@ -209,6 +209,22 @@ export async function runNewsIntel() {
   let made = 0;
   const MAX_PER_RUN = 5;
 
+  // Check if offline auto-approval mode is enabled in site_settings
+  let autoPublishEnabled = false;
+  try {
+    const { data: stRow } = await sb
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'newsroom_auto_pilot')
+      .maybeSingle();
+    autoPublishEnabled = Boolean(stRow?.value?.auto_publish_enabled);
+    if (autoPublishEnabled) {
+      console.log('⚡ [NewsIntel] Autonomous Auto-Approval Mode is ENABLED. New verified dispatches will be published live!');
+    }
+  } catch (err) {
+    console.warn('[NewsIntel] Could not query auto_publish_enabled:', err?.message);
+  }
+
   // Pre-fetch recent articles and drafts to build an in-memory cross-feed deduplication registry
   const recentKnownTitles = [];
   try {
@@ -393,6 +409,41 @@ Text: ${rawSnippet || title}`;
         claims: Array.isArray(parsedAi.claims) ? parsedAi.claims : [],
         status: 'pending',
       };
+
+      // If Auto-Approval (Offline Mode) is enabled, publish directly to articles
+      if (autoPublishEnabled) {
+        try {
+          const rawCat = parsedAi.category || 'Local News';
+          const cleanSlug = `${cleanEnglishHeadline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
+          const datelineHeader = parsedAi.district ? `${String(parsedAi.district).toUpperCase()} DESK` : 'REGIONAL BUREAU';
+          const formattedDate = pubDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+          const sourceBlock = `\n\n---\n> **Reported & Filed by:** KJCPL Ground Bureau (${datelineHeader})${formattedDate ? ` • ${formattedDate}` : ''}  \n> *Source: ${feed.name}*`;
+          const fullContent = `${parsedAi.summary || cleanEnglishHeadline}${sourceBlock}`;
+          const nowIso = new Date().toISOString();
+
+          const { data: liveArticle, error: liveArtErr } = await sb.from('articles').insert({
+            title: cleanEnglishHeadline.slice(0, 250),
+            slug: cleanSlug,
+            excerpt: (parsedAi.summary || cleanEnglishHeadline).slice(0, 400),
+            content: fullContent,
+            category: rawCat,
+            district: parsedAi.district ? String(parsedAi.district).toLowerCase() : null,
+            status: 'published',
+            published_at: nowIso,
+            author_display_name: 'KJCPL Ground Bureau',
+            source_name: feed.name,
+            source_url: link,
+          }).select('id').single();
+
+          if (!liveArtErr && liveArticle) {
+            insertPayload.status = 'approved';
+            insertPayload.reviewed_by = 'Autonomous Auto-Approve AI (Offline Mode)';
+            console.log(`  ⚡ Auto-Approved & Published Live to Website: "${cleanEnglishHeadline.slice(0, 60)}..." (Article ID: ${liveArticle.id})`);
+          }
+        } catch (autoErr) {
+          console.warn('  Auto-publish execution warning:', autoErr?.message);
+        }
+      }
 
       const { data: inserted, error: insErr } = await sb
         .from('ai_drafts')

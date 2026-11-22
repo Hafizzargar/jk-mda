@@ -97,8 +97,18 @@ export async function GET(request: Request) {
       .select('id', { count: 'exact', head: true })
       .eq('status', 'rejected');
 
+    // Get site_settings for auto_approval_enabled
+    const { data: settingsRow } = await service
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'newsroom_auto_pilot')
+      .maybeSingle();
+
+    const autoApprovalEnabled = Boolean(settingsRow?.value?.auto_publish_enabled);
+
     return Response.json({
       tableReady: true,
+      autoApprovalEnabled,
       drafts: drafts || [],
       counts: {
         pending: pendingCount || 0,
@@ -143,6 +153,194 @@ export async function POST(request: Request) {
 
     const reviewerName =
       profileRecord?.display_name?.trim() || user.email?.split('@')[0] || 'KJCPL Editor';
+
+    // Sub-action: Toggle Offline Auto-Approval Mode in site_settings
+    if (action === 'toggle_auto_approval') {
+      const enabled = Boolean(body.enabled);
+      const { data: existing } = await service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+
+      const mergedValue = {
+        ...(existing?.value || {}),
+        auto_publish_enabled: enabled,
+      };
+
+      await service.from('site_settings').upsert({
+        key: 'newsroom_auto_pilot',
+        value: mergedValue,
+        description: 'Newsroom YouTube Autonomous Surveillance Auto-Pilot schedule configuration, beat quotas and auto-publish',
+        updated_at: new Date().toISOString(),
+        updated_by: profile.id,
+      });
+
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: enabled ? 'ai_drafts.auto_approval_enabled' : 'ai_drafts.auto_approval_disabled',
+        target_type: 'site_settings',
+        result: 'success',
+        details: { reviewer_name: reviewerName, enabled },
+        ...auth.auditContext,
+      });
+
+      return Response.json({
+        success: true,
+        enabled,
+        message: enabled
+          ? '⚡ Autonomous Auto-Approval ENABLED: Regional stories will be verified and automatically published live when you are away from the newsroom.'
+          : '✋ Manual Review Mode ENABLED: Stories wait in queue for your manual review and approval before going live.',
+      });
+    }
+
+    // Sub-action: Auto-Approve and Publish ALL Pending Drafts Immediately
+    if (action === 'auto_approve_all') {
+      const { data: pendingDrafts, error: fetchAllErr } = await service
+        .from('ai_drafts')
+        .select('*')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (fetchAllErr || !pendingDrafts || pendingDrafts.length === 0) {
+        return Response.json({
+          success: true,
+          count: 0,
+          message: 'No pending AI drafts found to approve.',
+        });
+      }
+
+      let approvedCount = 0;
+      for (const d of pendingDrafts) {
+        try {
+          let title = (d.source_title || '').trim();
+          const hasNonLatin = /[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(title);
+          let origTitle: string | null = null;
+          if (hasNonLatin) {
+            origTitle = title;
+            if (d.summary && !/[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(d.summary)) {
+              const firstSent = d.summary.split(/[.?!]\s+/)[0]?.trim();
+              title = firstSent && firstSent.length >= 15 ? firstSent : 'National News Dispatch';
+            } else {
+              title = 'National News Bureau Dispatch';
+            }
+          }
+
+          const summary = (d.summary || '').trim();
+          const rawCat = d.category || 'National';
+          const canonicalCat = getCanonicalCategory(rawCat);
+
+          const { data: catRecord } = await service
+            .from('categories')
+            .select('id')
+            .eq('slug', canonicalCat.slug)
+            .maybeSingle();
+
+          const formattedDate = d.published_at
+            ? new Date(d.published_at).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })
+            : '';
+
+          const datelineHeader = d.district
+            ? `${d.district.toUpperCase()} DESK`
+            : 'REGIONAL BUREAU';
+
+          const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
+            formattedDate ? ` • ${formattedDate}` : ''
+          }  \n> *Source: ${d.source_name || 'Regional Wire'}*`;
+
+          const fullContent = `${summary}${sourceBlock}`;
+          const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${approvedCount}`;
+          const nowIso = new Date().toISOString();
+
+          const { data: newArt, error: insErr } = await service
+            .from('articles')
+            .insert({
+              title: title.slice(0, 250),
+              slug,
+              excerpt: summary.slice(0, 400),
+              content: fullContent,
+              category: canonicalCat.name,
+              category_id: catRecord?.id || null,
+              district: d.district ? String(d.district).toLowerCase() : null,
+              status: 'published',
+              published_at: nowIso,
+              published_by: user.id,
+              author_id: profile.id,
+              author_display_name: reviewerName || 'KJCPL Ground Bureau',
+              source_name: d.source_name || null,
+              source_url: d.source_url || null,
+            })
+            .select()
+            .single();
+
+          if (!insErr && newArt) {
+            await service.from('article_versions').insert({
+              article_id: newArt.id,
+              version_number: 1,
+              title: title.slice(0, 250),
+              excerpt: summary.slice(0, 400),
+              content: fullContent,
+              edited_by: profile.id,
+            });
+
+            if (d.summary_hi) {
+              await service.from('article_translations').insert({
+                article_id: newArt.id,
+                language_code: 'hi',
+                title: (origTitle || title).slice(0, 250),
+                excerpt: String(d.summary_hi).trim().slice(0, 400),
+                content: `${d.summary_hi}\n\n---\n> **रिपोर्टिंग:** ${reviewerName || 'केजेसीपीएल ग्राउंड ब्यूरो'} (${datelineHeader})`,
+                status: 'published',
+                published_at: nowIso,
+                published_by: user.id,
+              });
+            }
+
+            if (d.summary_ur) {
+              await service.from('article_translations').insert({
+                article_id: newArt.id,
+                language_code: 'ur',
+                title: title.slice(0, 250),
+                excerpt: String(d.summary_ur).trim().slice(0, 400),
+                content: `${d.summary_ur}\n\n---\n> **رپورٹنگ:** ${reviewerName || 'کے جے سی پی ایل گراؤنڈ بیورو'} (${datelineHeader})`,
+                status: 'published',
+                published_at: nowIso,
+                published_by: user.id,
+              });
+            }
+
+            await service
+              .from('ai_drafts')
+              .update({ status: 'approved', reviewed_by: reviewerName || 'Autonomous Auto-Approve AI' })
+              .eq('id', d.id);
+
+            approvedCount++;
+          }
+        } catch (e) {
+          console.error('Failed to auto-approve draft', d.id, e);
+        }
+      }
+
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_drafts.batch_auto_approved',
+        target_type: 'article',
+        result: 'success',
+        details: { count: approvedCount, reviewer_name: reviewerName },
+        ...auth.auditContext,
+      });
+
+      return Response.json({
+        success: true,
+        count: approvedCount,
+        message: `Auto-approved and published ${approvedCount} stories live with source attributions!`,
+      });
+    }
 
     // Sub-action: Convert ALL pending AI drafts into Draft Articles in one click
     if (action === 'convert_all_to_drafts') {
