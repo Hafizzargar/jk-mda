@@ -206,6 +206,8 @@ export default function AIDraftsApprovalPage() {
     setTimeout(() => setCopiedSql(false), 3000);
   }
 
+  const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
+
   const filteredDrafts = drafts.filter((d) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -217,52 +219,42 @@ export default function AIDraftsApprovalPage() {
     );
   });
 
+  const activeDraft = filteredDrafts.find((d) => d.id === selectedDraftId) || filteredDrafts[0] || null;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 dark:border-slate-800/80 pb-6">
         <div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400 border border-purple-500/20">
-              <span className="text-xl">🛰️</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                  AI Editorial Dispatches
-                </h1>
-                <span className="rounded-full bg-purple-100 dark:bg-purple-950/70 border border-purple-300/40 dark:border-purple-800/50 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 dark:text-purple-300">
-                  Radar Feed
-                </span>
-              </div>
-              <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Autonomous regional surveillance from Daily Excelsior, Greater Kashmir, Kashmir Observer &amp; official wires awaiting editorial sign-off.
-              </p>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+              AI Editorial Dispatches
+            </h1>
+            <span className="rounded-full bg-purple-900/40 text-purple-300 border border-purple-700/50 px-2.5 py-0.5 text-xs font-semibold">
+              Radar Feed
+            </span>
           </div>
+          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            Regional stories collected from Daily Excelsior, Greater Kashmir, Kashmir Observer and official wires, waiting for editorial sign-off.
+          </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-center">
-          <Button
-            variant="primary"
-            size="md"
-            icon={syncing ? '⏳' : '⚡'}
-            isLoading={syncing}
-            onClick={handleSync}
-            className="!rounded-xl font-bold shadow-xs hover:shadow-purple-500/10"
-          >
-            {syncing ? 'Scanning Feeds...' : 'Fetch Feeds Now'}
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="md"
-            icon="🔄"
+          <button
+            type="button"
             onClick={loadDrafts}
-            className="!rounded-xl border-slate-200 dark:border-slate-800 dark:bg-slate-900"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 transition cursor-pointer"
           >
             Refresh
-          </Button>
+          </button>
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={handleSync}
+            className="rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-50 shadow-xs"
+          >
+            {syncing ? 'Scanning...' : 'Fetch feeds now'}
+          </button>
         </div>
       </div>
 
@@ -305,93 +297,76 @@ export default function AIDraftsApprovalPage() {
         </div>
       )}
 
-      {/* Tabs & Search Filter Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-slate-900/50 backdrop-blur-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Sub-header / Filter Pills + Search */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('pending')}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'pending'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/50'
+                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
             }`}
           >
-            <span>⏳ Pending Review</span>
-            <span className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
-              activeTab === 'pending' ? 'bg-amber-600/60 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}>
-              {counts.pending}
-            </span>
+            <span>Pending review</span>
+            <span className="font-mono text-xs">{counts.pending}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('approved')}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'approved'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/50'
+                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
             }`}
           >
-            <span>✓ Approved</span>
-            <span className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
-              activeTab === 'approved' ? 'bg-emerald-700/60 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}>
-              {counts.approved}
-            </span>
+            <span>Approved</span>
+            <span className="font-mono text-xs">{counts.approved}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('rejected')}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'rejected'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/50'
+                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
             }`}
           >
-            <span>✕ Rejected</span>
-            <span className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
-              activeTab === 'rejected' ? 'bg-rose-700/60 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}>
-              {counts.rejected}
-            </span>
+            <span>Rejected</span>
+            <span className="font-mono text-xs">{counts.rejected}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'all'
-                ? 'bg-slate-800 text-white dark:bg-slate-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/50'
+                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
             }`}
           >
-            <span>All Wires</span>
-            <span className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
-              activeTab === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}>
-              {counts.total}
-            </span>
+            <span>All wires</span>
+            <span className="font-mono text-xs">{counts.total}</span>
           </button>
         </div>
 
         {/* Search */}
         <div className="relative w-full sm:w-80">
-          <span className="absolute left-3 top-2.5 text-xs text-slate-400">🔍</span>
           <input
             type="text"
             placeholder="Search stories, sources, topics..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-8 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden dark:border-slate-800 dark:bg-slate-900 dark:text-white transition"
+            className="w-full rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden transition"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              className="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
             >
               ✕
             </button>
@@ -399,332 +374,313 @@ export default function AIDraftsApprovalPage() {
         </div>
       </div>
 
-      {/* Main Drafts List */}
-      <div className="space-y-4">
-        {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-16 text-center text-sm font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-900/60">
-            <span className="text-2xl block mb-2 animate-spin">⏳</span>
-            Loading AI editorial dispatches...
-          </div>
-        ) : filteredDrafts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-16 text-center dark:border-slate-800 dark:bg-slate-900/30">
-            <span className="mb-3 block text-3xl">✨</span>
-            <p className="text-base font-bold text-slate-700 dark:text-slate-300">
-              No {activeTab} dispatches found.
-            </p>
-            <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-              Click &quot;Fetch Feeds Now&quot; above or wait for the cloud background scanner to pull fresh dispatches from Greater Kashmir, Daily Excelsior, and Kashmir Observer.
-            </p>
-          </div>
-        ) : (
-          filteredDrafts.map((draft) => {
-            const isEditing = editingDraftId === draft.id;
-            const currentTitle = editedTitles[draft.id] !== undefined ? editedTitles[draft.id] : draft.source_title;
-            const currentSummary = editedSummaries[draft.id] !== undefined ? editedSummaries[draft.id] : draft.summary;
-            const isChecked = Boolean(checkedClaims[draft.id]);
-            const langTab = activeLangTab[draft.id] || 'en';
-            const approving = actionLoading[draft.id] === 'approve';
-            const rejecting = actionLoading[draft.id] === 'reject';
+      {/* Master-Detail Split Layout */}
+      {loading ? (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-16 text-center text-sm font-semibold text-slate-400">
+          <span className="text-2xl block mb-2 animate-spin">⏳</span>
+          Loading AI editorial dispatches...
+        </div>
+      ) : filteredDrafts.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-16 text-center">
+          <span className="mb-3 block text-3xl">✨</span>
+          <p className="text-base font-bold text-slate-300">
+            No {activeTab} dispatches found.
+          </p>
+          <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
+            Click &quot;Fetch feeds now&quot; above or wait for the cloud background scanner to pull fresh dispatches from regional wires.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Column: Master Queue List */}
+          <div className="lg:col-span-5 xl:col-span-4 space-y-3 max-h-[82vh] overflow-y-auto pr-1">
+            {filteredDrafts.map((draft) => {
+              const isSelected = activeDraft?.id === draft.id;
+              const formattedDate = draft.published_at
+                ? new Date(draft.published_at).toLocaleString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
+                  })
+                : 'Recent';
 
-            return (
-              <div
-                key={draft.id}
-                className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-all hover:border-slate-300 dark:border-slate-800/90 dark:bg-slate-900/70 dark:hover:border-slate-700/80 shadow-2xs"
-              >
-                {/* Card Top Metadata Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3 dark:border-slate-800/60 dark:bg-slate-950/40">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50">
-                      <span>✍️</span>
-                      <span>KJCPL Ground Bureau</span>
+              return (
+                <div
+                  key={draft.id}
+                  onClick={() => setSelectedDraftId(draft.id)}
+                  className={`group relative rounded-xl p-4 transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-l-4 border-l-cyan-400 border border-cyan-500/30 bg-slate-900/90 shadow-md ring-1 ring-cyan-500/20'
+                      : 'border border-slate-800/80 bg-slate-900/40 hover:bg-slate-900/70 hover:border-slate-700/80'
+                  }`}
+                >
+                  {/* Top row: Source, Topic, Date */}
+                  <div className="flex items-center gap-2 mb-2 text-[11px] flex-wrap">
+                    <span className="rounded-md bg-purple-900/50 text-purple-300 border border-purple-700/40 px-2 py-0.5 font-semibold">
+                      {draft.source_name}
                     </span>
-
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:bg-slate-800/70 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/50" title={`Field Wire: ${draft.source_name}`}>
-                      <span>📡 Wire:</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">{draft.source_name}</span>
-                    </span>
-
                     {draft.category && (
-                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
+                      <span className="rounded-md bg-slate-800 text-slate-300 border border-slate-700/60 px-2 py-0.5 font-medium">
                         {draft.category}
                       </span>
                     )}
-
-                    {draft.district && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/50">
-                        <span>📍</span>
-                        <span className="capitalize">{draft.district}</span>
-                      </span>
-                    )}
-
-                    <span className="text-xs text-slate-400 dark:text-slate-500 pl-1">
-                      {draft.published_at ? new Date(draft.published_at).toLocaleString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      }) : 'Recent'}
+                    <span className="text-slate-400 font-mono text-[10px] ml-auto">
+                      {formattedDate}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <a
-                      href={draft.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 transition"
-                    >
-                      <span>View Source</span>
-                      <span>↗</span>
-                    </a>
+                  {/* Headline */}
+                  <h3
+                    className={`text-xs font-bold line-clamp-2 leading-snug transition-colors ${
+                      isSelected ? 'text-white' : 'text-slate-300 group-hover:text-white'
+                    }`}
+                  >
+                    {editedTitles[draft.id] !== undefined ? editedTitles[draft.id] : draft.source_title}
+                  </h3>
+                </div>
+              );
+            })}
+          </div>
 
-                    {draft.status === 'pending' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isEditing) {
-                            setEditingDraftId(null);
-                          } else {
-                            setEditingDraftId(draft.id);
-                            setEditedTitles((p) => ({ ...p, [draft.id]: draft.source_title }));
-                            setEditedSummaries((p) => ({ ...p, [draft.id]: draft.summary }));
-                          }
-                        }}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer transition"
-                      >
-                        {isEditing ? 'Cancel Edit' : 'Edit Text ✎'}
-                      </button>
-                    )}
-                  </div>
+          {/* Right Column: Detail Reader & Review Workbench */}
+          {activeDraft && (
+            <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-slate-800/90 bg-slate-900/70 p-6 space-y-5 shadow-xl">
+              {/* Top Row: Meta Tags & View Source */}
+              <div className="flex items-center justify-between gap-3 flex-wrap border-b border-slate-800/80 pb-4">
+                <div className="flex items-center gap-2 flex-wrap text-xs">
+                  <span className="rounded-lg bg-purple-900/50 text-purple-300 border border-purple-700/50 px-2.5 py-1 font-semibold text-xs">
+                    {activeDraft.source_name}
+                  </span>
+                  {activeDraft.category && (
+                    <span className="rounded-lg bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-1 font-medium text-xs">
+                      {activeDraft.category}
+                    </span>
+                  )}
+                  {activeDraft.district && (
+                    <span className="rounded-lg bg-indigo-950/60 text-indigo-300 border border-indigo-800/50 px-2.5 py-1 font-medium text-xs">
+                      📍 {activeDraft.district}
+                    </span>
+                  )}
+                  <span className="text-slate-400 text-xs font-mono">
+                    {activeDraft.published_at
+                      ? new Date(activeDraft.published_at).toLocaleString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: true,
+                        })
+                      : 'Recent'}
+                  </span>
                 </div>
 
-                {/* Card Content */}
-                <div className="p-5 sm:p-6 space-y-4">
-                  {/* Headline */}
-                  {isEditing ? (
-                    <div>
-                      <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">
-                        Headline:
-                      </label>
-                      <input
-                        type="text"
-                        value={currentTitle}
-                        onChange={(e) =>
-                          setEditedTitles((p) => ({ ...p, [draft.id]: e.target.value }))
+                {activeDraft.source_url && (
+                  <a
+                    href={activeDraft.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition"
+                  >
+                    <span>View source</span>
+                    <span>↗</span>
+                  </a>
+                )}
+              </div>
+
+              {/* Big Headline */}
+              {editingDraftId === activeDraft.id ? (
+                <div>
+                  <label className="text-xs font-bold text-slate-400 block mb-1.5">Edit Headline:</label>
+                  <input
+                    type="text"
+                    value={
+                      editedTitles[activeDraft.id] !== undefined
+                        ? editedTitles[activeDraft.id]
+                        : activeDraft.source_title
+                    }
+                    onChange={(e) =>
+                      setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-base font-bold text-white focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden"
+                  />
+                </div>
+              ) : (
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-snug">
+                  {editedTitles[activeDraft.id] !== undefined
+                    ? editedTitles[activeDraft.id]
+                    : activeDraft.source_title}
+                </h2>
+              )}
+
+              {/* Language Switcher Bar */}
+              <div className="flex items-center gap-1 rounded-xl bg-slate-950/80 p-1 border border-slate-800/80 w-fit">
+                <button
+                  type="button"
+                  onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'en' }))}
+                  className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                    (activeLangTab[activeDraft.id] || 'en') === 'en'
+                      ? 'bg-slate-800 text-white shadow-xs border border-slate-700'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  English
+                </button>
+                {activeDraft.summary_hi && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'hi' }))}
+                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                      activeLangTab[activeDraft.id] === 'hi'
+                        ? 'bg-orange-600 text-white shadow-xs'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    हिंदी (Hindi)
+                  </button>
+                )}
+                {activeDraft.summary_ur && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'ur' }))}
+                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                      activeLangTab[activeDraft.id] === 'ur'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    اردو (Urdu)
+                  </button>
+                )}
+              </div>
+
+              {/* Main Body Text Container */}
+              <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-4 sm:p-5">
+                {(activeLangTab[activeDraft.id] || 'en') === 'en' && (
+                  <>
+                    {editingDraftId === activeDraft.id ? (
+                      <textarea
+                        rows={8}
+                        value={
+                          editedSummaries[activeDraft.id] !== undefined
+                            ? editedSummaries[activeDraft.id]
+                            : activeDraft.summary
                         }
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base font-bold text-slate-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        onChange={(e) =>
+                          setEditedSummaries((p) => ({ ...p, [activeDraft.id]: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-sm text-white focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden leading-relaxed"
                       />
-                    </div>
-                  ) : (
-                    <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
-                      {currentTitle}
-                    </h2>
-                  )}
+                    ) : (
+                      <p className="text-sm leading-relaxed text-slate-200 whitespace-pre-line font-normal">
+                        {editedSummaries[activeDraft.id] !== undefined
+                          ? editedSummaries[activeDraft.id]
+                          : activeDraft.summary}
+                      </p>
+                    )}
+                  </>
+                )}
 
-                  {/* Language Selector Tabs */}
-                  <div className="space-y-3">
-                    <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/50">
-                      <button
-                        type="button"
-                        onClick={() => setActiveLangTab((p) => ({ ...p, [draft.id]: 'en' }))}
-                        className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                          langTab === 'en'
-                            ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-900 dark:text-white'
-                            : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                        }`}
-                      >
-                        English
-                      </button>
+                {activeLangTab[activeDraft.id] === 'hi' && (
+                  <p className="font-serif text-sm leading-relaxed text-slate-200 whitespace-pre-line">
+                    {activeDraft.summary_hi}
+                  </p>
+                )}
 
-                      {draft.summary_hi && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveLangTab((p) => ({ ...p, [draft.id]: 'hi' }))}
-                          className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                            langTab === 'hi'
-                              ? 'bg-orange-500 text-white shadow-2xs'
-                              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                          }`}
-                        >
-                          हिंदी (Hindi)
-                        </button>
-                      )}
-
-                      {draft.summary_ur && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveLangTab((p) => ({ ...p, [draft.id]: 'ur' }))}
-                          className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                            langTab === 'ur'
-                              ? 'bg-emerald-600 text-white shadow-2xs'
-                              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                          }`}
-                        >
-                          اردو (Urdu)
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Summary Card */}
-                    <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800/60 dark:bg-slate-950/30">
-                      {langTab === 'en' && (
-                        <div>
-                          {isEditing ? (
-                            <textarea
-                              rows={3}
-                              value={currentSummary}
-                              onChange={(e) =>
-                                setEditedSummaries((p) => ({ ...p, [draft.id]: e.target.value }))
-                              }
-                              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
-                            />
-                          ) : (
-                            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
-                              {currentSummary}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {langTab === 'hi' && (
-                        <div>
-                          <p className="font-serif text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                            {draft.summary_hi}
-                          </p>
-                          <span className="mt-2 block text-[11px] font-semibold text-orange-600 dark:text-orange-400">
-                            ✓ Bilingual editor verification recommended
-                          </span>
-                        </div>
-                      )}
-
-                      {langTab === 'ur' && (
-                        <div dir="rtl">
-                          <p className="font-serif text-base leading-relaxed text-slate-800 dark:text-slate-200">
-                            {draft.summary_ur}
-                          </p>
-                          <span className="mt-2 block text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            ✓ Bilingual editor verification recommended
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                {activeLangTab[activeDraft.id] === 'ur' && (
+                  <div dir="rtl">
+                    <p className="font-serif text-base leading-relaxed text-slate-200 whitespace-pre-line">
+                      {activeDraft.summary_ur}
+                    </p>
                   </div>
+                )}
+              </div>
 
-                  {/* Key Claims Box */}
-                  {draft.claims && Array.isArray(draft.claims) && draft.claims.length > 0 && (
-                    <div className="rounded-xl border border-purple-100/80 bg-purple-50/40 p-4 dark:border-purple-900/30 dark:bg-purple-950/15">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-purple-800 dark:text-purple-300 mb-2">
-                        <span>🔍</span>
-                        <span>Verified Factual Claims</span>
-                      </div>
-                      <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                        {draft.claims.map((claim, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="text-purple-500 font-bold">•</span>
-                            <span className="leading-normal">{claim}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+              {/* Verified Claims (if any) */}
+              {activeDraft.claims && Array.isArray(activeDraft.claims) && activeDraft.claims.length > 0 && (
+                <div className="rounded-xl border border-slate-800 bg-slate-950/30 p-3.5 space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-300 block">
+                    🔍 Verified Claims
+                  </span>
+                  <ul className="space-y-1 text-xs text-slate-300">
+                    {activeDraft.claims.map((c, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="text-purple-400 font-bold">•</span>
+                        <span>{c}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Action Buttons Row */}
+              <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-800/80">
+                {/* Verification Checkbox */}
+                {activeDraft.status === 'pending' ? (
+                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(checkedClaims[activeDraft.id])}
+                      onChange={(e) =>
+                        setCheckedClaims((p) => ({ ...p, [activeDraft.id]: e.target.checked }))
+                      }
+                      className="rounded border-slate-700 bg-slate-800 text-cyan-400 focus:ring-cyan-500 h-4 w-4 cursor-pointer"
+                    />
+                    <span className="font-medium text-slate-400">Verified factual claims</span>
+                  </label>
+                ) : (
+                  <div className="text-xs text-slate-400 font-mono">
+                    Status: <span className="font-bold uppercase text-emerald-400">{activeDraft.status}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2.5 ml-auto">
+                  {activeDraft.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={actionLoading[activeDraft.id] === 'reject'}
+                      onClick={() => handleReject(activeDraft.id)}
+                      className="rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-900/40 text-rose-400 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                    >
+                      {actionLoading[activeDraft.id] === 'reject' ? 'Rejecting...' : 'Reject'}
+                    </button>
                   )}
 
-                  {/* Tags */}
-                  {draft.tags && Array.isArray(draft.tags) && draft.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {draft.tags.map((tag, idx) => (
-                        <span
-                          key={idx}
-                          className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800/80 dark:text-slate-400 border border-slate-200/50 dark:border-slate-700/50"
-                        >
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
+                  {activeDraft.status === 'pending' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (editingDraftId === activeDraft.id) {
+                          setEditingDraftId(null);
+                        } else {
+                          setEditingDraftId(activeDraft.id);
+                          setEditedTitles((p) => ({ ...p, [activeDraft.id]: activeDraft.source_title }));
+                          setEditedSummaries((p) => ({ ...p, [activeDraft.id]: activeDraft.summary }));
+                        }
+                      }}
+                      className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 text-xs font-semibold transition cursor-pointer"
+                    >
+                      {editingDraftId === activeDraft.id ? 'Cancel edit' : 'Edit draft'}
+                    </button>
                   )}
 
-                  {/* Editorial Sign-off & Actions Bar */}
-                  {draft.status === 'pending' ? (
-                    <div className="border-t border-slate-100 pt-4 dark:border-slate-800/80 space-y-3">
-                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 transition hover:bg-slate-100/70 dark:border-slate-800/80 dark:bg-slate-950/40 dark:hover:bg-slate-950/80">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) =>
-                            setCheckedClaims((p) => ({ ...p, [draft.id]: e.target.checked }))
-                          }
-                          className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-purple-600 focus:ring-purple-500 dark:border-slate-700 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            I verified factual claims against the source article
-                          </span>
-                          <p className="mt-0.5 text-slate-500 dark:text-slate-400">
-                            Required editorial safeguard to guarantee reporting accuracy and prevent factual discrepancies.
-                          </p>
-                        </div>
-                      </label>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                        <div className="flex items-center gap-2.5">
-                          <Button
-                            variant="primary"
-                            size="md"
-                            icon="📰"
-                            disabled={!isChecked || approving}
-                            isLoading={approving}
-                            onClick={() => handleApprove(draft)}
-                            className="!rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-50"
-                          >
-                            Approve &amp; Publish Article
-                          </Button>
-
-                          {!isChecked && (
-                            <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
-                              <span>🔒</span>
-                              <span>Tick check to enable publish</span>
-                            </span>
-                          )}
-                        </div>
-
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          icon="✕"
-                          disabled={rejecting}
-                          isLoading={rejecting}
-                          onClick={() => handleReject(draft.id)}
-                          className="!rounded-xl"
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="border-t border-slate-100 pt-3 dark:border-slate-800/60">
-                      <div className="flex items-center justify-between text-xs text-slate-500">
-                        <span>
-                          Status:{' '}
-                          <strong
-                            className={
-                              draft.status === 'approved' ? 'text-emerald-500 font-bold' : 'text-rose-500 font-bold'
-                            }
-                          >
-                            {draft.status.toUpperCase()}
-                          </strong>
-                          {draft.reviewed_by ? ` by ${draft.reviewed_by}` : ''}
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-400">
-                          ID: {draft.id.slice(0, 8)}...
-                        </span>
-                      </div>
-                    </div>
+                  {activeDraft.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={!Boolean(checkedClaims[activeDraft.id]) || actionLoading[activeDraft.id] === 'approve'}
+                      onClick={() => handleApprove(activeDraft)}
+                      className="rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold px-5 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                    >
+                      {actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Approve and publish'}
+                    </button>
                   )}
                 </div>
               </div>
-            );
-          })
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
