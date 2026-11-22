@@ -114,7 +114,7 @@ export async function GET(request: Request) {
     // Proactively process any pending auto-publishes whose 5-min grace window elapsed
     await processPendingAutoPublishes(service).catch(() => null);
 
-    const [dailyStats, recentResult, autoPublishConfig, civicProblems, scanLogs] = await Promise.all([
+    const [dailyStats, recentResult, aiDraftsResult, autoPublishConfig, civicProblems, scanLogs] = await Promise.all([
       getDailyRegionalStats(service),
       service
         .from('articles')
@@ -122,10 +122,35 @@ export async function GET(request: Request) {
         .or('author_display_name.eq.KJCPL AI Discovery,author_display_name.eq.KJIN AI Discovery,status.eq.review')
         .order('created_at', { ascending: false })
         .limit(12),
+      service
+        .from('ai_drafts')
+        .select('id, source_title, status, category, district, created_at, source_name, source_url, summary')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(12),
       getAutoPublishConfig(service),
       getCivicProblemsDailyStatus(service).catch(() => null),
       getRecentScanLogs(service).catch(() => []),
     ]);
+
+    const mappedAiDrafts = (aiDraftsResult?.data || []).map((draft: any) => ({
+      id: draft.id,
+      title: draft.source_title,
+      slug: `ai-draft-${draft.id}`,
+      status: 'review',
+      category: draft.category || 'Local News',
+      district: draft.district,
+      created_at: draft.created_at,
+      source_name: draft.source_name || 'AI Cloud Radar',
+      source_url: draft.source_url,
+      summary: draft.summary,
+      isAiDraft: true,
+    }));
+
+    const combinedDiscoveries = [
+      ...mappedAiDrafts,
+      ...(recentResult?.data || []).filter((a: any) => !mappedAiDrafts.some((d: any) => d.id === a.id)),
+    ];
 
     return Response.json({
       success: true,
@@ -168,7 +193,7 @@ export async function GET(request: Request) {
         hoursSinceLastProblem: null,
         hoursUntilNextAllowed: 0,
       },
-      recentDiscoveries: recentResult.data || [],
+      recentDiscoveries: combinedDiscoveries,
       scanLogs: scanLogs || [],
     });
   } catch (error: any) {

@@ -239,6 +239,8 @@ export default function YouTubeMonitorPage() {
     created_at: string;
     source_name: string | null;
     source_url: string | null;
+    isAiDraft?: boolean;
+    summary?: string | null;
   }>>([]);
   const [autoPublishEnabled, setAutoPublishEnabled] = useState(false);
   const [autoPublishDelayMinutes, setAutoPublishDelayMinutes] = useState(5);
@@ -2319,17 +2321,37 @@ export default function YouTubeMonitorPage() {
                 Discovered Stories Queue ({discoveredArticles.length})
               </h2>
               <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
-                • Researched independently across Google News, local newspapers, PIB &amp; disaster portals
+                • Researched independently across Google News, regional wires, and rural Facebook desks
               </span>
             </div>
             <Link
-              href="/articles?status=review"
+              href="/newsroom/ai-drafts"
               className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 self-start sm:self-auto"
             >
               <span>Review Full Pending Queue ({discoveredArticles.length})</span>
               <span>→</span>
             </Link>
           </div>
+
+          {discoveredArticles.some((a) => a.isAiDraft) && (
+            <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-base">✨</span>
+                <p className="text-xs text-purple-900 dark:text-purple-200">
+                  <span className="font-bold">
+                    {discoveredArticles.filter((a) => a.isAiDraft).length} AI news drafts
+                  </span>{' '}
+                  synthesized by autonomous surveillance are ready for editorial review.
+                </p>
+              </div>
+              <Link
+                href="/newsroom/ai-drafts"
+                className="self-start sm:self-auto px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition shrink-0 cursor-pointer"
+              >
+                Go to Pending AI Drafts →
+              </Link>
+            </div>
+          )}
 
           {discoveredArticles.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500 space-y-2">
@@ -2392,6 +2414,10 @@ export default function YouTubeMonitorPage() {
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 animate-pulse">
                             ⏳ Auto-Queued
                           </span>
+                        ) : art.isAiDraft ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            ✨ AI Draft
+                          </span>
                         ) : (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                             ✋ Pending Approval
@@ -2400,7 +2426,7 @@ export default function YouTubeMonitorPage() {
                       </div>
 
                       <Link
-                        href={`/articles/${art.id}`}
+                        href={art.isAiDraft ? '/newsroom/ai-drafts' : `/articles/${art.id}`}
                         className="font-bold text-xs text-slate-900 dark:text-slate-100 hover:text-purple-600 dark:hover:text-purple-300 line-clamp-2 leading-snug"
                       >
                         {art.title}
@@ -2472,6 +2498,14 @@ export default function YouTubeMonitorPage() {
                         >
                           <span>View Live</span>
                           <span>↗</span>
+                        </Link>
+                      ) : art.isAiDraft ? (
+                        <Link
+                          href="/newsroom/ai-drafts"
+                          className="px-2.5 py-1 rounded-md bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] transition shrink-0 inline-flex items-center gap-1 shadow-2xs"
+                        >
+                          <span>Review Draft</span>
+                          <span>→</span>
                         </Link>
                       ) : (
                         <div className="flex items-center gap-1.5 shrink-0">
