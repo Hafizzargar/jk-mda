@@ -234,14 +234,6 @@ export async function POST(request: Request) {
         .eq('slug', canonicalCat.slug)
         .maybeSingle();
 
-      const claimsList = Array.isArray(draft.claims) ? draft.claims : [];
-      const claimsBlock =
-        claimsList.length > 0
-          ? `\n\n### Key Verified Facts & Data Points\n${claimsList
-              .map((c: string) => `- ${c}`)
-              .join('\n')}`
-          : '';
-
       const formattedDate = draft.published_at
         ? new Date(draft.published_at).toLocaleDateString('en-IN', {
             day: 'numeric',
@@ -258,7 +250,7 @@ export async function POST(request: Request) {
         formattedDate ? ` • ${formattedDate}` : ''
       }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
 
-      const fullContent = `${finalSummary}${claimsBlock}${sourceBlock}`;
+      const fullContent = `${finalSummary}${sourceBlock}`;
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
       const districtVal = body.district || draft.district || null;
 
@@ -276,8 +268,8 @@ export async function POST(request: Request) {
           status: 'draft',
           author_id: profile.id,
           author_display_name: reviewerName || 'KJCPL Ground Bureau',
-          source_name: draft.source_name,
-          source_url: draft.source_url,
+          source_name: null,
+          source_url: null,
         })
         .select()
         .single();

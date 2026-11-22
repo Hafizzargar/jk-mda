@@ -242,8 +242,9 @@ CRITICAL EDITORIAL RULES:
 2. MAGNETIC, ORIGINAL HEADLINE:
    - Formulate a 100% original, active, compelling headline written by KJCPL desk.
    - Do NOT just copy the source headline verbatim. Rewrite it using active voice, strong power verbs, and human significance.
-3. STRUCTURED 3-SENTENCE CANONICAL SUMMARY:
-   - Must begin immediately with an authoritative ALL-CAPS local dateline based on the district/region:
+3. IN-DEPTH, READER-FRIENDLY JOURNALISTIC REPORT:
+   - Write a rich, captivating 3-to-4 paragraph news report that readers find easy to understand, informative, and engaging (180-280 words).
+   - Paragraph 1 (The Breaking Lead): Must begin immediately with an authoritative ALL-CAPS local dateline based on the district/region:
      * Srinagar / Kashmir: "SRINAGAR — ..."
      * Anantnag / South Kashmir: "ANANTNAG — ..."
      * Baramulla / North Kashmir: "BARAMULLA — ..."
@@ -252,20 +253,22 @@ CRITICAL EDITORIAL RULES:
      * Ladakh: "LEH — ..." or "KARGIL — ..."
      * National / India: "NEW DELHI — ..."
      * International: "GLOBAL DESK — ..."
-   - Sentence 1: Lead with the dateline and core breaking development.
-   - Sentence 2: Concrete factual developments, numbers, official actions, or civic reality.
-   - Sentence 3: The forward outlook, ongoing inquiry, or what residents and authorities are monitoring next.
+     Deliver the core breaking development with immediacy, vivid clarity, and human interest.
+   - Paragraph 2 (Factual Depth & Official Action): Detail the concrete events, seized assets, numbers, legal provisions, or administrative orders in flowing, easy-to-read narrative prose.
+   - Paragraph 3 (Official Statements & Context): Incorporate statements or positions from authorities, police, or local officials explaining the rationale, legal background, or broader context.
+   - Paragraph 4 (Civic Outlook): Conclude with what happens next, ongoing inquiries, or what citizens and local communities should anticipate.
+   - Separate paragraphs cleanly with double newlines (\n\n). Do NOT produce raw bulleted lists or single-word fragments.
 4. MULTILINGUAL OUTPUT:
    - "summary_hi": Professional Hindi translation in Devanagari script with the matching Hindi dateline.
    - "summary_ur": Professional Urdu translation in Nastaliq script with the matching Urdu dateline.
 
 Return a valid JSON object with the exact keys:
 - "headline": Original, authoritative English news headline written by KJCPL desk.
-- "summary": 3-sentence original journalistic dispatch starting with the ALL-CAPS dateline.
+- "summary": The complete 3-to-4 paragraph captivating news dispatch with double newlines between paragraphs, starting with the ALL-CAPS dateline.
 - "category": One of Politics, Economy, Environment, Local News, Culture, Science, Transit, Health & Science, or Investigation.
 - "district": Primary district name (e.g. srinagar, doda, kishtwar, anantnag, baramulla, jammu, ramban, etc.), or null.
 - "tags": Array of 3 to 5 lowercase keyword strings.
-- "claims": Array of concrete factual statements extracted from the text.
+- "claims": Array of 3 to 5 complete, standalone factual sentences extracted from the text (never single words).
 - "summary_hi": Complete Hindi translation.
 - "summary_ur": Complete Urdu translation.
 

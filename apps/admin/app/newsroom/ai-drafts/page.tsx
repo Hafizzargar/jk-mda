@@ -579,7 +579,7 @@ export default function AIDraftsApprovalPage() {
                               className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
                             />
                           ) : (
-                            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
                               {currentSummary}
                             </p>
                           )}
