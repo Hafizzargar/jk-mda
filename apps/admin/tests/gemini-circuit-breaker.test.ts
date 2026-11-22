@@ -6,6 +6,8 @@ import {
   resetCircuitBreaker,
   getCircuitBreakerState,
   DEFAULT_CIRCUIT_BREAKER_STATE,
+  DEFAULT_GEMINI_COOLDOWN_MINUTES,
+  normalizeGeminiCooldownMinutes,
 } from '../lib/newsroom/gemini-circuit-breaker.ts';
 import { runAutonomousNewsDiscovery } from '../lib/newsroom/autonomous-discovery.ts';
 
@@ -51,6 +53,29 @@ function createMockSupabase(initialSetting: any = null) {
 }
 
 describe('P0: Gemini AI Circuit Breaker & 1-Hour Cooldown Architecture', () => {
+  it('uses the supported admin cooldown choices and a 20-minute default', () => {
+    assert.strictEqual(DEFAULT_GEMINI_COOLDOWN_MINUTES, 20);
+    assert.strictEqual(normalizeGeminiCooldownMinutes(10), 10);
+    assert.strictEqual(normalizeGeminiCooldownMinutes(20), 20);
+    assert.strictEqual(normalizeGeminiCooldownMinutes(30), 30);
+    assert.strictEqual(normalizeGeminiCooldownMinutes(60), 60);
+    assert.strictEqual(normalizeGeminiCooldownMinutes(15), 20);
+    assert.strictEqual(normalizeGeminiCooldownMinutes(undefined), 20);
+  });
+
+  it('trips for a configured 10-minute cooldown', async () => {
+    const mockSupabase = createMockSupabase();
+    const startedAt = Date.now();
+    const state = await tripCircuitBreaker(mockSupabase, {
+      beatId: 'chenab_valley',
+      cooldownMinutes: 10,
+    });
+    const durationMs = new Date(state.cooldown_until!).getTime() - startedAt;
+
+    assert.ok(durationMs > 9 * 60 * 1000 && durationMs <= 10 * 60 * 1000);
+    assert.strictEqual(state.pending_beat_id, 'chenab_valley');
+  });
+
   it('initial state is healthy and not in cooldown', async () => {
     const mockSupabase = createMockSupabase();
     await resetCircuitBreaker(mockSupabase);

@@ -3,13 +3,13 @@
  * 
  * Protects against quota exhaustion, 429 Too Many Requests, and resource exhaustion.
  * Enforces:
- * 1. Immediate circuit tripping on 429 / 503 quota exhaustion with 1-hour cooldown.
+ * 1. Immediate circuit tripping on 429 / 503 quota exhaustion with a configurable cooldown.
  * 2. State checkpointing in public.site_settings (key: 'gemini_circuit_breaker'):
  *    - Preserves pending_beat_id so discovery resumes seamlessly from the exact same beat.
  * 3. In-memory fast evaluation with database persistence.
  * 4. Automatic canary probing once cooldown expires:
  *    - If canary succeeds: circuit breaker auto-resets and normal flow resumes.
- *    - If canary fails with 429: circuit breaker extends cooldown by another 1 hour.
+ *    - If canary fails with 429: circuit breaker extends cooldown by the configured duration.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -22,6 +22,16 @@ export interface GeminiCircuitBreakerState {
   retry_count: number;
   last_failed_at: string | null;
   last_recovered_at: string | null;
+}
+
+export const DEFAULT_GEMINI_COOLDOWN_MINUTES = 20;
+export const GEMINI_COOLDOWN_OPTIONS = [10, 20, 30, 60] as const;
+
+export function normalizeGeminiCooldownMinutes(value: unknown): number {
+  const minutes = Number(value);
+  return GEMINI_COOLDOWN_OPTIONS.some((option) => option === minutes)
+    ? minutes
+    : DEFAULT_GEMINI_COOLDOWN_MINUTES;
 }
 
 export const DEFAULT_CIRCUIT_BREAKER_STATE: GeminiCircuitBreakerState = {
@@ -83,7 +93,7 @@ export async function getCircuitBreakerState(
 }
 
 /**
- * Checks whether Gemini is currently inside an active 1-hour cooldown.
+ * Checks whether Gemini is currently inside an active quota cooldown.
  */
 export async function isGeminiInCooldown(supabase?: SupabaseClient): Promise<{
   inCooldown: boolean;
@@ -134,20 +144,24 @@ export async function isGeminiInCooldown(supabase?: SupabaseClient): Promise<{
 }
 
 /**
- * Trips the circuit breaker: pauses Gemini calls for 1 hour (or specified duration)
- * and preserves the pending beat ID so execution resumes from the exact same point.
+ * Trips the circuit breaker for the configured duration and preserves the pending beat ID.
  */
 export async function tripCircuitBreaker(
   supabase: SupabaseClient,
   options?: {
     beatId?: string | null;
     reason?: string;
+    cooldownMinutes?: number;
     cooldownHours?: number;
   }
 ): Promise<GeminiCircuitBreakerState> {
   const currentState = await getCircuitBreakerState(supabase);
-  const cooldownHours = options?.cooldownHours ?? 1;
-  const cooldownUntil = new Date(Date.now() + cooldownHours * 60 * 60 * 1000).toISOString();
+  const cooldownMinutes = options?.cooldownMinutes !== undefined
+    ? Math.max(1, options.cooldownMinutes)
+    : options?.cooldownHours !== undefined
+      ? options.cooldownHours * 60
+      : DEFAULT_GEMINI_COOLDOWN_MINUTES;
+  const cooldownUntil = new Date(Date.now() + cooldownMinutes * 60 * 1000).toISOString();
   const pendingBeat = options?.beatId || currentState.pending_beat_id || null;
   const newRetryCount = (currentState.retry_count || 0) + 1;
 
@@ -178,7 +192,7 @@ export async function tripCircuitBreaker(
       console.error('[GeminiCircuitBreaker] Failed to save circuit breaker state to DB:', error.message);
     } else {
       console.warn(
-        `[GeminiCircuitBreaker] ⚠️ Circuit breaker TRIPPED! Pausing Gemini calls for ${cooldownHours}h until ${cooldownUntil}. Preserving pending beat "${pendingBeat}" (Attempt ${newRetryCount}). Reason: ${newState.failure_reason}`
+        `[GeminiCircuitBreaker] ⚠️ Circuit breaker TRIPPED! Pausing Gemini calls for ${cooldownMinutes}m until ${cooldownUntil}. Preserving pending beat "${pendingBeat}" (Attempt ${newRetryCount}). Reason: ${newState.failure_reason}`
       );
     }
   } catch (err) {
@@ -186,6 +200,36 @@ export async function tripCircuitBreaker(
   }
 
   return newState;
+}
+
+export async function updateActiveCircuitBreakerCooldown(
+  supabase: SupabaseClient,
+  cooldownMinutes: number
+): Promise<boolean> {
+  const currentState = await getCircuitBreakerState(supabase);
+  if (!currentState.is_paused) return false;
+
+  const failedAt = currentState.last_failed_at
+    ? new Date(currentState.last_failed_at).getTime()
+    : Date.now();
+  const cooldownUntil = new Date(failedAt + cooldownMinutes * 60 * 1000).toISOString();
+  const updatedState = { ...currentState, cooldown_until: cooldownUntil };
+  memoryState = updatedState;
+  lastStateFetchTime = Date.now();
+
+  const { error } = await supabase.from('site_settings').upsert(
+    {
+      key: 'gemini_circuit_breaker',
+      value: updatedState,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' }
+  );
+  if (error) {
+    console.error('[GeminiCircuitBreaker] Failed to apply the updated cooldown:', error.message);
+    throw new Error('Failed to apply the updated Gemini cooldown.');
+  }
+  return true;
 }
 
 /**

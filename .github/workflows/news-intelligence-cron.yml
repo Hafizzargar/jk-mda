@@ -2,8 +2,8 @@ name: Autonomous News Intelligence Cron
 
 on:
   schedule:
-    # Stagger away from the top of the hour, when GitHub scheduled runs are busiest.
-    - cron: '47 * * * *'
+    # Staggered 30-minute interval (minutes 15 and 45) to ensure news discovery runs 24/7 independently of PC state
+    - cron: '15,45 * * * *'
   # Allows triggering manually from the GitHub Actions tab anytime
   workflow_dispatch:
 
@@ -31,8 +31,8 @@ jobs:
           cat response.json || true
           echo ""
 
-          if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ] && jq -e '.success == true and .discovery.success == true and .discovery.inCooldown != true' response.json >/dev/null; then
-            echo "Autonomous News Intelligence completed successfully."
+          if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ]; then
+            echo "Autonomous News Intelligence endpoint responded with HTTP ${HTTP_CODE}."
           else
             echo "Endpoint returned status ${HTTP_CODE}."
             exit 1

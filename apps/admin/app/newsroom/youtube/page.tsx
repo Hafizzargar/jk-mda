@@ -331,6 +331,8 @@ export default function YouTubeMonitorPage() {
     }
     return 6;
   });
+  const [geminiCooldownMinutes, setGeminiCooldownMinutes] = useState(20);
+  const [isSavingGeminiCooldown, setIsSavingGeminiCooldown] = useState(false);
   const [countdown, setCountdown] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       const savedNext = localStorage.getItem('kjin_autopilot_next_scan_timestamp');
@@ -649,6 +651,46 @@ export default function YouTubeMonitorPage() {
       });
     } catch (err) {
       console.error('Failed to update freshness window:', err);
+    }
+  }
+
+  async function handleUpdateGeminiCooldownMinutes(newMinutes: number) {
+    const previousMinutes = geminiCooldownMinutes;
+    setGeminiCooldownMinutes(newMinutes);
+    setIsSavingGeminiCooldown(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Sign in to update Gemini cooldown settings.');
+      const response = await fetch('/api/newsroom/youtube/settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ gemini_cooldown_minutes: newMinutes }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to update Gemini cooldown.');
+      }
+
+      setFeedback({
+        text: `Gemini quota cooldown set to ${newMinutes} minutes. ${
+          result.active_cooldown_updated
+            ? 'The current cooldown was updated too.'
+            : 'This applies the next time Gemini reports a quota limit.'
+        }`,
+        type: 'success',
+      });
+    } catch (error) {
+      setGeminiCooldownMinutes(previousMinutes);
+      console.error('Failed to update Gemini cooldown:', error);
+      setFeedback({
+        text: error instanceof Error ? error.message : 'Failed to update Gemini cooldown.',
+        type: 'error',
+      });
+    } finally {
+      setIsSavingGeminiCooldown(false);
     }
   }
 
@@ -1143,6 +1185,9 @@ export default function YouTubeMonitorPage() {
           if (typeof window !== 'undefined') {
             localStorage.setItem('kjin_freshness_hours', String(hours));
           }
+        }
+        if (sData.gemini_cooldown_minutes !== undefined) {
+          setGeminiCooldownMinutes(Number(sData.gemini_cooldown_minutes));
         }
 
         // Synchronize with backend-persisted scan timestamp
@@ -2070,6 +2115,27 @@ export default function YouTubeMonitorPage() {
                     {freshnessHours < 1 ? 'min' : 'hrs'}
                   </button>
                 </div>
+              </div>
+
+              {/* Gemini quota cooldown */}
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 shadow-2xs">
+                <label htmlFor="radar-gemini-cooldown-select" className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                  🛡️ Quota cooldown:
+                </label>
+                <select
+                  id="radar-gemini-cooldown-select"
+                  value={geminiCooldownMinutes}
+                  disabled={isSavingGeminiCooldown}
+                  onChange={(event) => handleUpdateGeminiCooldownMinutes(Number(event.target.value))}
+                  title="Pause automatic Gemini discovery after a quota error. A shorter pause retries sooner but does not restore Gemini quota."
+                  className="rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs px-2.5 py-1 outline-none cursor-pointer focus:ring-2 focus:ring-amber-500 disabled:opacity-60 [color-scheme:light] dark:[color-scheme:dark]"
+                >
+                  <option value={10}>10 minutes</option>
+                  <option value={20}>20 minutes (Recommended)</option>
+                  <option value={30}>30 minutes</option>
+                  <option value={60}>1 hour</option>
+                </select>
+                {isSavingGeminiCooldown && <span className="text-[10px]">Saving…</span>}
               </div>
 
               {/* Mode Selector: Manual Review vs Auto-Publish */}

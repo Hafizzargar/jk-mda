@@ -31,7 +31,9 @@ import { generateSlug } from './gemini-drafter';
 import { getCanonicalCategory } from '../taxonomy-options';
 import { sendNewsApprovalAlert, sendAutoApprovedEmailAlert } from './email-notifier';
 import {
+  DEFAULT_GEMINI_COOLDOWN_MINUTES,
   isGeminiInCooldown,
+  normalizeGeminiCooldownMinutes,
   tripCircuitBreaker,
   resetCircuitBreaker,
 } from './gemini-circuit-breaker';
@@ -1662,6 +1664,11 @@ export async function recordScanLog(
       ? row.value.scan_logs
       : [];
 
+    // Suppress duplicate consecutive cooldown logs to prevent UI log flooding
+    if (fullLog.status === 'cooldown' && existingLogs[0]?.status === 'cooldown') {
+      return existingLogs.slice(0, 10);
+    }
+
     const updatedLogs = [fullLog, ...existingLogs].slice(0, 10);
 
     await service.from('site_settings').upsert({
@@ -1797,7 +1804,7 @@ export async function runAutonomousNewsDiscovery(
     }
   }
 
-  // 0. Circuit Breaker Check: if Gemini quota was exhausted, enforce 1-hour backoff
+  // 0. Circuit Breaker Check: respect the configured quota backoff.
   const breaker = await isGeminiInCooldown(service);
   if (breaker.inCooldown && !options?.force) {
     const reason = `Gemini quota cooldown active (${breaker.remainingMinutes}m remaining). Backing off to protect quota. Will resume beat "${breaker.pendingBeatId}".`;
@@ -1896,10 +1903,26 @@ export async function runAutonomousNewsDiscovery(
     };
   }
 
-  const beat = targetBeat || KJIN_REGIONAL_TARGETS[0];
-  const regionStat = stats.regions.find((r) => r.id === beat.id);
+  const candidateBeats: RegionalTarget[] = [];
+  if (targetBeat) {
+    candidateBeats.push(targetBeat);
+  }
+  if (!options?.beatId && !isCivicTopic) {
+    const others = stats.regions
+      .filter((r) => r.deficit > 0 && r.id !== targetBeat?.id)
+      .map((r) => KJIN_REGIONAL_TARGETS.find((b) => b.id === r.id))
+      .filter(Boolean) as RegionalTarget[];
+    candidateBeats.push(...others);
+  }
+  if (candidateBeats.length === 0) {
+    candidateBeats.push(KJIN_REGIONAL_TARGETS[0]);
+  }
 
-  // 2b. Select target district within this beat based on editor quotas & priority
+  const initialBeat = candidateBeats[0];
+  let beat = initialBeat;
+  let regionStat = stats.regions.find((r) => r.id === beat.id);
+
+  // Select target district within this beat based on editor quotas & priority
   let targetDistrictStat = selectTargetDistrictForBeat(beat, regionStat?.districts, options?.districtId);
   let targetDistrictId = targetDistrictStat?.id || options?.districtId || null;
   
@@ -1925,12 +1948,6 @@ export async function runAutonomousNewsDiscovery(
     }
   }
 
-  console.log(
-    `[AutonomousDiscovery] Prioritizing beat "${beat.name}" (Scope: ${beat.scope}, Today: ${regionStat?.current ?? 0}/${beat.min} min)${
-      targetDistrictMeta ? `, Target District: "${targetDistrictMeta.name}" (Today: ${targetDistrictStat?.current ?? 0}/${targetDistrictStat?.min ?? 1}, Priority: ${targetDistrictStat?.priority ?? 'normal'})` : ''
-    }${isCivicTopic ? ' [CIVIC PROBLEMS SPECIAL REPORT]' : ''}...`
-  );
-
   const now = new Date();
   const nowIso = now.toISOString();
   const nowIstString = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full', timeStyle: 'medium' });
@@ -1946,41 +1963,90 @@ export async function runAutonomousNewsDiscovery(
 
   let freshCandidates: FreshNewsSearchCandidate[] = [];
   if (!options?.force) {
-    try {
-      const parser = new Parser({
-        timeout: 10000,
-        headers: {
-          'User-Agent': 'Mozilla/5.0 KJCPL-NewsIntelligence/1.0',
-          Accept: 'application/rss+xml, application/xml, text/xml; q=0.9, */*; q=0.8',
-        },
-      });
-      const feedUrl = new URL('https://news.google.com/rss/search');
-      feedUrl.searchParams.set('q', effectiveSearchQuery);
-      feedUrl.searchParams.set('hl', 'en-IN');
-      feedUrl.searchParams.set('gl', 'IN');
-      feedUrl.searchParams.set('ceid', 'IN:en');
-      const feed = await parser.parseURL(feedUrl.toString());
-      freshCandidates = filterFreshNewsSearchCandidates(
-        (feed.items || []).map((item) => ({
-          title: item.title,
-          link: item.link,
-          isoDate: item.isoDate,
-          pubDate: item.pubDate,
-          contentSnippet: item.contentSnippet,
-        })),
-        now,
-        maxNewsAgeHours
-      );
-    } catch (error) {
-      const reason = `Free Google News pre-check failed; Gemini was not called to protect quota. ${error instanceof Error ? error.message : String(error)}`;
-      console.error(`[AutonomousDiscovery] ${reason}`);
-      const scanLogs = await logScanOutcome({
-        status: 'error',
-        beat: beat.name,
-        district: targetDistrictMeta?.name,
-        reason,
-      });
-      return { success: false, skipped: true, reason, beat: beat.id, scanLogs };
+    const parser = new Parser({
+      timeout: 10000,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 KJCPL-NewsIntelligence/1.0',
+        Accept: 'application/rss+xml, application/xml, text/xml; q=0.9, */*; q=0.8',
+      },
+    });
+
+    for (const curBeat of candidateBeats) {
+      const curRegionStat = stats.regions.find((r) => r.id === curBeat.id);
+      const curDistrictStat = selectTargetDistrictForBeat(curBeat, curRegionStat?.districts, options?.districtId);
+      const curDistrictId = curDistrictStat?.id || options?.districtId || null;
+      const curDistrictMeta = curDistrictId ? DISTRICT_METADATA[curDistrictId] : null;
+      let query = curDistrictMeta ? curDistrictMeta.searchQuery : curBeat.searchQuery;
+
+      if (isCivicTopic) {
+        query = effectiveSearchQuery;
+      }
+
+      try {
+        const feedUrl = new URL('https://news.google.com/rss/search');
+        feedUrl.searchParams.set('q', query);
+        feedUrl.searchParams.set('hl', 'en-IN');
+        feedUrl.searchParams.set('gl', 'IN');
+        feedUrl.searchParams.set('ceid', 'IN:en');
+        const feed = await parser.parseURL(feedUrl.toString());
+        let candidates = filterFreshNewsSearchCandidates(
+          (feed.items || []).map((item) => ({
+            title: item.title,
+            link: item.link,
+            isoDate: item.isoDate,
+            pubDate: item.pubDate,
+            contentSnippet: item.contentSnippet,
+          })),
+          now,
+          maxNewsAgeHours
+        );
+
+        if (candidates.length === 0 && curDistrictMeta && curBeat.searchQuery !== query && !isCivicTopic) {
+          try {
+            const fallbackFeedUrl = new URL('https://news.google.com/rss/search');
+            fallbackFeedUrl.searchParams.set('q', curBeat.searchQuery);
+            fallbackFeedUrl.searchParams.set('hl', 'en-IN');
+            fallbackFeedUrl.searchParams.set('gl', 'IN');
+            fallbackFeedUrl.searchParams.set('ceid', 'IN:en');
+            const fallbackFeed = await parser.parseURL(fallbackFeedUrl.toString());
+            candidates = filterFreshNewsSearchCandidates(
+              (fallbackFeed.items || []).map((item) => ({
+                title: item.title,
+                link: item.link,
+                isoDate: item.isoDate,
+                pubDate: item.pubDate,
+                contentSnippet: item.contentSnippet,
+              })),
+              now,
+              maxNewsAgeHours
+            );
+            if (candidates.length > 0) {
+              query = curBeat.searchQuery;
+            }
+          } catch {
+            // Ignore fallback error
+          }
+        }
+
+        if (candidates.length > 0) {
+          beat = curBeat;
+          regionStat = curRegionStat;
+          targetDistrictStat = curDistrictStat;
+          targetDistrictId = curDistrictId;
+          targetDistrictMeta = curDistrictMeta;
+          effectiveSearchQuery = query;
+          effectiveDateline = curDistrictMeta ? curDistrictMeta.defaultDateline : curBeat.defaultDateline;
+          freshCandidates = candidates;
+          break;
+        }
+      } catch (err) {
+        console.warn(`[AutonomousDiscovery] Error querying RSS for ${curBeat.name}:`, err);
+      }
+
+      // If user specified an explicit beat, don't fall back to other regions
+      if (options?.beatId || isCivicTopic) {
+        break;
+      }
     }
 
     if (freshCandidates.length === 0) {
@@ -2002,6 +2068,12 @@ export async function runAutonomousNewsDiscovery(
       };
     }
   }
+
+  console.log(
+    `[AutonomousDiscovery] Prioritizing beat "${beat.name}" (Scope: ${beat.scope}, Today: ${regionStat?.current ?? 0}/${beat.min} min)${
+      targetDistrictMeta ? `, Target District: "${targetDistrictMeta.name}" (Today: ${targetDistrictStat?.current ?? 0}/${targetDistrictStat?.min ?? 1}, Priority: ${targetDistrictStat?.priority ?? 'normal'})` : ''
+    }${isCivicTopic ? ' [CIVIC PROBLEMS SPECIAL REPORT]' : ''}...`
+  );
 
   // 3. Compose grounded research prompt with strict credibility, multi-source discovery, & 6-factor scoring
   const prompt = `You are a Senior Investigative Correspondent and Field Bureau Chief for KJCPL (KJCPL News Network).
@@ -2129,87 +2201,84 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
   "isBreakingPriority": boolean
 }`;
 
-  // 4. Call Gemini API with Google Search Grounding and quota-key rotation.
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  // 4. Call Gemini API with Google Search Grounding, model cascade, and quota-key rotation.
+  const candidateModels = Array.from(
+    new Set([
+      'gemini-2.5-flash',
+      process.env.GEMINI_MODEL,
+    ].filter(Boolean) as string[])
+  );
   let json: any = null;
   let candidate: any = null;
   let rawText: string | null = null;
   let lastQuotaError = '';
+  let successfulModel = '';
 
   try {
-    for (let keyIdx = 0; keyIdx < candidateApiKeys.length; keyIdx++) {
-      const key = candidateApiKeys[keyIdx];
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            tools: [{ googleSearch: {} }],
-            generationConfig: {
-              temperature: 0.2,
-              maxOutputTokens: 8192,
-            },
-          }),
-          signal: AbortSignal.timeout(20000),
-        });
-
-        if (res.ok) {
-          json = await res.json();
-          candidate = json.candidates?.[0];
-          rawText = candidate?.content?.parts?.[0]?.text;
-          if (rawText) {
-            await resetCircuitBreaker(service);
-            console.log(`[AutonomousDiscovery] ✅ Discovery succeeded using model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length}).`);
-            break;
-          }
-          const reason = `Gemini returned no text from model ${model}.`;
-          const scanLogs = await logScanOutcome({
-            status: 'error',
-            beat: beat.name,
-            district: targetDistrictMeta?.name,
-            reason,
+    modelLoop: for (const model of candidateModels) {
+      for (let keyIdx = 0; keyIdx < candidateApiKeys.length; keyIdx++) {
+        const key = candidateApiKeys[keyIdx];
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              tools: [{ googleSearch: {} }],
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 8192,
+              },
+            }),
+            signal: AbortSignal.timeout(20000),
           });
-          return { success: false, reason, scanLogs };
-        }
 
-        const errText = await res.text();
-        console.error(`[AutonomousDiscovery] Gemini API error (${res.status}) on model ${model}:`, errText.slice(0, 160));
-        if (res.status === 429 || res.status === 503) {
-          lastQuotaError = `HTTP ${res.status} on model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length})`;
+          if (res.ok) {
+            json = await res.json();
+            candidate = json.candidates?.[0];
+            rawText = candidate?.content?.parts?.[0]?.text;
+            if (rawText) {
+              successfulModel = model;
+              await resetCircuitBreaker(service);
+              console.log(`[AutonomousDiscovery] ✅ Discovery succeeded using model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length}).`);
+              break modelLoop;
+            }
+            continue;
+          }
+
+          const errText = await res.text();
+          console.error(`[AutonomousDiscovery] Gemini API error (${res.status}) on model ${model}:`, errText.slice(0, 160));
+          if (res.status === 429 || res.status === 503) {
+            lastQuotaError = `HTTP ${res.status} on model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length})`;
+            continue;
+          }
+          // For 404 or other errors on experimental models, continue to next model
+          continue;
+        } catch (netErr) {
+          const reason = `Network issue calling Gemini model ${model}: ${netErr instanceof Error ? netErr.message : String(netErr)}`;
+          console.warn(`[AutonomousDiscovery] ${reason}`);
           continue;
         }
-
-        const reason = `Gemini model ${model} returned HTTP ${res.status}; no fallback model was called.`;
-        const scanLogs = await logScanOutcome({
-          status: 'error',
-          beat: beat.name,
-          district: targetDistrictMeta?.name,
-          reason,
-        });
-        return { success: false, reason, scanLogs };
-      } catch (netErr) {
-        const reason = `Network issue calling Gemini model ${model}: ${netErr instanceof Error ? netErr.message : String(netErr)}`;
-        console.warn(`[AutonomousDiscovery] ${reason}`);
-        const scanLogs = await logScanOutcome({
-          status: 'error',
-          beat: beat.name,
-          district: targetDistrictMeta?.name,
-          reason,
-        });
-        return { success: false, reason, scanLogs };
       }
     }
 
     if (!rawText) {
-      console.warn(`[AutonomousDiscovery] ⚠️ All configured Gemini keys exhausted quota for model ${model}. Tripping circuit breaker for 1 hour.`);
+      const { data: pilotSettings } = await service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+      const cooldownMinutes = pilotSettings?.value?.gemini_cooldown_minutes === undefined
+        ? 5
+        : normalizeGeminiCooldownMinutes(pilotSettings.value.gemini_cooldown_minutes);
+      console.warn(`[AutonomousDiscovery] ⚠️ All configured Gemini keys and models exhausted quota. Tripping circuit breaker for ${cooldownMinutes} minutes.`);
       await tripCircuitBreaker(service, {
         beatId: beat.id,
-        reason: lastQuotaError || `All configured Gemini keys exhausted for model ${model} on beat "${beat.name}"`,
-        cooldownHours: 1,
+        reason: lastQuotaError || `All configured Gemini keys exhausted on beat "${beat.name}"`,
+        cooldownMinutes,
       });
 
-      const reason = `Gemini quota limit reached across all configured keys for ${model}. Entered 1-hour cooldown. Will resume beat "${beat.name}" automatically once quota recovers.`;
+      const reason = `Gemini quota limit reached across all keys. Entered ${cooldownMinutes}-minute cooldown. Will resume beat "${beat.name}" automatically after the cooldown.`;
       const scanLogs = await logScanOutcome({
         status: 'cooldown',
         beat: beat.name,

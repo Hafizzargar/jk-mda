@@ -1,6 +1,12 @@
 export const dynamic = 'force-dynamic';
 
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
+import {
+  DEFAULT_GEMINI_COOLDOWN_MINUTES,
+  GEMINI_COOLDOWN_OPTIONS,
+  normalizeGeminiCooldownMinutes,
+  updateActiveCircuitBreakerCooldown,
+} from '@/lib/newsroom/gemini-circuit-breaker';
 
 export async function GET(request: Request) {
   try {
@@ -33,6 +39,7 @@ export async function GET(request: Request) {
     const freshnessHours = data?.value?.freshness_hours !== undefined && !isNaN(Number(data.value.freshness_hours))
       ? Math.max(0.08, Math.min(72, Number(data.value.freshness_hours)))
       : 6;
+    const geminiCooldownMinutes = normalizeGeminiCooldownMinutes(data?.value?.gemini_cooldown_minutes);
 
     const nowMs = Date.now();
     const lastScanAt = data?.value?.last_scan_at || null;
@@ -64,6 +71,7 @@ export async function GET(request: Request) {
       civic_max_daily: civicMaxDaily,
       civic_interval_hours: civicIntervalHours,
       freshness_hours: freshnessHours,
+      gemini_cooldown_minutes: geminiCooldownMinutes,
       last_scan_at: lastScanAt,
       next_scan_at: nextScanAt,
       remaining_seconds: remainingSeconds,
@@ -83,14 +91,29 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const intervalMinutes = Math.max(1, Number(body.interval_minutes) || 3);
-    const autoPilotEnabled = body.auto_pilot_enabled !== false;
+    const intervalMinutes = body.interval_minutes !== undefined
+      ? Math.max(1, Number(body.interval_minutes) || 3)
+      : undefined;
+    const autoPilotEnabled = body.auto_pilot_enabled !== undefined
+      ? body.auto_pilot_enabled !== false
+      : undefined;
     const beatQuotas = body.beat_quotas !== undefined ? body.beat_quotas : undefined;
     const autoPublishEnabled = body.auto_publish_enabled !== undefined ? Boolean(body.auto_publish_enabled) : undefined;
     const autoPublishDelayMinutes = body.auto_publish_delay_minutes !== undefined ? Math.max(1, Number(body.auto_publish_delay_minutes) || 5) : undefined;
     const civicMaxDaily = body.civic_max_daily !== undefined ? Math.max(1, Math.min(10, Number(body.civic_max_daily))) : undefined;
     const civicIntervalHours = body.civic_interval_hours !== undefined ? Math.max(1, Math.min(24, Number(body.civic_interval_hours))) : undefined;
     const freshnessHours = body.freshness_hours !== undefined && !isNaN(Number(body.freshness_hours)) ? Math.max(0.08, Math.min(72, Number(body.freshness_hours))) : undefined;
+    const geminiCooldownMinutes = body.gemini_cooldown_minutes !== undefined
+      ? Number(body.gemini_cooldown_minutes)
+      : undefined;
+    if (
+      geminiCooldownMinutes !== undefined &&
+      !GEMINI_COOLDOWN_OPTIONS.some((option) => option === geminiCooldownMinutes)
+    ) {
+      return Response.json({
+        error: `Gemini cooldown must be one of: ${GEMINI_COOLDOWN_OPTIONS.join(', ')} minutes.`,
+      }, { status: 400 });
+    }
     const nextScanAt = body.next_scan_at !== undefined ? body.next_scan_at : undefined;
     const lastScanAt = body.last_scan_at !== undefined ? body.last_scan_at : undefined;
 
@@ -105,9 +128,13 @@ export async function POST(request: Request) {
 
     const mergedValue: Record<string, any> = {
       ...(existing?.value || {}),
-      interval_minutes: intervalMinutes,
-      auto_pilot_enabled: autoPilotEnabled,
     };
+    if (intervalMinutes !== undefined) {
+      mergedValue.interval_minutes = intervalMinutes;
+    }
+    if (autoPilotEnabled !== undefined) {
+      mergedValue.auto_pilot_enabled = autoPilotEnabled;
+    }
     if (nextScanAt !== undefined) {
       mergedValue.next_scan_at = nextScanAt;
     }
@@ -132,6 +159,9 @@ export async function POST(request: Request) {
     if (freshnessHours !== undefined) {
       mergedValue.freshness_hours = freshnessHours;
     }
+    if (geminiCooldownMinutes !== undefined) {
+      mergedValue.gemini_cooldown_minutes = geminiCooldownMinutes;
+    }
 
     const { error } = await service.from('site_settings').upsert({
       key: 'newsroom_auto_pilot',
@@ -145,17 +175,24 @@ export async function POST(request: Request) {
       throw error;
     }
 
+    const activeCooldownUpdated = geminiCooldownMinutes !== undefined
+      ? await updateActiveCircuitBreakerCooldown(service, geminiCooldownMinutes)
+      : false;
+
     return Response.json({
       success: true,
-      interval_minutes: intervalMinutes,
-      auto_pilot_enabled: autoPilotEnabled,
+      interval_minutes: mergedValue.interval_minutes ?? 3,
+      auto_pilot_enabled: mergedValue.auto_pilot_enabled !== false,
       auto_publish_enabled: mergedValue.auto_publish_enabled ?? false,
       auto_publish_delay_minutes: mergedValue.auto_publish_delay_minutes ?? 5,
       beat_quotas: mergedValue.beat_quotas || null,
       freshness_hours: mergedValue.freshness_hours ?? 6,
+      gemini_cooldown_minutes: normalizeGeminiCooldownMinutes(
+        mergedValue.gemini_cooldown_minutes ?? DEFAULT_GEMINI_COOLDOWN_MINUTES
+      ),
+      active_cooldown_updated: activeCooldownUpdated,
     });
   } catch (err: any) {
     return Response.json({ error: err.message || 'Failed to update settings.' }, { status: 500 });
   }
 }
-
