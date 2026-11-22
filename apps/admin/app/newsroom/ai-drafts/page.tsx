@@ -230,7 +230,7 @@ export default function AIDraftsApprovalPage() {
             <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
               AI Editorial Dispatches
             </h1>
-            <span className="rounded-full bg-purple-900/40 text-purple-300 border border-purple-700/50 px-2.5 py-0.5 text-xs font-semibold">
+            <span className="rounded-full bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-900/40 dark:text-purple-300 dark:border-purple-700/50 px-2.5 py-0.5 text-xs font-semibold">
               Radar Feed
             </span>
           </div>
@@ -305,12 +305,20 @@ export default function AIDraftsApprovalPage() {
             onClick={() => setActiveTab('pending')}
             className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'pending'
-                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
             }`}
           >
             <span>Pending review</span>
-            <span className="font-mono text-xs">{counts.pending}</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                activeTab === 'pending'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
+              }`}
+            >
+              {counts.pending}
+            </span>
           </button>
 
           <button
@@ -318,12 +326,20 @@ export default function AIDraftsApprovalPage() {
             onClick={() => setActiveTab('approved')}
             className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'approved'
-                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
             }`}
           >
             <span>Approved</span>
-            <span className="font-mono text-xs">{counts.approved}</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                activeTab === 'approved'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
+              }`}
+            >
+              {counts.approved}
+            </span>
           </button>
 
           <button
@@ -331,12 +347,20 @@ export default function AIDraftsApprovalPage() {
             onClick={() => setActiveTab('rejected')}
             className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'rejected'
-                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
             }`}
           >
             <span>Rejected</span>
-            <span className="font-mono text-xs">{counts.rejected}</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                activeTab === 'rejected'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
+              }`}
+            >
+              {counts.rejected}
+            </span>
           </button>
 
           <button
@@ -344,12 +368,20 @@ export default function AIDraftsApprovalPage() {
             onClick={() => setActiveTab('all')}
             className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'all'
-                ? 'bg-slate-800 text-white border border-slate-700 shadow-2xs'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
             }`}
           >
             <span>All wires</span>
-            <span className="font-mono text-xs">{counts.total}</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                activeTab === 'all'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
+              }`}
+            >
+              {counts.total}
+            </span>
           </button>
         </div>
 
@@ -360,13 +392,13 @@ export default function AIDraftsApprovalPage() {
             placeholder="Search stories, sources, topics..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden transition"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden dark:border-slate-800 dark:bg-slate-900/90 dark:text-white dark:placeholder:text-slate-500 transition shadow-2xs"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
+              className="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
             >
               ✕
             </button>
@@ -376,14 +408,14 @@ export default function AIDraftsApprovalPage() {
 
       {/* Master-Detail Split Layout */}
       {loading ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-16 text-center text-sm font-semibold text-slate-400">
+        <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-16 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
           <span className="text-2xl block mb-2 animate-spin">⏳</span>
           Loading AI editorial dispatches...
         </div>
       ) : filteredDrafts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-16 text-center">
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/30 p-16 text-center">
           <span className="mb-3 block text-3xl">✨</span>
-          <p className="text-base font-bold text-slate-300">
+          <p className="text-base font-bold text-slate-800 dark:text-slate-300">
             No {activeTab} dispatches found.
           </p>
           <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
@@ -393,7 +425,7 @@ export default function AIDraftsApprovalPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column: Master Queue List */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-3 max-h-[82vh] overflow-y-auto pr-1">
+          <div className="lg:col-span-5 xl:col-span-4 space-y-2.5 h-[calc(100vh-220px)] min-h-[580px] max-h-[85vh] overflow-y-auto pr-1.5">
             {filteredDrafts.map((draft) => {
               const isSelected = activeDraft?.id === draft.id;
               const formattedDate = draft.published_at
@@ -410,23 +442,23 @@ export default function AIDraftsApprovalPage() {
                 <div
                   key={draft.id}
                   onClick={() => setSelectedDraftId(draft.id)}
-                  className={`group relative rounded-xl p-4 transition-all cursor-pointer ${
+                  className={`group relative rounded-xl p-3.5 transition-all cursor-pointer ${
                     isSelected
-                      ? 'border-l-4 border-l-cyan-400 border border-cyan-500/30 bg-slate-900/90 shadow-md ring-1 ring-cyan-500/20'
-                      : 'border border-slate-800/80 bg-slate-900/40 hover:bg-slate-900/70 hover:border-slate-700/80'
+                      ? 'border-l-4 border-l-cyan-600 dark:border-l-cyan-400 border border-cyan-400/60 bg-cyan-50/70 dark:bg-slate-900/90 shadow-md ring-1 ring-cyan-500/20'
+                      : 'border border-slate-200/90 bg-white hover:bg-slate-50/90 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/40 dark:hover:bg-slate-900/70 dark:hover:border-slate-700/80 shadow-2xs'
                   }`}
                 >
                   {/* Top row: Source, Topic, Date */}
-                  <div className="flex items-center gap-2 mb-2 text-[11px] flex-wrap">
-                    <span className="rounded-md bg-purple-900/50 text-purple-300 border border-purple-700/40 px-2 py-0.5 font-semibold">
+                  <div className="flex items-center gap-1.5 mb-2 text-[11px] flex-wrap">
+                    <span className="rounded-md bg-purple-100 text-purple-800 border border-purple-200 dark:bg-purple-900/50 dark:text-purple-300 dark:border-purple-700/40 px-2 py-0.5 font-semibold">
                       {draft.source_name}
                     </span>
                     {draft.category && (
-                      <span className="rounded-md bg-slate-800 text-slate-300 border border-slate-700/60 px-2 py-0.5 font-medium">
+                      <span className="rounded-md bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700/60 px-2 py-0.5 font-medium">
                         {draft.category}
                       </span>
                     )}
-                    <span className="text-slate-400 font-mono text-[10px] ml-auto">
+                    <span className="text-slate-500 dark:text-slate-400 font-mono text-[10px] ml-auto">
                       {formattedDate}
                     </span>
                   </div>
@@ -434,7 +466,9 @@ export default function AIDraftsApprovalPage() {
                   {/* Headline */}
                   <h3
                     className={`text-xs font-bold line-clamp-2 leading-snug transition-colors ${
-                      isSelected ? 'text-white' : 'text-slate-300 group-hover:text-white'
+                      isSelected
+                        ? 'text-slate-950 dark:text-white font-black'
+                        : 'text-slate-800 group-hover:text-cyan-700 dark:text-slate-300 dark:group-hover:text-white'
                     }`}
                   >
                     {editedTitles[draft.id] !== undefined ? editedTitles[draft.id] : draft.source_title}
@@ -444,194 +478,216 @@ export default function AIDraftsApprovalPage() {
             })}
           </div>
 
-          {/* Right Column: Detail Reader & Review Workbench */}
+          {/* Right Column: Detail Reader & Review Workbench (Pinned Header + Scrollable Body + Pinned Footer) */}
           {activeDraft && (
-            <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-slate-800/90 bg-slate-900/70 p-6 space-y-5 shadow-xl">
-              {/* Top Row: Meta Tags & View Source */}
-              <div className="flex items-center justify-between gap-3 flex-wrap border-b border-slate-800/80 pb-4">
-                <div className="flex items-center gap-2 flex-wrap text-xs">
-                  <span className="rounded-lg bg-purple-900/50 text-purple-300 border border-purple-700/50 px-2.5 py-1 font-semibold text-xs">
-                    {activeDraft.source_name}
-                  </span>
-                  {activeDraft.category && (
-                    <span className="rounded-lg bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-1 font-medium text-xs">
-                      {activeDraft.category}
+            <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-slate-200/90 bg-white shadow-xl dark:border-slate-800/90 dark:bg-slate-900/80 h-[calc(100vh-220px)] min-h-[580px] max-h-[85vh] flex flex-col overflow-hidden">
+              {/* ZONE 1: Pinned Header (Does NOT scroll) */}
+              <div className="shrink-0 p-5 border-b border-slate-200/80 dark:border-slate-800/80 space-y-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
+                {/* Meta Tags & View Source */}
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <span className="rounded-lg bg-purple-100 text-purple-800 border border-purple-200 dark:bg-purple-900/50 dark:text-purple-300 dark:border-purple-700/50 px-2.5 py-1 font-semibold text-xs">
+                      {activeDraft.source_name}
                     </span>
-                  )}
-                  {activeDraft.district && (
-                    <span className="rounded-lg bg-indigo-950/60 text-indigo-300 border border-indigo-800/50 px-2.5 py-1 font-medium text-xs">
-                      📍 {activeDraft.district}
-                    </span>
-                  )}
-                  <span className="text-slate-400 text-xs font-mono">
-                    {activeDraft.published_at
-                      ? new Date(activeDraft.published_at).toLocaleString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          hour12: true,
-                        })
-                      : 'Recent'}
-                  </span>
-                </div>
-
-                {activeDraft.source_url && (
-                  <a
-                    href={activeDraft.source_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition"
-                  >
-                    <span>View source</span>
-                    <span>↗</span>
-                  </a>
-                )}
-              </div>
-
-              {/* Big Headline */}
-              {editingDraftId === activeDraft.id ? (
-                <div>
-                  <label className="text-xs font-bold text-slate-400 block mb-1.5">Edit Headline:</label>
-                  <input
-                    type="text"
-                    value={
-                      editedTitles[activeDraft.id] !== undefined
-                        ? editedTitles[activeDraft.id]
-                        : activeDraft.source_title
-                    }
-                    onChange={(e) =>
-                      setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-base font-bold text-white focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden"
-                  />
-                </div>
-              ) : (
-                <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-snug">
-                  {editedTitles[activeDraft.id] !== undefined
-                    ? editedTitles[activeDraft.id]
-                    : activeDraft.source_title}
-                </h2>
-              )}
-
-              {/* Language Switcher Bar */}
-              <div className="flex items-center gap-1 rounded-xl bg-slate-950/80 p-1 border border-slate-800/80 w-fit">
-                <button
-                  type="button"
-                  onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'en' }))}
-                  className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                    (activeLangTab[activeDraft.id] || 'en') === 'en'
-                      ? 'bg-slate-800 text-white shadow-xs border border-slate-700'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  English
-                </button>
-                {activeDraft.summary_hi && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'hi' }))}
-                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                      activeLangTab[activeDraft.id] === 'hi'
-                        ? 'bg-orange-600 text-white shadow-xs'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    हिंदी (Hindi)
-                  </button>
-                )}
-                {activeDraft.summary_ur && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'ur' }))}
-                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                      activeLangTab[activeDraft.id] === 'ur'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    اردو (Urdu)
-                  </button>
-                )}
-              </div>
-
-              {/* Main Body Text Container */}
-              <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-4 sm:p-5">
-                {(activeLangTab[activeDraft.id] || 'en') === 'en' && (
-                  <>
-                    {editingDraftId === activeDraft.id ? (
-                      <textarea
-                        rows={8}
-                        value={
-                          editedSummaries[activeDraft.id] !== undefined
-                            ? editedSummaries[activeDraft.id]
-                            : activeDraft.summary
-                        }
-                        onChange={(e) =>
-                          setEditedSummaries((p) => ({ ...p, [activeDraft.id]: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-sm text-white focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden leading-relaxed"
-                      />
-                    ) : (
-                      <p className="text-sm leading-relaxed text-slate-200 whitespace-pre-line font-normal">
-                        {editedSummaries[activeDraft.id] !== undefined
-                          ? editedSummaries[activeDraft.id]
-                          : activeDraft.summary}
-                      </p>
+                    {activeDraft.category && (
+                      <span className="rounded-lg bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 px-2.5 py-1 font-medium text-xs">
+                        {activeDraft.category}
+                      </span>
                     )}
-                  </>
+                    {activeDraft.district && (
+                      <span className="rounded-lg bg-indigo-100 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/50 px-2.5 py-1 font-medium text-xs">
+                        📍 {activeDraft.district}
+                      </span>
+                    )}
+                    <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
+                      {activeDraft.published_at
+                        ? new Date(activeDraft.published_at).toLocaleString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                          })
+                        : 'Recent'}
+                    </span>
+                  </div>
+
+                  {activeDraft.source_url && (
+                    <a
+                      href={activeDraft.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 transition"
+                    >
+                      <span>View source</span>
+                      <span>↗</span>
+                    </a>
+                  )}
+                </div>
+
+                {/* Big Headline (Permanent / Fixed at Top) */}
+                {editingDraftId === activeDraft.id ? (
+                  <div>
+                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1.5">
+                      Edit Headline:
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        editedTitles[activeDraft.id] !== undefined
+                          ? editedTitles[activeDraft.id]
+                          : activeDraft.source_title
+                      }
+                      onChange={(e) =>
+                        setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-bold text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                ) : (
+                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-snug line-clamp-3">
+                    {editedTitles[activeDraft.id] !== undefined
+                      ? editedTitles[activeDraft.id]
+                      : activeDraft.source_title}
+                  </h2>
                 )}
 
-                {activeLangTab[activeDraft.id] === 'hi' && (
-                  <p className="font-serif text-sm leading-relaxed text-slate-200 whitespace-pre-line">
-                    {activeDraft.summary_hi}
-                  </p>
-                )}
+                {/* Language Switcher Bar */}
+                <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-950/80 p-1 border border-slate-200 dark:border-slate-800/80 w-fit">
+                  <button
+                    type="button"
+                    onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'en' }))}
+                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                      (activeLangTab[activeDraft.id] || 'en') === 'en'
+                        ? 'bg-white text-slate-900 border border-slate-200/80 shadow-xs dark:bg-slate-800 dark:text-white dark:border-slate-700'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    }`}
+                  >
+                    English
+                  </button>
+                  {activeDraft.summary_hi && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'hi' }))}
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                        activeLangTab[activeDraft.id] === 'hi'
+                          ? 'bg-orange-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      }`}
+                    >
+                      हिंदी (Hindi)
+                    </button>
+                  )}
+                  {activeDraft.summary_ur && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'ur' }))}
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                        activeLangTab[activeDraft.id] === 'ur'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      }`}
+                    >
+                      اردو (Urdu)
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                {activeLangTab[activeDraft.id] === 'ur' && (
-                  <div dir="rtl">
-                    <p className="font-serif text-base leading-relaxed text-slate-200 whitespace-pre-line">
-                      {activeDraft.summary_ur}
+              {/* ZONE 2: Scrollable Middle Body (Article text + claims scroll here) */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {/* Main Body Text Container */}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 p-4 sm:p-5">
+                  {(activeLangTab[activeDraft.id] || 'en') === 'en' && (
+                    <>
+                      {editingDraftId === activeDraft.id ? (
+                        <textarea
+                          rows={8}
+                          value={
+                            editedSummaries[activeDraft.id] !== undefined
+                              ? editedSummaries[activeDraft.id]
+                              : activeDraft.summary
+                          }
+                          onChange={(e) =>
+                            setEditedSummaries((p) => ({ ...p, [activeDraft.id]: e.target.value }))
+                          }
+                          className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden leading-relaxed dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                      ) : (
+                        <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line font-normal">
+                          {editedSummaries[activeDraft.id] !== undefined
+                            ? editedSummaries[activeDraft.id]
+                            : activeDraft.summary}
+                        </p>
+                      )}
+                    </>
+                  )}
+
+                  {activeLangTab[activeDraft.id] === 'hi' && (
+                    <p className="font-serif text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line">
+                      {activeDraft.summary_hi}
                     </p>
+                  )}
+
+                  {activeLangTab[activeDraft.id] === 'ur' && (
+                    <div dir="rtl">
+                      <p className="font-serif text-base leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line">
+                        {activeDraft.summary_ur}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Verified Claims (if any) */}
+                {activeDraft.claims && Array.isArray(activeDraft.claims) && activeDraft.claims.length > 0 && (
+                  <div className="rounded-xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/60 dark:bg-slate-950/40 p-4 space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 block">
+                      🔍 Verified Claims
+                    </span>
+                    <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                      {activeDraft.claims.map((c, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="text-purple-600 dark:text-purple-400 font-bold">•</span>
+                          <span>{c}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Tags */}
+                {activeDraft.tags && Array.isArray(activeDraft.tags) && activeDraft.tags.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                    {activeDraft.tags.map((tag, idx) => (
+                      <span
+                        key={idx}
+                        className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800/80 dark:text-slate-400 dark:border-slate-700/60 px-2 py-0.5 text-[10px] font-medium"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>
 
-              {/* Verified Claims (if any) */}
-              {activeDraft.claims && Array.isArray(activeDraft.claims) && activeDraft.claims.length > 0 && (
-                <div className="rounded-xl border border-slate-800 bg-slate-950/30 p-3.5 space-y-1.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-300 block">
-                    🔍 Verified Claims
-                  </span>
-                  <ul className="space-y-1 text-xs text-slate-300">
-                    {activeDraft.claims.map((c, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className="text-purple-400 font-bold">•</span>
-                        <span>{c}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Action Buttons Row */}
-              <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-800/80">
+              {/* ZONE 3: Pinned Footer Action Bar (Does NOT scroll away) */}
+              <div className="shrink-0 p-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-950/70 flex items-center justify-between gap-3 flex-wrap z-10">
                 {/* Verification Checkbox */}
                 {activeDraft.status === 'pending' ? (
-                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={Boolean(checkedClaims[activeDraft.id])}
                       onChange={(e) =>
                         setCheckedClaims((p) => ({ ...p, [activeDraft.id]: e.target.checked }))
                       }
-                      className="rounded border-slate-700 bg-slate-800 text-cyan-400 focus:ring-cyan-500 h-4 w-4 cursor-pointer"
+                      className="rounded border-slate-300 bg-white text-cyan-600 focus:ring-cyan-500 h-4 w-4 cursor-pointer dark:border-slate-700 dark:bg-slate-800"
                     />
-                    <span className="font-medium text-slate-400">Verified factual claims</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">Verified factual claims</span>
                   </label>
                 ) : (
-                  <div className="text-xs text-slate-400 font-mono">
-                    Status: <span className="font-bold uppercase text-emerald-400">{activeDraft.status}</span>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                    Status: <span className="font-bold uppercase text-emerald-600 dark:text-emerald-400">{activeDraft.status}</span>
                   </div>
                 )}
 
@@ -641,7 +697,7 @@ export default function AIDraftsApprovalPage() {
                       type="button"
                       disabled={actionLoading[activeDraft.id] === 'reject'}
                       onClick={() => handleReject(activeDraft.id)}
-                      className="rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-900/40 text-rose-400 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                      className="rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 dark:text-rose-400 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                     >
                       {actionLoading[activeDraft.id] === 'reject' ? 'Rejecting...' : 'Reject'}
                     </button>
@@ -659,7 +715,7 @@ export default function AIDraftsApprovalPage() {
                           setEditedSummaries((p) => ({ ...p, [activeDraft.id]: activeDraft.summary }));
                         }
                       }}
-                      className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 text-xs font-semibold transition cursor-pointer"
+                      className="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 px-4 py-2 text-xs font-semibold transition cursor-pointer"
                     >
                       {editingDraftId === activeDraft.id ? 'Cancel edit' : 'Edit draft'}
                     </button>
@@ -670,7 +726,7 @@ export default function AIDraftsApprovalPage() {
                       type="button"
                       disabled={!Boolean(checkedClaims[activeDraft.id]) || actionLoading[activeDraft.id] === 'approve'}
                       onClick={() => handleApprove(activeDraft)}
-                      className="rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold px-5 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white dark:bg-emerald-400 dark:hover:bg-emerald-300 dark:text-slate-950 font-bold px-5 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
                     >
                       {actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Approve and publish'}
                     </button>
