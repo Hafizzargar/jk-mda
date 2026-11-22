@@ -74,27 +74,11 @@ export function RouteNavigationFeedback() {
   if (!isNavigating) return null;
 
   return (
-    <>
-      <div className="fixed inset-x-0 top-0 z-[10001] h-1 overflow-hidden bg-cyan-100" aria-hidden="true">
-        <div className="route-progress-indicator h-full w-1/3 bg-cyan-600" />
-      </div>
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/25 px-4">
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className="flex items-center gap-3 rounded-xl bg-white px-5 py-4 shadow-xl ring-1 ring-slate-200"
-        >
-          <span
-            aria-hidden="true"
-            className="h-6 w-6 shrink-0 rounded-full border-[3px] border-cyan-600 border-t-transparent motion-safe:animate-spin"
-          />
-          <span className="text-left">
-            <span className="block font-semibold text-slate-900">Opening story</span>
-            <span className="block text-sm text-slate-600">Please wait while the page loads.</span>
-          </span>
-        </div>
-      </div>
-    </>
+    <div
+      className="pointer-events-none fixed inset-x-0 top-0 z-[10001] h-1 overflow-hidden bg-cyan-100"
+      aria-hidden="true"
+    >
+      <div className="route-progress-indicator h-full w-1/3 bg-cyan-600" />
+    </div>
   );
 }
