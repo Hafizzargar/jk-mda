@@ -171,43 +171,43 @@ export function ArticleReadingDesk({
       </div>
 
       {/* 3. Main Dual-Column Grid */}
-      <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 md:px-8 py-8 w-full">
+      <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 md:px-8 py-4 sm:py-8 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* ========================================================= */}
           {/* LEFT / CENTER ARTICLE COLUMN (8 cols)                     */}
           {/* ========================================================= */}
-          <article className="lg:col-span-8 flex flex-col space-y-6">
+          <article className="lg:col-span-8 flex flex-col space-y-5 sm:space-y-6">
             {/* Header & Sub-deck */}
-            <header className="space-y-4">
-              <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl lg:text-[2.65rem] font-extrabold text-[#0F172A] tracking-tight leading-[1.15] text-balance">
+            <header className="space-y-3 sm:space-y-4">
+              <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl lg:text-[2.65rem] font-extrabold text-[#0F172A] tracking-tight leading-[1.2] text-balance">
                 {displayTitle}
               </h1>
 
               {displayExcerpt && (
-                <p className="font-sans text-lg sm:text-xl text-slate-600 leading-relaxed font-normal">
+                <p className="font-sans text-base sm:text-xl text-slate-600 leading-relaxed font-normal">
                   {displayExcerpt}
                 </p>
               )}
             </header>
 
             {/* Author Byline, Fact-Check & Toolbar */}
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col gap-3 font-sans">
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-sm flex flex-col gap-3 font-sans">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
                 {/* Author Avatar & Info */}
                 <div className="flex items-center space-x-3">
-                  <Link href={`/en/author/${journalist.slug}`} className="w-11 h-11 rounded-full bg-[#0F172A] text-white flex items-center justify-center font-bold text-sm shrink-0 hover:ring-2 hover:ring-cyan-500 transition">
+                  <Link href={`/en/author/${journalist.slug}`} className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#0F172A] text-white flex items-center justify-center font-bold text-sm shrink-0 hover:ring-2 hover:ring-cyan-500 transition">
                     {authorName ? authorName[0]?.toUpperCase() : 'K'}
                   </Link>
-                  <div>
-                    <div className="flex items-center gap-1.5 font-bold text-[#0F172A] uppercase tracking-wider">
-                      <Link href={`/en/author/${journalist.slug}`} className="hover:text-cyan-800 hover:underline">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 font-bold text-[#0F172A] uppercase tracking-wider text-xs">
+                      <Link href={`/en/author/${journalist.slug}`} className="hover:text-cyan-800 hover:underline truncate">
                         {authorName}
                       </Link>
-                      <span className="text-emerald-700 bg-emerald-50 text-[10px] px-1.5 py-0.5 rounded border border-emerald-200 font-semibold hidden sm:inline">
+                      <span className="text-emerald-700 bg-emerald-50 text-[10px] px-1.5 py-0.5 rounded border border-emerald-200 font-semibold">
                         ✓ {journalist.verifiedBadge}
                       </span>
                     </div>
-                    <div className="text-slate-500 text-[11px] flex items-center gap-2 mt-0.5">
+                    <div className="text-slate-500 text-[11px] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                       <span>{journalist.designation}</span>
                       <span>•</span>
                       <span suppressHydrationWarning>{formatArticleDate(article.published_at)}</span>
@@ -218,7 +218,7 @@ export function ArticleReadingDesk({
                 </div>
 
                 {/* Verification badge */}
-                <div className="flex items-center space-x-2 bg-[#f5f3f0] px-3 py-1.5 rounded-xl border border-slate-200 text-[11px]">
+                <div className="self-start sm:self-auto flex items-center space-x-1.5 bg-[#f5f3f0] px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 text-[10px] sm:text-[11px]">
                   <span className="text-emerald-600 font-bold">✓</span>
                   <span className="font-semibold text-slate-800">Press Council Certified</span>
                   <span className="text-slate-400">•</span>
@@ -283,26 +283,44 @@ export function ArticleReadingDesk({
 
             {/* Featured Image with Elevation Plate */}
             {article.featured_image_url && (
-              <figure className="flex flex-col space-y-1.5">
-                <div className="relative w-full h-[320px] sm:h-[480px] rounded-2xl overflow-hidden bg-slate-900 shadow-md">
+              <figure className="flex flex-col space-y-2">
+                <div className="relative w-full aspect-video sm:aspect-[16/9] max-h-[560px] rounded-xl sm:rounded-2xl overflow-hidden bg-slate-950 shadow-md border border-slate-200/80">
                   <Image
-                    src={getOptimizedMediaUrl(article.featured_image_url, 800)}
+                    src={getOptimizedMediaUrl(article.featured_image_url, 1200)}
                     alt={article.title}
                     fill
                     priority
-                    sizes="(max-width: 1024px) 100vw, 800px"
-                    className="object-cover"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 1200px"
+                    className="object-contain sm:object-cover"
                   />
-                  <div className="absolute top-3 left-3 bg-[#0F172A]/90 backdrop-blur-sm text-white px-2.5 py-1 text-[10px] font-sans uppercase font-bold tracking-wider rounded-lg">
+                  {/* Desktop overlay badges (hidden on mobile to prevent blocking headline/text in the image) */}
+                  <div className="hidden sm:block absolute top-3 left-3 bg-[#0F172A]/85 backdrop-blur-xs text-white px-2.5 py-1 text-[10px] font-sans uppercase font-bold tracking-wider rounded-lg shadow-xs pointer-events-none">
                     {districtName ? `${districtName} Field Dispatch` : 'Regional Photographic Record'}
                   </div>
-                  <div className="absolute bottom-3 right-3 bg-[#0F172A]/80 text-white px-2.5 py-0.5 text-[10px] font-sans rounded-md">
+                  <div className="hidden sm:block absolute bottom-3 right-3 bg-[#0F172A]/85 backdrop-blur-xs text-white px-2.5 py-0.5 text-[10px] font-sans rounded-md shadow-xs pointer-events-none">
                     Plate № {article.id.slice(0, 8).toUpperCase()}
                   </div>
                 </div>
-                <figcaption className="flex items-center justify-between text-xs font-sans text-slate-500 px-1">
-                  <span>{article.featured_image_url?.includes('unsplash.com') ? 'Representational image' : `Ground documentation photo verified by ${brandName} Visual Desk.`}</span>
-                  <span className="font-semibold text-slate-700">{article.featured_image_url?.includes('unsplash.com') ? 'Representational image / Unsplash' : `Photo: ${brandName} Archive`}</span>
+                <figcaption className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-sans text-slate-500 px-1 pt-0.5">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="inline-block sm:hidden rounded-md bg-slate-100 text-slate-700 font-bold uppercase text-[10px] px-2 py-0.5 border border-slate-200">
+                      {districtName ? `${districtName} Dispatch` : 'Photographic Record'}
+                    </span>
+                    <span className="text-[11px] sm:text-xs">
+                      {article.featured_image_url?.includes('unsplash.com')
+                        ? 'Representational image'
+                        : `Ground documentation photo verified by ${brandName} Visual Desk.`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-slate-600 font-medium shrink-0 text-[10px] sm:text-xs">
+                    <span className="font-mono text-slate-400 sm:hidden">Plate № {article.id.slice(0, 8).toUpperCase()}</span>
+                    <span className="sm:hidden text-slate-300">•</span>
+                    <span className="font-semibold text-slate-700">
+                      {article.featured_image_url?.includes('unsplash.com')
+                        ? 'Representational image / Unsplash'
+                        : `Photo: ${brandName} Archive`}
+                    </span>
+                  </div>
                 </figcaption>
               </figure>
             )}
@@ -320,7 +338,7 @@ export function ArticleReadingDesk({
               }`}
             >
               <div
-                className="prose max-w-none prose-slate prose-headings:font-serif prose-headings:text-[#0F172A] prose-headings:font-bold prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4 prose-h3:text-xl prose-h3:mt-6 prose-h3:mb-3 prose-p:my-4 prose-p:leading-relaxed prose-ul:list-disc prose-ul:pl-6 prose-ul:my-4 prose-ol:list-decimal prose-ol:pl-6 prose-ol:my-4 prose-li:my-1.5 prose-strong:font-bold prose-strong:text-slate-900 prose-blockquote:border-l-4 prose-blockquote:border-[#0891B2] prose-blockquote:bg-[#efeeeb] prose-blockquote:p-4 prose-blockquote:rounded-r-xl prose-blockquote:italic"
+                className="prose max-w-none prose-slate prose-headings:font-serif prose-headings:text-[#0F172A] prose-headings:font-bold prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4 prose-h3:text-xl prose-h3:mt-6 prose-h3:mb-3 prose-p:my-4 prose-p:leading-relaxed prose-ul:list-disc prose-ul:pl-6 prose-ul:my-4 prose-ol:list-decimal prose-ol:pl-6 prose-ol:my-4 prose-li:my-1.5 prose-strong:font-bold prose-strong:text-slate-900 prose-blockquote:border-l-4 prose-blockquote:border-[#0891B2] prose-blockquote:bg-[#efeeeb] prose-blockquote:p-4 prose-blockquote:rounded-r-xl prose-blockquote:italic break-words overflow-hidden"
                 dangerouslySetInnerHTML={{ __html: article.content }}
               />
             </div>
