@@ -2853,10 +2853,30 @@ export default function YouTubeMonitorPage() {
 
         {showQuickIngestBox && (
           <form onSubmit={handleQuickSocialIngest} className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            {/* Quick Presets for Rural Desks */}
+            <div className="flex flex-wrap items-center gap-1.5 pb-1">
+              <span className="text-[11px] font-bold text-slate-400 mr-1">Quick Presets:</span>
+              {[
+                'Facebook (Chenab Valley Desk)',
+                'Facebook (Pir Panjal Ground Bureau)',
+                'Instagram (Kashmir Ground Wire)',
+                'Facebook (Jammu Rural Desk)',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setQuickSocialText((prev) => prev ? prev : `[Source: ${preset}]\n`)}
+                  className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                >
+                  {preset.replace('Facebook (', '').replace('Instagram (', '').replace(')', '')}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-8">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Social Post URL (Facebook Page / Instagram Reel / YouTube Video)
+                  Social Post URL (Facebook Page / Reel / Instagram / YouTube)
                 </label>
                 <input
                   type="url"
@@ -2870,7 +2890,7 @@ export default function YouTubeMonitorPage() {
                 <button
                   type="submit"
                   disabled={isQuickIngesting}
-                  className="w-full h-[38px] rounded-xl bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white font-bold text-xs shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  className="w-full h-[38px] rounded-xl bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white font-bold text-xs shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {isQuickIngesting ? '⏳ Synthesizing with Gemini...' : '✨ Synthesize News Draft'}
                 </button>
@@ -2879,11 +2899,11 @@ export default function YouTubeMonitorPage() {
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Optional: Raw Post Caption / Text (If post is text-only or behind login)
+                Rural Ground Notes / Post Caption (Supports Roman Urdu, Urdu, Hindi, English, Voice Transcripts)
               </label>
               <textarea
                 rows={2}
-                placeholder="Paste the caption, press release, or bulletin text here..."
+                placeholder="Paste the caption, press release, village report, or bulletin text here..."
                 value={quickSocialText}
                 onChange={(e) => setQuickSocialText(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-cyan-500"

@@ -46,6 +46,13 @@ export default function AIDraftsApprovalPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
 
+  // Rural Facebook & Ground Ingest State
+  const [showRuralIngest, setShowRuralIngest] = useState(false);
+  const [ruralUrl, setRuralUrl] = useState('');
+  const [ruralRawText, setRuralRawText] = useState('');
+  const [ruralSourceName, setRuralSourceName] = useState('Facebook (Chenab Valley Desk)');
+  const [isIngestingRural, setIsIngestingRural] = useState(false);
+
   // State per draft: verification checkbox & edit state
   const [checkedClaims, setCheckedClaims] = useState<Record<string, boolean>>({});
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
@@ -122,6 +129,51 @@ export default function AIDraftsApprovalPage() {
       toast.error('Sync network request failed.');
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function handleIngestRuralSocial(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    if (!ruralUrl.trim() && !ruralRawText.trim()) {
+      toast.error('Please enter a Facebook/Instagram URL or paste rural dispatch text.');
+      return;
+    }
+
+    try {
+      setIsIngestingRural(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast.error('Authentication session expired. Please log in.');
+        return;
+      }
+
+      const res = await fetch('/api/newsroom/social/ingest', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          url: ruralUrl.trim() || undefined,
+          raw_text: ruralRawText.trim() || undefined,
+          source_name: ruralSourceName.trim() || 'Facebook Rural Desk',
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to synthesize rural social post.');
+      }
+
+      toast.success('✨ Synthesized rural ground report into Pending AI Drafts!');
+      setRuralUrl('');
+      setRuralRawText('');
+      setShowRuralIngest(false);
+      await loadDrafts();
+    } catch (err: any) {
+      toast.error(err.message || 'Error ingesting rural social news.');
+    } finally {
+      setIsIngestingRural(false);
     }
   }
 
@@ -235,15 +287,22 @@ export default function AIDraftsApprovalPage() {
             </span>
           </div>
           <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Autonomous surveillance from Greater Kashmir, Daily Excelsior, Al Jazeera, Kashmir Observer &amp; verified wires awaiting editorial sign-off.
+            Autonomous surveillance from rural Facebook wires, Chenab Times, Greater Kashmir, Excelsior &amp; official wires awaiting editorial sign-off.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <button
+            type="button"
+            onClick={() => setShowRuralIngest(!showRuralIngest)}
+            className="rounded-xl border border-blue-500/30 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60 font-bold px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span>{showRuralIngest ? '✕ Close' : '+ Ingest FB / Insta News'}</span>
+          </button>
           <button
             type="button"
             onClick={loadDrafts}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 transition cursor-pointer"
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 transition cursor-pointer"
           >
             Refresh
           </button>
@@ -257,6 +316,112 @@ export default function AIDraftsApprovalPage() {
           </button>
         </div>
       </div>
+
+      {/* Collapsible Rural Facebook & Instagram Ingest Card */}
+      {showRuralIngest && (
+        <form onSubmit={handleIngestRuralSocial} className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 sm:p-5 dark:border-blue-900/60 dark:bg-blue-950/20 shadow-xs space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-blue-200/60 dark:border-blue-900/40 pb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-base">📡</span>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Rural Ground &amp; Social News Desk (Facebook / Instagram / WhatsApp)
+                </h3>
+                <span className="rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 px-2 py-0.5 text-[10px] font-bold">
+                  Rural J&amp;K
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Paste Facebook Page links, Reels, or raw village dispatches (supports Roman Urdu, Urdu, Hindi &amp; English).
+              </p>
+            </div>
+
+            {/* Quick Regional Preset Chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { label: 'Chenab Valley', source: 'Facebook (Chenab Valley Rural Desk)' },
+                { label: 'Pir Panjal', source: 'Facebook (Pir Panjal Ground Bureau)' },
+                { label: 'Kashmir Ground', source: 'Instagram (Kashmir Ground Wire)' },
+                { label: 'Jammu Rural', source: 'Facebook (Jammu Rural Wire)' },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setRuralSourceName(preset.source)}
+                  className={`text-[11px] font-medium px-2 py-1 rounded-lg border transition cursor-pointer ${
+                    ruralSourceName === preset.source
+                      ? 'bg-blue-600 text-white border-blue-600 font-bold'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-400'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-8">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                Facebook / Instagram Post URL
+              </label>
+              <input
+                type="url"
+                placeholder="https://www.facebook.com/... or https://www.instagram.com/p/..."
+                value={ruralUrl}
+                onChange={(e) => setRuralUrl(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-blue-500"
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                Source Label
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Facebook (Chenab Valley Desk)"
+                value={ruralSourceName}
+                onChange={(e) => setRuralSourceName(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              Rural Dispatch Notes / Post Caption (Paste Urdu, Hindi, Roman Urdu, or Voice Transcripts)
+            </label>
+            <textarea
+              rows={3}
+              placeholder="e.g. Doda Thathri road per bhari barish se rasta band, ya police ne do afraad ko manfi ashiyaat ke sath giraftar kiya..."
+              value={ruralRawText}
+              onChange={(e) => setRuralRawText(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setRuralUrl('');
+                setRuralRawText('');
+                setShowRuralIngest(false);
+              }}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isIngestingRural || (!ruralUrl.trim() && !ruralRawText.trim())}
+              className="rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 text-xs shadow-xs transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+            >
+              {isIngestingRural ? '⚡ Synthesizing with Gemini...' : '⚡ Synthesize Ground Report'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Database Setup Banner (if tableReady is false) */}
       {!tableReady && (

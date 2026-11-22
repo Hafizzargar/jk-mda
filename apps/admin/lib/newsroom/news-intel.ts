@@ -28,6 +28,11 @@ export const OFFICIAL_NEWS_FEEDS = [
   { name: 'Kashmir Life', url: 'https://kashmirlife.net/feed/' },
   { name: 'Rising Kashmir', url: 'https://risingkashmir.com/feed/' },
 
+  // --- Priority 1B: Rural J&K Ground & Facebook Wires ---
+  { name: 'The Chenab Times (Rural Ground Bureau)', url: 'https://thechenabtimes.com/feed/' },
+  { name: 'Rural J&K Facebook Wire', url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+%22Chenab+Times%22)+(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Rajouri+OR+Poonch)&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name: 'Cross Town News (Rural Administration & Civic)', url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+(Doda+OR+Kishtwar+OR+Ramban+OR+Poonch+OR+Rajouri)&hl=en-IN&gl=IN&ceid=IN:en' },
+
   // --- Priority 2: Official Regional & National Desks ---
   { name: 'AIR News Regional', url: 'https://www.newsonair.gov.in/feed/' },
   { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2' },

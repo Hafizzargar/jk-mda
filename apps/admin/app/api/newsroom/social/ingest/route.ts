@@ -39,43 +39,81 @@ export async function POST(request: Request) {
         detectedPlatform = 'web';
       }
 
-      // If no raw_text supplied, attempt OpenGraph metadata extraction
+      // If no raw_text supplied, attempt resilient OpenGraph metadata extraction
       if (!extractedText) {
-        try {
-          const res = await fetch(url, {
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            },
-            signal: AbortSignal.timeout(6000),
-          });
+        // Multi-agent crawler headers: WhatsApp and Facebook crawler bypass standard consumer login redirects
+        const crawlerUserAgents = [
+          'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+          'WhatsApp/2.21.12.21 A',
+          'Twitterbot/1.0',
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        ];
 
-          if (res.ok) {
-            const html = await res.text();
-            
-            // Extract og:description or meta description
-            const ogDescMatch = html.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i) ||
-                                html.match(/<meta\s+name=["']description["']\s+content=["']([^"']+)["']/i);
-            
-            // Extract og:title or title tag
-            const ogTitleMatch = html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i) ||
-                                 html.match(/<title>([^<]+)<\/title>/i);
+        for (const userAgent of crawlerUserAgents) {
+          try {
+            const res = await fetch(url, {
+              headers: {
+                'User-Agent': userAgent,
+                Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept-Language': 'en-US,en;q=0.9,hi;q=0.8,ur;q=0.7',
+              },
+              signal: AbortSignal.timeout(7000),
+            });
 
-            if (ogTitleMatch) extractedTitle = ogTitleMatch[1];
-            if (ogDescMatch) extractedText = ogDescMatch[1];
+            if (res.ok) {
+              const html = await res.text();
+
+              // Skip login walls
+              if (html.includes('<title>Log in to Facebook') || html.includes('<title>Login • Instagram')) {
+                continue;
+              }
+
+              // Extract og:description or meta description
+              const ogDescMatch =
+                html.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i) ||
+                html.match(/<meta\s+name=["']description["']\s+content=["']([^"']+)["']/i);
+
+              // Extract og:title or title tag
+              const ogTitleMatch =
+                html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i) ||
+                html.match(/<title>([^<]+)<\/title>/i);
+
+              const decodeEntities = (s: string) =>
+                s
+                  .replace(/&amp;/g, '&')
+                  .replace(/&quot;/g, '"')
+                  .replace(/&#039;|&apos;/g, "'")
+                  .replace(/&lt;/g, '<')
+                  .replace(/&gt;/g, '>');
+
+              if (ogTitleMatch && !extractedTitle) {
+                const title = decodeEntities(ogTitleMatch[1].trim());
+                if (!title.toLowerCase().includes('log in') && !title.toLowerCase().includes('facebook')) {
+                  extractedTitle = title;
+                }
+              }
+
+              if (ogDescMatch && !extractedText) {
+                const desc = decodeEntities(ogDescMatch[1].trim());
+                if (!desc.toLowerCase().includes('log in to facebook') && desc.length > 10) {
+                  extractedText = desc;
+                  break; // Found good description!
+                }
+              }
+            }
+          } catch (fetchErr) {
+            console.warn('[Social Ingestion] Crawler probe error:', fetchErr);
           }
-        } catch (fetchErr) {
-          console.warn('[Social Ingestion] OpenGraph scrape failed, using URL context:', fetchErr);
         }
       }
     }
 
     const finalInputText = `${extractedTitle ? extractedTitle + '\n\n' : ''}${extractedText || url || 'Social news broadcast'}`;
 
-    // Prompt Gemini with the 80/10/10 J&K mandate
+    // Prompt Gemini with the 80/10/10 J&K mandate and multilingual rural dispatch understanding
     const prompt = `
 You are a senior investigative editor at KJCPL (KJCPL News Network).
-Your task is to analyze this breaking social broadcast from ${detectedPlatform.toUpperCase()} and formulate a 100% ORIGINAL, professional news article in English.
+Your task is to analyze this breaking social broadcast from ${detectedPlatform.toUpperCase()} and formulate a 100% ORIGINAL, professional news article in English, with accurate regional datelines, verified claims, and complete Hindi & Urdu translations.
 
 RAW SOCIAL BROADCAST:
 Source Platform: ${detectedPlatform.toUpperCase()}
@@ -85,8 +123,10 @@ Content Information:
 """${finalInputText.slice(0, 3500)}"""
 
 EDITORIAL INSTRUCTIONS:
-⏰ STRICT 6-HOUR FRESHNESS MANDATE:
-- All synthesized news must strictly reflect breaking events occurring or reported within the last 6 HOURS. Older stale events must be marked with is_priority_eligible: false and rejection_reason: "Event older than 6 hours".
+⏰ STRICT FRESHNESS & RURAL ACCURACY:
+- Prioritize grassroots news from rural Jammu & Kashmir: Chenab Valley (Doda, Kishtwar, Ramban, Bhadarwah, Banihal, Gundoh, Thathri), Pir Panjal (Rajouri, Poonch, Mendhar, Surankote), South Kashmir (Anantnag, Kulgam, Shopian, Pulwama), and North Kashmir (Baramulla, Kupwara, Bandipora).
+- Accurately parse local idioms, Roman Urdu ("Doda me sadak haadsa..."), Urdu, Hindi, Kashmiri, or English.
+- Extract the core verified events: casualties, weather/snow/rain impact, road blocks (NH-44, NH-244, Mughal Road), police/administrative orders, electricity/water grievances, or civic incidents.
 
 1. STRICT 80% J&K / 10% NATIONAL / 10% INTERNATIONAL GATEKEEPER:
    - J&K Core (80% target quota):
@@ -97,26 +137,18 @@ EDITORIAL INSTRUCTIONS:
      * "Leh & Ladakh" (10% Target Weightage): Leh, Kargil, Zanskar, Drass.
    - Outside:
      * "National" (10% Target): Supreme Court, Union Cabinet, macro-economy only.
-     * "International" (10% Target - STRICT ZERO-BAKWAS MANDATE):
-       - ALLOWED ONLY:
-         1. Major Wars & Geopolitical Conflicts (Middle East, Russia-Ukraine, defense pacts, global security).
-         2. High-Impact Scientific & Medical Breakthroughs (scientists discovering vaccines, disease cures, WHO emergency alerts).
-         3. Macro Global Energy / Trade Chokepoints (crude oil, maritime blockades).
-       - STRICTLY REJECTED:
-         1. NO International Sports (European football, Premier League, Champions League, NBA, tennis - REJECT).
-         2. NO Pop culture, Hollywood, celebrity gossip, royal family drama (REJECT).
-         3. NO Foreign municipal affairs or petty local crime (REJECT).
-   - "is_priority_eligible": boolean (true/false). Discard outer state local noise or trivial foreign gossip.
+     * "International" (10% Target - STRICT ZERO-BAKWAS MANDATE): Major wars/geopolitics only. No celebrity gossip or foreign sports.
 
 2. REWRITE HEADLINE & LEAD FROM ZERO:
-   - No clickbait, no watermarks, no Hindi/Urdu idioms.
+   - No clickbait, no watermarks, no competitor outlet names.
    - Formulate original AP Style headline and 2-3 sentence executive overview.
+   - Begin summary with an authoritative ALL-CAPS dateline based on location: e.g. "DODA —", "KISHTWAR —", "RAMBAN —", "POONCH —", "RAJOURI —", "SRINAGAR —", "JAMMU —".
 
-3. WRITE 4 STRUCTURED ARTICLE SECTIONS (Zero copied lines):
-   ### Executive Overview
-   ### Background & Regional Context
-   ### Key Developments & Statements
-   ### Strategic Implications & Next Steps
+3. MULTILINGUAL & FACT CHECK CHECKLIST:
+   - summary_hi: Complete Hindi translation in Devanagari script with Hindi dateline (e.g. "डोडा —").
+   - summary_ur: Complete Urdu translation in Nastaliq script with Urdu dateline (e.g. "ڈوڈہ —").
+   - claims: 3 to 5 complete, standalone factual sentences extracted from the verified post.
+   - tags: 3 to 5 lowercase keyword tags.
 
 Output strictly valid JSON with keys:
 {
@@ -127,6 +159,10 @@ Output strictly valid JSON with keys:
   "division": "Srinagar" | "Chenab Valley" | "Jammu" | "Pir Panjal" | "Leh & Ladakh" | "National" | "International",
   "district": string | null,
   "keyFacts": string[],
+  "claims": string[],
+  "tags": string[],
+  "summary_hi": string,
+  "summary_ur": string,
   "articleBodyMarkdown": string,
   "uncertaintyNotes": string,
   "is_priority_eligible": boolean,
@@ -148,12 +184,52 @@ Output strictly valid JSON with keys:
     const recommended = getRecommendedEditorialImage(parsed.scope || 'National', canonical.name, imageContext);
 
     const isEligible = parsed.is_priority_eligible !== false;
+    const finalHeadline = (parsed.headline || 'Breaking Ground Report').trim();
+    const finalSummary = (parsed.summary || parsed.articleBodyMarkdown || '').trim();
+    const claimsList = Array.isArray(parsed.claims) && parsed.claims.length > 0
+      ? parsed.claims
+      : (Array.isArray(parsed.keyFacts) ? parsed.keyFacts : []);
+    const tagsList = Array.isArray(parsed.tags) && parsed.tags.length > 0
+      ? parsed.tags
+      : ['rural', 'ground-report', 'j&k'];
+
+    // Automatically persist to ai_drafts so it immediately populates the "Pending AI Drafts" editorial queue
+    let insertedDraftId = `social-${Date.now()}`;
+    try {
+      const sourceUrlToSave = url?.trim() || `manual-social-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const { data: insertedDraft, error: insErr } = await auth.service
+        .from('ai_drafts')
+        .insert({
+          source_name: source_name || (detectedPlatform === 'facebook' ? 'Facebook Rural Desk' : detectedPlatform === 'instagram' ? 'Instagram Ground Wire' : 'Social Ground Bureau'),
+          source_url: sourceUrlToSave,
+          source_title: finalHeadline,
+          published_at: new Date().toISOString(),
+          summary: finalSummary,
+          summary_hi: parsed.summary_hi || null,
+          summary_ur: parsed.summary_ur || null,
+          category: canonical.name,
+          district: parsed.district ? String(parsed.district).toLowerCase() : null,
+          tags: tagsList,
+          claims: claimsList,
+          status: 'pending',
+        })
+        .select('id')
+        .maybeSingle();
+
+      if (insertedDraft?.id) {
+        insertedDraftId = insertedDraft.id;
+      } else if (insErr) {
+        console.warn('[Social Ingestion] Non-fatal draft insert warning:', insErr.message);
+      }
+    } catch (saveErr) {
+      console.warn('[Social Ingestion] Could not auto-insert draft into ai_drafts:', saveErr);
+    }
 
     // Send instant email notification to editor for verification
     if (isEligible) {
       sendNewsApprovalAlert({
-        headline: (parsed.headline || 'Breaking Social News Report').trim(),
-        summary: (parsed.summary || '').trim(),
+        headline: finalHeadline,
+        summary: finalSummary,
         category: canonical.name,
         scope: parsed.scope || 'State (Jammu & Kashmir)',
         division: parsed.division || 'Jammu & Kashmir',
@@ -169,16 +245,22 @@ Output strictly valid JSON with keys:
       platform: detectedPlatform,
       source_name: source_name || `${detectedPlatform.toUpperCase()} Monitor`,
       source_url: url || null,
+      draft_id: insertedDraftId,
       draft: {
-        headline: (parsed.headline || 'Breaking Social News Report').trim(),
-        summary: (parsed.summary || '').trim(),
+        id: insertedDraftId,
+        headline: finalHeadline,
+        summary: finalSummary,
+        summary_hi: parsed.summary_hi || null,
+        summary_ur: parsed.summary_ur || null,
         category: canonical.name,
         scope: parsed.scope,
         division: parsed.division || 'Jammu & Kashmir',
         district: parsed.district || null,
-        keyFacts: Array.isArray(parsed.keyFacts) ? parsed.keyFacts : [],
+        keyFacts: claimsList,
+        claims: claimsList,
+        tags: tagsList,
         articleBodyMarkdown: (parsed.articleBodyMarkdown || '').trim(),
-        featured_image_url: null, // Text-only news: no images needed
+        featured_image_url: null,
         alternative_images: [],
         is_priority_eligible: isEligible,
         rejection_reason: parsed.rejection_reason || null,
