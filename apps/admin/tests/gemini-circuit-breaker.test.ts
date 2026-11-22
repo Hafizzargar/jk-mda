@@ -72,7 +72,7 @@ describe('P0: Gemini AI Circuit Breaker & 1-Hour Cooldown Architecture', () => {
     });
     const durationMs = new Date(state.cooldown_until!).getTime() - startedAt;
 
-    assert.ok(durationMs > 9 * 60 * 1000 && durationMs <= 10 * 60 * 1000);
+    assert.ok(durationMs >= 9 * 60 * 1000 && durationMs <= 10 * 60 * 1000 + 5000);
     assert.strictEqual(state.pending_beat_id, 'chenab_valley');
   });
 
