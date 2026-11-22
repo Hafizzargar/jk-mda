@@ -23,6 +23,7 @@ jobs:
           HTTP_CODE=$(curl --silent --show-error --location --write-out "%{http_code}" --output response.json --request POST \
             -H "Content-Type: application/json" \
             -H "User-Agent: GitHub-Actions-Newsroom-Cron/1.0" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             "${ENDPOINT}")
 

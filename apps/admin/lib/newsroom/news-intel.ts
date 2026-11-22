@@ -93,9 +93,55 @@ export async function askOpenRouter(
   apiKey?: string,
   models: string[] = FALLBACK_FREE_MODELS
 ): Promise<string | null> {
+  // 1. First attempt Google Gemini cascade if keys are present
+  const geminiKeys = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+  ]
+    .filter(Boolean)
+    .flatMap((k) => String(k).split(','))
+    .map((k) => k.trim())
+    .filter(Boolean);
+
+  const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+
+  for (const model of geminiModels) {
+    for (const key of geminiKeys) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 8192,
+              },
+            }),
+            signal: AbortSignal.timeout(25000),
+          }
+        );
+
+        if (res.ok) {
+          const json = await res.json();
+          const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) {
+            return text.replace(/```json|```/g, '').trim();
+          }
+        }
+      } catch (geminiErr) {
+        // Continue to next key or fallback
+      }
+    }
+  }
+
+  // 2. Fall back to OpenRouter free models
   const key = apiKey || process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY;
   if (!key) {
-    console.warn('[NewsIntel] No OPENROUTER_KEY provided.');
+    console.warn('[NewsIntel] No OPENROUTER_KEY or GEMINI_API_KEY available.');
     return null;
   }
 

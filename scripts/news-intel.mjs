@@ -68,7 +68,7 @@ async function ai(prompt) {
     .map((k) => k.trim())
     .filter(Boolean);
 
-  const geminiModels = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
+  const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
   for (const model of geminiModels) {
     for (const key of geminiKeys) {
@@ -411,6 +411,34 @@ Text: ${rawSnippet || title}`;
   console.log(`\n========================================`);
   console.log(`Cycle Finished: Generated ${made} new pending AI drafts.`);
   console.log(`========================================\n`);
+
+  // Record cloud scan execution in site_settings so Admin dashboard immediately reflects autonomous background activity
+  try {
+    const { data: currentSettings } = await sb
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'newsroom_auto_pilot')
+      .maybeSingle();
+
+    const now = new Date();
+    const nextScanAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+
+    await sb.from('site_settings').upsert({
+      key: 'newsroom_auto_pilot',
+      value: {
+        ...(currentSettings?.value || {}),
+        last_scan_at: now.toISOString(),
+        next_scan_at: nextScanAt,
+        last_scan_source: 'GitHub Actions Cloud Runner ($0 Autonomous Intelligence)',
+        last_generated_count: made,
+      },
+      updated_at: now.toISOString(),
+    });
+    console.log('✓ Successfully synchronized newsroom_auto_pilot telemetry to Supabase site_settings.');
+  } catch (settingsErr) {
+    console.warn('[NewsIntel] Could not update site_settings:', settingsErr?.message);
+  }
+
   return { made };
 }
 

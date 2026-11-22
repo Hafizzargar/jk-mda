@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { runAutonomousNewsDiscovery, processPendingAutoPublishes } from '@/lib/newsroom/autonomous-discovery';
 import { runYouTubeHourlySync } from '@/lib/newsroom/youtube-monitor';
+import { runNewsIntelCycle } from '@/lib/newsroom/news-intel';
 
 function verifyCronAuthorization(request: Request): boolean {
   const cronSecret = process.env.CRON_SECRET;
@@ -47,7 +48,14 @@ async function handleCronExecution(request: Request) {
     // 2. Broadcast Surveillance (YouTube public feeds & video search)
     const broadcastResult = await runYouTubeHourlySync(service, { autoPublish: false });
 
-    // 3. Process any pending auto-publishes whose 5-min grace window has completed
+    // 3. Official Wire Feeds Ingestion & AI Synthesis (Greater Kashmir, Daily Excelsior, Kashmir Observer, Al Jazeera, BBC, etc.)
+    const wireFeedsResult = await runNewsIntelCycle(service, { maxStories: 3 }).catch((err) => ({
+      made: 0,
+      skipped: 0,
+      errors: [err instanceof Error ? err.message : String(err)],
+    }));
+
+    // 4. Process any pending auto-publishes whose 5-min grace window has completed
     const autoPublishResult = await processPendingAutoPublishes(service).catch(() => ({ processed: 0, publishedIds: [] }));
 
     // Record persistent scan execution in site_settings
@@ -82,6 +90,7 @@ async function handleCronExecution(request: Request) {
       policy: 'Autonomous News Intelligence Engine',
       discovery: discoveryResult,
       broadcastSurveillance: broadcastResult,
+      wireFeeds: wireFeedsResult,
       autoPublish: autoPublishResult,
     });
   } catch (error: any) {

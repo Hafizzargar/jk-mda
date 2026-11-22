@@ -14,27 +14,29 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.25.0
-
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+          run_install: false
 
       - name: Validate required secrets
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OPENROUTER_KEY: ${{ secrets.OPENROUTER_KEY || secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           test -n "$SUPABASE_URL" || { echo "Missing Supabase URL repository secret."; exit 1; }
           test -n "$SUPABASE_SERVICE_KEY" || { echo "Missing Supabase service-role key repository secret."; exit 1; }
-          test -n "$OPENROUTER_KEY" || { echo "Missing OpenRouter API key repository secret."; exit 1; }
+          if [ -z "$OPENROUTER_KEY" ] && [ -z "$GEMINI_API_KEY" ]; then
+            echo "Missing both OPENROUTER_KEY and GEMINI_API_KEY repository secrets. Need at least one."; exit 1;
+          fi
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile

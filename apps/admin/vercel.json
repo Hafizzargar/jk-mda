@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/news-intelligence",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}
