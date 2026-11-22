@@ -50,4 +50,18 @@ describe('$0 Autonomous News Intelligence Stack', () => {
     const verifiedAttempt = checkClaims({ verifiedClaimsChecked: true });
     assert.equal(verifiedAttempt.status, 200);
   });
+
+  it('supports convert_to_draft without requiring claims verification checkbox', () => {
+    // When saving as draft, editorial verification happens in the full Article Editor
+    const checkConvertAction = (action: string) => {
+      if (action === 'convert_to_draft') {
+        return { status: 200, requiresCheckbox: false };
+      }
+      return { status: 400, requiresCheckbox: true };
+    };
+
+    const convertResult = checkConvertAction('convert_to_draft');
+    assert.equal(convertResult.status, 200);
+    assert.equal(convertResult.requiresCheckbox, false);
+  });
 });

@@ -90,6 +90,8 @@ function ArticlesPageContent() {
     all: 0,
     noSource: 0,
   });
+  const [pendingAiDraftsCount, setPendingAiDraftsCount] = useState(0);
+  const [isImportingAiDrafts, setIsImportingAiDrafts] = useState(false);
 
   const loadStatusCounts = async () => {
     try {
@@ -107,6 +109,13 @@ function ArticlesPageContent() {
           noSource: pub.filter((a) => !a.source_url && (!a.source_name || !a.source_name.trim())).length,
         });
       }
+
+      // Check pending AI drafts count
+      const { count: aiCount } = await supabase
+        .from('ai_drafts')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending');
+      setPendingAiDraftsCount(aiCount || 0);
     } catch (err) {
       console.warn('Failed to load status counts:', err);
     }
@@ -364,6 +373,47 @@ function ArticlesPageContent() {
       toast.error(errorMsg, { id: toastId });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // Handle Importing All Pending AI Drafts into Articles as Drafts
+  const handleImportAiDraftsToArticles = async () => {
+    if (pendingAiDraftsCount === 0) {
+      toast.info('No pending AI drafts waiting in queue.');
+      return;
+    }
+
+    setIsImportingAiDrafts(true);
+    const toastId = toast.loading(`Importing ${pendingAiDraftsCount} AI stories into Draft Articles...`);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session?.session) {
+        toast.error('Session expired. Please log in.', { id: toastId });
+        return;
+      }
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'convert_all_to_drafts' }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to import AI drafts.');
+      }
+
+      toast.success(json.message || `Successfully imported stories into Draft Articles!`, { id: toastId });
+      setStatusFilter('draft');
+      await Promise.all([loadArticles(), loadStatusCounts()]);
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      toast.error(errorMsg, { id: toastId });
+    } finally {
+      setIsImportingAiDrafts(false);
     }
   };
 
@@ -957,10 +1007,52 @@ function ArticlesPageContent() {
                 >
                   {tab.count}
                 </span>
+                {tab.id === 'draft' && pendingAiDraftsCount > 0 && (
+                  <span
+                    className="rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/80 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-800 text-[10px] font-bold px-1.5 py-0.2"
+                    title={`${pendingAiDraftsCount} AI drafts waiting in Newsroom`}
+                  >
+                    +{pendingAiDraftsCount} AI
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+
+        {/* Pending AI Drafts Notice / 1-Click Import Banner */}
+        {pendingAiDraftsCount > 0 && (
+          <div className="mb-4 rounded-xl border border-cyan-300/80 bg-cyan-50/80 p-3.5 dark:border-cyan-800/80 dark:bg-cyan-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-2.5">
+              <span className="text-xl">🤖</span>
+              <div>
+                <p className="text-xs font-bold text-cyan-950 dark:text-cyan-200">
+                  {pendingAiDraftsCount} Pending AI Dispatch{pendingAiDraftsCount > 1 ? 'es' : ''} in Newsroom Queue
+                </p>
+                <p className="text-[11px] text-cyan-800 dark:text-cyan-400">
+                  Import them directly into Draft Articles so you can edit text, categories, and districts before publishing.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+              <button
+                type="button"
+                onClick={handleImportAiDraftsToArticles}
+                disabled={isImportingAiDrafts}
+                className="rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-3 py-1.5 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <span>📥</span>
+                <span>{isImportingAiDrafts ? 'Importing...' : `Import All to Drafts (${pendingAiDraftsCount})`}</span>
+              </button>
+              <Link
+                href="/newsroom/ai-drafts"
+                className="rounded-lg border border-cyan-400 dark:border-cyan-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-cyan-900 dark:text-cyan-200 hover:bg-cyan-50 dark:hover:bg-cyan-950/60 transition"
+              >
+                Review in AI Drafts →
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Clean Single-Row Search & Category Toolbar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
@@ -1043,12 +1135,42 @@ function ArticlesPageContent() {
           }
           emptyMessage={
             <div>
-              <p>No articles found matching filters.</p>
-              {categoryFilter === 'Local' ? (
-                <p className="mt-2 text-xs text-amber-700 dark:text-amber-300 font-bold">
-                  No articles under &quot;Local — Civic Issues &amp; Ground Reporting&quot; found. You can create one with the New Article button above.
-                </p>
-              ) : null}
+              {statusFilter === 'draft' && pendingAiDraftsCount > 0 ? (
+                <div className="py-6 text-center space-y-2">
+                  <span className="text-2xl block">📝</span>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    No articles under Drafts, but {pendingAiDraftsCount} AI draft{pendingAiDraftsCount > 1 ? 's are' : ' is'} waiting!
+                  </p>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    Click below to import them into Draft Articles so you can edit headline, text, category, and district in one place.
+                  </p>
+                  <div className="pt-2 flex items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleImportAiDraftsToArticles}
+                      disabled={isImportingAiDrafts}
+                      className="rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-4 py-2 text-xs font-bold transition cursor-pointer shadow-2xs"
+                    >
+                      📥 Import {pendingAiDraftsCount} AI Draft{pendingAiDraftsCount > 1 ? 's' : ''} to Articles
+                    </button>
+                    <Link
+                      href="/newsroom/ai-drafts"
+                      className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
+                    >
+                      Go to Pending AI Drafts →
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p>No articles found matching filters.</p>
+                  {categoryFilter === 'Local' ? (
+                    <p className="mt-2 text-xs text-amber-700 dark:text-amber-300 font-bold">
+                      No articles under &quot;Local — Civic Issues &amp; Ground Reporting&quot; found. You can create one with the New Article button above.
+                    </p>
+                  ) : null}
+                </>
+              )}
             </div>
           }
           pagination={{

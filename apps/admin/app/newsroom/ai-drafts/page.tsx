@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/Button';
 import { toast } from '@/components/Toast';
+import { CATEGORY_OPTIONS, DISTRICT_GROUPS } from '@/lib/taxonomy-options';
 
 interface AIDraft {
   id: string;
@@ -58,7 +59,9 @@ export default function AIDraftsApprovalPage() {
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [editedTitles, setEditedTitles] = useState<Record<string, string>>({});
   const [editedSummaries, setEditedSummaries] = useState<Record<string, string>>({});
-  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | null>>({});
+  const [editedCategories, setEditedCategories] = useState<Record<string, string>>({});
+  const [editedDistricts, setEditedDistricts] = useState<Record<string, string>>({});
+  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | null>>({});
   const [activeLangTab, setActiveLangTab] = useState<Record<string, 'en' | 'hi' | 'ur'>>({});
 
   useEffect(() => {
@@ -251,6 +254,93 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
+  async function handleOpenInArticleEditor(draft: AIDraft) {
+    try {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: 'convert_to_draft' }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast.error('Session expired. Please log in.');
+        return;
+      }
+
+      const payload = {
+        action: 'convert_to_draft',
+        draftId: draft.id,
+        editedTitle: editedTitles[draft.id] !== undefined ? editedTitles[draft.id] : draft.source_title,
+        editedSummary: editedSummaries[draft.id] !== undefined ? editedSummaries[draft.id] : draft.summary,
+        category: editedCategories[draft.id] || draft.category || 'National',
+        district: editedDistricts[draft.id] !== undefined ? (editedDistricts[draft.id] || null) : (draft.district || null),
+      };
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to convert to draft article.');
+        return;
+      }
+
+      toast.success('✨ Saved as Draft Article! Opening Article Editor...');
+      setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+      setCounts((c) => ({ ...c, pending: Math.max(0, c.pending - 1), approved: c.approved + 1 }));
+      router.push(`/articles/${json.articleId}/edit`);
+    } catch (err) {
+      toast.error('Network error while converting draft to article.');
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: null }));
+    }
+  }
+
+  async function handleConvertAllToDraftArticles() {
+    if (counts.pending === 0) {
+      toast.warning('No pending drafts to convert.');
+      return;
+    }
+
+    const ok = window.confirm(
+      `Convert all ${counts.pending} pending AI stories into Draft Articles?\n\nThey will appear under the 'Drafts' tab in Articles where you can edit text, categories, districts and images before publishing.`
+    );
+    if (!ok) return;
+
+    try {
+      setSyncing(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast.error('Session expired. Please log in.');
+        return;
+      }
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'convert_all_to_drafts' }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to convert pending drafts.');
+      } else {
+        toast.success(json.message || `Converted ${json.count} stories to Draft Articles!`);
+        await loadDrafts();
+        router.push('/articles?status=draft');
+      }
+    } catch (err) {
+      toast.error('Error during batch draft conversion.');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   function copyToClipboard(text: string) {
     navigator.clipboard.writeText(text);
     setCopiedSql(true);
@@ -314,6 +404,18 @@ export default function AIDraftsApprovalPage() {
           >
             {syncing ? 'Scanning...' : 'Fetch feeds now'}
           </button>
+          {counts.pending > 0 && (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={handleConvertAllToDraftArticles}
+              className="rounded-xl border border-cyan-400 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:hover:bg-cyan-900/50 dark:text-cyan-200 font-bold px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+              title="Convert all pending AI drafts into Draft Articles under Articles tab"
+            >
+              <span>📥</span>
+              <span>Move All to Draft Articles ({counts.pending})</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -692,22 +794,64 @@ export default function AIDraftsApprovalPage() {
 
                 {/* Big Headline (Permanent / Fixed at Top) */}
                 {editingDraftId === activeDraft.id ? (
-                  <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1.5">
-                      Edit Headline:
-                    </label>
-                    <input
-                      type="text"
-                      value={
-                        editedTitles[activeDraft.id] !== undefined
-                          ? editedTitles[activeDraft.id]
-                          : activeDraft.source_title
-                      }
-                      onChange={(e) =>
-                        setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }))
-                      }
-                      className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-bold text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1.5">
+                        Edit Headline:
+                      </label>
+                      <input
+                        type="text"
+                        value={
+                          editedTitles[activeDraft.id] !== undefined
+                            ? editedTitles[activeDraft.id]
+                            : activeDraft.source_title
+                        }
+                        onChange={(e) =>
+                          setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-bold text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
+                          Category:
+                        </label>
+                        <select
+                          value={editedCategories[activeDraft.id] || activeDraft.category || 'Local News'}
+                          onChange={(e) => setEditedCategories((p) => ({ ...p, [activeDraft.id]: e.target.value }))}
+                          className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        >
+                          {CATEGORY_OPTIONS.map((c) => (
+                            <option key={c.value} value={c.value}>
+                              {c.value}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
+                          District:
+                        </label>
+                        <select
+                          value={
+                            editedDistricts[activeDraft.id] !== undefined
+                              ? editedDistricts[activeDraft.id]
+                              : (activeDraft.district || '')
+                          }
+                          onChange={(e) => setEditedDistricts((p) => ({ ...p, [activeDraft.id]: e.target.value }))}
+                          className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        >
+                          <option value="">None / Regional</option>
+                          {DISTRICT_GROUPS.flatMap((g) => g.districts).map((d) => (
+                            <option key={d.slug} value={d.slug}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-snug line-clamp-3">
@@ -856,13 +1000,13 @@ export default function AIDraftsApprovalPage() {
                   </div>
                 )}
 
-                <div className="flex items-center gap-2.5 ml-auto">
+                <div className="flex items-center gap-2.5 ml-auto flex-wrap">
                   {activeDraft.status === 'pending' && (
                     <button
                       type="button"
                       disabled={actionLoading[activeDraft.id] === 'reject'}
                       onClick={() => handleReject(activeDraft.id)}
-                      className="rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 dark:text-rose-400 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                      className="rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 dark:text-rose-400 px-3.5 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                     >
                       {actionLoading[activeDraft.id] === 'reject' ? 'Rejecting...' : 'Reject'}
                     </button>
@@ -878,11 +1022,30 @@ export default function AIDraftsApprovalPage() {
                           setEditingDraftId(activeDraft.id);
                           setEditedTitles((p) => ({ ...p, [activeDraft.id]: activeDraft.source_title }));
                           setEditedSummaries((p) => ({ ...p, [activeDraft.id]: activeDraft.summary }));
+                          setEditedCategories((p) => ({ ...p, [activeDraft.id]: activeDraft.category }));
+                          setEditedDistricts((p) => ({ ...p, [activeDraft.id]: activeDraft.district || '' }));
                         }
                       }}
-                      className="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 px-4 py-2 text-xs font-semibold transition cursor-pointer"
+                      className="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
                     >
-                      {editingDraftId === activeDraft.id ? 'Cancel edit' : 'Edit draft'}
+                      {editingDraftId === activeDraft.id ? 'Cancel edit' : 'Edit preview'}
+                    </button>
+                  )}
+
+                  {activeDraft.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={actionLoading[activeDraft.id] === 'convert_to_draft'}
+                      onClick={() => handleOpenInArticleEditor(activeDraft)}
+                      className="rounded-xl border border-cyan-500 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 dark:border-cyan-500/80 dark:bg-cyan-950/70 dark:hover:bg-cyan-900/60 dark:text-cyan-200 font-bold px-4 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
+                      title="Save as Draft Article and open directly in Article Editor to edit text, category, and district in one place"
+                    >
+                      <span>📝</span>
+                      <span>
+                        {actionLoading[activeDraft.id] === 'convert_to_draft'
+                          ? 'Opening in Editor...'
+                          : 'Open in Article Editor (Save as Draft)'}
+                      </span>
                     </button>
                   )}
 
@@ -891,7 +1054,7 @@ export default function AIDraftsApprovalPage() {
                       type="button"
                       disabled={!Boolean(checkedClaims[activeDraft.id]) || actionLoading[activeDraft.id] === 'approve'}
                       onClick={() => handleApprove(activeDraft)}
-                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white dark:bg-emerald-400 dark:hover:bg-emerald-300 dark:text-slate-950 font-bold px-5 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white dark:bg-emerald-400 dark:hover:bg-emerald-300 dark:text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
                     >
                       {actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Approve and publish'}
                     </button>

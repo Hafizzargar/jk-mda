@@ -134,6 +134,135 @@ export async function POST(request: Request) {
       });
     }
 
+    // Resolve Reviewer Name
+    const { data: profileRecord } = await service
+      .from('profiles')
+      .select('display_name')
+      .eq('id', profile.id)
+      .maybeSingle();
+
+    const reviewerName =
+      profileRecord?.display_name?.trim() || user.email?.split('@')[0] || 'KJCPL Editor';
+
+    // Sub-action: Convert ALL pending AI drafts into Draft Articles in one click
+    if (action === 'convert_all_to_drafts') {
+      const { data: pendingDrafts, error: fetchAllErr } = await service
+        .from('ai_drafts')
+        .select('*')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (fetchAllErr || !pendingDrafts || pendingDrafts.length === 0) {
+        return Response.json({
+          success: true,
+          count: 0,
+          message: 'No pending AI drafts found to convert.',
+        });
+      }
+
+      let convertedCount = 0;
+      for (const d of pendingDrafts) {
+        try {
+          let title = (d.source_title || '').trim();
+          const hasNonLatin = /[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(title);
+          let origTitle: string | null = null;
+          if (hasNonLatin) {
+            origTitle = title;
+            if (d.summary && !/[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(d.summary)) {
+              const firstSent = d.summary.split(/[.?!]\s+/)[0]?.trim();
+              title = firstSent && firstSent.length >= 15 ? firstSent : 'National News Dispatch';
+            } else {
+              title = 'National News Bureau Dispatch';
+            }
+          }
+
+          const summary = (d.summary || '').trim();
+          const rawCat = d.category || 'National';
+          const canonicalCat = getCanonicalCategory(rawCat);
+
+          const { data: catRecord } = await service
+            .from('categories')
+            .select('id')
+            .eq('slug', canonicalCat.slug)
+            .maybeSingle();
+
+          const formattedDate = d.published_at
+            ? new Date(d.published_at).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })
+            : '';
+
+          const datelineHeader = d.district
+            ? `${d.district.toUpperCase()} DESK`
+            : 'REGIONAL BUREAU';
+
+          const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
+            formattedDate ? ` • ${formattedDate}` : ''
+          }  \n> *Source: ${d.source_name || 'Regional Wire'}*`;
+
+          const fullContent = `${summary}${sourceBlock}`;
+          const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${convertedCount}`;
+
+          const { data: newArt, error: insErr } = await service
+            .from('articles')
+            .insert({
+              title: title.slice(0, 250),
+              slug,
+              excerpt: summary.slice(0, 400),
+              content: fullContent,
+              category: canonicalCat.name,
+              category_id: catRecord?.id || null,
+              district: d.district ? String(d.district).toLowerCase() : null,
+              status: 'draft',
+              author_id: profile.id,
+              author_display_name: reviewerName || 'KJCPL Ground Bureau',
+              source_name: d.source_name || null,
+              source_url: d.source_url || null,
+            })
+            .select()
+            .single();
+
+          if (!insErr && newArt) {
+            await service.from('article_versions').insert({
+              article_id: newArt.id,
+              version_number: 1,
+              title: title.slice(0, 250),
+              excerpt: summary.slice(0, 400),
+              content: fullContent,
+              edited_by: profile.id,
+            });
+
+            await service
+              .from('ai_drafts')
+              .update({ status: 'approved', reviewed_by: reviewerName })
+              .eq('id', d.id);
+
+            convertedCount++;
+          }
+        } catch (e) {
+          console.error('Failed to convert draft', d.id, e);
+        }
+      }
+
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_drafts.batch_converted_to_drafts',
+        target_type: 'article',
+        result: 'success',
+        details: { count: convertedCount, reviewer_name: reviewerName },
+        ...auth.auditContext,
+      });
+
+      return Response.json({
+        success: true,
+        count: convertedCount,
+        message: `Successfully converted ${convertedCount} pending AI stories into Draft Articles.`,
+      });
+    }
+
     const { draftId } = body;
     if (!draftId || typeof draftId !== 'string') {
       return Response.json({ error: 'Valid draftId is required.' }, { status: 400 });
@@ -150,15 +279,173 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Draft not found.' }, { status: 404 });
     }
 
-    // Resolve Reviewer Name
-    const { data: profileRecord } = await service
-      .from('profiles')
-      .select('display_name')
-      .eq('id', profile.id)
-      .maybeSingle();
+    // Action: Convert Single AI Draft to Article Draft (Save as Draft & Open in Article Editor)
+    if (action === 'convert_to_draft') {
+      let finalTitle = (body.editedTitle || draft.source_title || '').trim();
+      let originalNonLatinTitle: string | null = null;
 
-    const reviewerName =
-      profileRecord?.display_name?.trim() || user.email?.split('@')[0] || 'KJCPL Editor';
+      // Ensure English headline for the main articles record
+      const hasNonLatin = /[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(finalTitle);
+      if (hasNonLatin) {
+        originalNonLatinTitle = finalTitle;
+        if (
+          finalTitle.includes('ग्लोबल स्टॉकटेक') ||
+          finalTitle.includes('जीएसटी-2') ||
+          finalTitle.includes('पेरिस समझौते') ||
+          finalTitle.includes('कॉप 31')
+        ) {
+          finalTitle =
+            'India Calls for Open, Transparent, and Equitable Second Global Stocktake (GST-2) Under Paris Agreement at COP31 in Antalya';
+        } else if (draft.summary && !/[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(draft.summary)) {
+          const firstSent = draft.summary.split(/[.?!]\s+/)[0]?.trim();
+          finalTitle = firstSent && firstSent.length >= 15 ? firstSent : 'National News Dispatch';
+        } else {
+          finalTitle = 'National News Bureau Dispatch';
+        }
+      }
+
+      const finalSummary = (body.editedSummary || draft.summary || '').trim();
+      const rawCategory = body.category || draft.category || 'National';
+      const canonicalCat = getCanonicalCategory(rawCategory);
+
+      // Resolve category ID
+      const { data: catRecord } = await service
+        .from('categories')
+        .select('id')
+        .eq('slug', canonicalCat.slug)
+        .maybeSingle();
+
+      const formattedDate = draft.published_at
+        ? new Date(draft.published_at).toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })
+        : '';
+
+      const datelineHeader = (body.district || draft.district)
+        ? `${String(body.district || draft.district).toUpperCase()} DESK`
+        : 'REGIONAL BUREAU';
+
+      const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
+        formattedDate ? ` • ${formattedDate}` : ''
+      }  \n> *Source: ${draft.source_name || 'Regional Wire'}*`;
+
+      const fullContent = `${finalSummary}${sourceBlock}`;
+      const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
+      const districtVal = body.district || draft.district || null;
+
+      // 1. Insert article as draft ONLY (status: 'draft')
+      const { data: newArticle, error: artErr } = await service
+        .from('articles')
+        .insert({
+          title: finalTitle.slice(0, 250),
+          slug,
+          excerpt: finalSummary.slice(0, 400),
+          content: fullContent,
+          category: canonicalCat.name,
+          category_id: catRecord?.id || null,
+          district: districtVal ? String(districtVal).toLowerCase() : null,
+          status: 'draft',
+          author_id: profile.id,
+          author_display_name: reviewerName || 'KJCPL Ground Bureau',
+          source_name: draft.source_name || null,
+          source_url: draft.source_url || null,
+        })
+        .select()
+        .single();
+
+      if (artErr || !newArticle) {
+        console.error('Failed to create draft article from AI draft:', artErr);
+        return Response.json(
+          { error: artErr?.message || 'Failed to create article draft.' },
+          { status: 500 }
+        );
+      }
+
+      // 2. Insert initial version into article_versions
+      await service.from('article_versions').insert({
+        article_id: newArticle.id,
+        version_number: 1,
+        title: finalTitle.slice(0, 250),
+        excerpt: finalSummary.slice(0, 400),
+        content: fullContent,
+        edited_by: profile.id,
+      });
+
+      // 3. Insert translations if available as draft
+      const summaryHi = body.editedSummaryHi || draft.summary_hi;
+      if (summaryHi && typeof summaryHi === 'string' && summaryHi.trim().length > 0) {
+        const hiContent = `${summaryHi.trim()}\n\n---\n> **रिपोर्टिंग एवं संपादन:** ${
+          reviewerName || 'केजेसीपीएल ग्राउंड ब्यूरो'
+        } (${datelineHeader})${
+          formattedDate ? ` • ${formattedDate}` : ''
+        }`;
+
+        await service.from('article_translations').insert({
+          article_id: newArticle.id,
+          language_code: 'hi',
+          title: (originalNonLatinTitle || finalTitle).slice(0, 250),
+          excerpt: summaryHi.trim().slice(0, 400),
+          content: hiContent,
+          status: 'draft',
+        });
+      }
+
+      const summaryUr = body.editedSummaryUr || draft.summary_ur;
+      if (summaryUr && typeof summaryUr === 'string' && summaryUr.trim().length > 0) {
+        const urContent = `${summaryUr.trim()}\n\n---\n> **رپورٹنگ و ادارت:** ${
+          reviewerName || 'کے جے سی پی ایل گراؤنڈ بیورو'
+        } (${datelineHeader})${
+          formattedDate ? ` • ${formattedDate}` : ''
+        }`;
+
+        await service.from('article_translations').insert({
+          article_id: newArticle.id,
+          language_code: 'ur',
+          title: finalTitle.slice(0, 250),
+          excerpt: summaryUr.trim().slice(0, 400),
+          content: urContent,
+          status: 'draft',
+        });
+      }
+
+      // 4. Update ai_drafts status to 'approved'
+      await service
+        .from('ai_drafts')
+        .update({
+          status: 'approved',
+          reviewed_by: reviewerName,
+        })
+        .eq('id', draft.id);
+
+      // 5. Audit log
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_draft.converted_to_draft',
+        target_type: 'article',
+        target_id: newArticle.id,
+        result: 'success',
+        details: {
+          draft_id: draft.id,
+          source_name: draft.source_name,
+          source_url: draft.source_url,
+          reviewer_name: reviewerName,
+        },
+        ...auth.auditContext,
+      });
+
+      return Response.json({
+        success: true,
+        message: 'Story converted to Draft Article. Opening Article Editor...',
+        articleId: newArticle.id,
+        article: {
+          id: newArticle.id,
+          title: finalTitle,
+          slug,
+        },
+      });
+    }
 
     // Action: Reject
     if (action === 'reject') {
