@@ -286,6 +286,73 @@ export default function YouTubeMonitorPage() {
   const [addLanguage, setAddLanguage] = useState('Hindi / Urdu / English');
   const [addCategory, setAddCategory] = useState('Local News');
   const [isAddingChannel, setIsAddingChannel] = useState(false);
+  const [wireFeeds, setWireFeeds] = useState<Array<{ name: string; url: string; region?: string; category?: string; status?: string; pollInterval?: string }>>([]);
+
+  const CHANNEL_PRESETS = [
+    {
+      label: 'Al Jazeera English',
+      url: 'https://www.youtube.com/@aljazeeraenglish',
+      name: 'Al Jazeera English',
+      country: 'International',
+      region: 'Global',
+      language: 'English',
+      category: 'International',
+    },
+    {
+      label: 'BBC News',
+      url: 'https://www.youtube.com/@BBCNews',
+      name: 'BBC News',
+      country: 'United Kingdom',
+      region: 'Global',
+      language: 'English',
+      category: 'International',
+    },
+    {
+      label: 'WION News',
+      url: 'https://www.youtube.com/@WION',
+      name: 'WION',
+      country: 'India',
+      region: 'Global',
+      language: 'English',
+      category: 'International',
+    },
+    {
+      label: 'The Kashmir Crown',
+      url: 'https://www.youtube.com/@thekashmircrown',
+      name: 'The Kashmir Crown',
+      country: 'India',
+      region: 'Jammu & Kashmir',
+      language: 'Kashmiri / Urdu',
+      category: 'Local News',
+    },
+    {
+      label: 'DD News',
+      url: 'https://www.youtube.com/@DDNewsOfficial',
+      name: 'DD News',
+      country: 'India',
+      region: 'National',
+      language: 'Hindi / English',
+      category: 'National Affairs & Analysis',
+    },
+    {
+      label: 'Abhisar Sharma',
+      url: 'https://www.youtube.com/@abhisar_sharma',
+      name: 'Abhisar Sharma',
+      country: 'India',
+      region: 'National',
+      language: 'Hindi',
+      category: 'National Affairs & Analysis',
+    },
+  ];
+
+  const applyChannelPreset = (p: typeof CHANNEL_PRESETS[0]) => {
+    setAddUrl(p.url);
+    setAddName(p.name);
+    setAddCountry(p.country);
+    setAddRegion(p.region);
+    setAddLanguage(p.language);
+    setAddCategory(p.category);
+  };
 
   // Review & Approve Draft Modal State
   const [reviewVideo, setReviewVideo] = useState<YouTubeVideo | null>(null);
@@ -1246,6 +1313,9 @@ export default function YouTubeMonitorPage() {
       if (channelsRes.ok) {
         const cData = await channelsRes.json();
         setChannels(cData.channels || []);
+        if (Array.isArray(cData.wireFeeds)) {
+          setWireFeeds(cData.wireFeeds);
+        }
       }
 
       if (videosRes.ok) {
@@ -1990,7 +2060,7 @@ export default function YouTubeMonitorPage() {
         >
           <span>⚙️ Monitored Sources Registry</span>
           <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
-            {channels.length}
+            {channels.length + (wireFeeds.length || 11)}
           </span>
         </button>
 
@@ -3184,99 +3254,203 @@ export default function YouTubeMonitorPage() {
       </div>
       )}
 
-      {/* Tab 2: Monitored Channels Registry */}
+      {/* Tab 2: Monitored Channels & Autonomous Wire Registry */}
       {activeTab === 'channels' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Registered YouTube Sources ({channels.length})
-            </h3>
-            <p className="text-xs text-slate-500">
-              Only active channels are polled every 60 minutes.
-            </p>
+        <div className="space-y-6">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span>⚙️ Monitored Sources &amp; Intelligence Registry</span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300 font-bold">
+                  {channels.length + (wireFeeds.length || 11)} Sources Active
+                </span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Multi-channel news surveillance combining verified regional &amp; international RSS wire networks with broadcast video monitoring.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+            >
+              <span>+ Add YouTube Channel</span>
+            </button>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-400">
-                  <th className="px-4 py-3">Channel Name</th>
-                  <th className="px-4 py-3">Region &amp; Country</th>
-                  <th className="px-4 py-3">Language / Category</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Last Polled</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {channels.map((ch) => (
-                  <tr key={ch.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-                    <td className="px-4 py-3.5">
-                      <div className="font-bold text-slate-900 dark:text-white">
-                        <a
-                          href={ch.channel_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="hover:text-cyan-500 transition"
+          {/* 1. Broadcast Video Channels (YouTube Video Surveillance) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>📹 Broadcast &amp; Video Channels ({channels.length})</span>
+                </h4>
+                <p className="text-xs text-slate-500">
+                  Polled periodically for live video dispatches, press briefings, and regional reporting.
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-400">
+                    <th className="px-4 py-3">Channel Name</th>
+                    <th className="px-4 py-3">Region &amp; Country</th>
+                    <th className="px-4 py-3">Language / Category</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Last Polled</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {channels.map((ch) => (
+                    <tr key={ch.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                      <td className="px-4 py-3.5">
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          <a
+                            href={ch.channel_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-cyan-500 transition"
+                          >
+                            {ch.channel_name} ↗
+                          </a>
+                        </div>
+                        <p className="text-[11px] font-mono text-slate-400">
+                          {ch.channel_id}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <div className="text-slate-800 dark:text-slate-200 font-semibold">{ch.region}</div>
+                        <div className="text-[11px] text-slate-400">{ch.country}</div>
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <div className="text-slate-800 dark:text-slate-200">{ch.category}</div>
+                        <div className="text-[11px] text-slate-400">{ch.language}</div>
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-bold border ${
+                            ch.is_active
+                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300'
+                              : 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-400'
+                          }`}
                         >
-                          {ch.channel_name} ↗
-                        </a>
-                      </div>
-                      <p className="text-[11px] font-mono text-slate-400">
-                        {ch.channel_id}
-                      </p>
-                    </td>
+                          {ch.is_active ? 'Active' : 'Paused'}
+                        </span>
+                      </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="text-slate-800 dark:text-slate-200 font-semibold">{ch.region}</div>
-                      <div className="text-[11px] text-slate-400">{ch.country}</div>
-                    </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-400">
+                        {ch.last_checked_at ? new Date(ch.last_checked_at).toLocaleTimeString() : 'Never'}
+                      </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="text-slate-800 dark:text-slate-200">{ch.category}</div>
-                      <div className="text-[11px] text-slate-400">{ch.language}</div>
-                    </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => handleToggleChannel(ch)}
+                          >
+                            {ch.is_active ? 'Pause' : 'Resume'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            onClick={() => handleDeleteChannel(ch)}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-                    <td className="px-4 py-3.5">
+          {/* 2. Autonomous News Wire Network (RSS Feeds) */}
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>🛰️ Autonomous Wire Intelligence Feeds ({wireFeeds.length || 11})</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                    ● Continuous 24/7 Wire Polling (GitHub Actions)
+                  </span>
+                </h4>
+                <p className="text-xs text-slate-500">
+                  Autonomous surveillance across verified primary wires, regional newspapers, and global desks.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(wireFeeds.length > 0
+                ? wireFeeds
+                : [
+                    { name: 'Greater Kashmir', url: 'https://www.greaterkashmir.com/feed/', region: 'Jammu & Kashmir', category: 'Valley Daily' },
+                    { name: 'Daily Excelsior', url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com', region: 'Jammu & Kashmir', category: 'Jammu Daily' },
+                    { name: 'Kashmir Observer', url: 'https://kashmirobserver.net/feed/', region: 'Jammu & Kashmir', category: 'Regional Wire' },
+                    { name: 'Kashmir Life', url: 'https://kashmirlife.net/feed/', region: 'Jammu & Kashmir', category: 'Investigation' },
+                    { name: 'Rising Kashmir', url: 'https://risingkashmir.com/feed/', region: 'Jammu & Kashmir', category: 'Regional Wire' },
+                    { name: 'AIR News Regional', url: 'https://www.newsonair.gov.in/feed/', region: 'National', category: 'Official Radio' },
+                    { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2', region: 'National', category: 'Govt Dispatch' },
+                    { name: 'DD News National', url: 'https://ddnews.gov.in/en/feed/', region: 'National', category: 'National Broadcaster' },
+                    { name: 'The Hindu National', url: 'https://www.thehindu.com/news/national/feeder/default.rss', region: 'National', category: 'National Desk' },
+                    { name: 'Al Jazeera International', url: 'https://www.aljazeera.com/xml/rss/all.xml', region: 'Global Desk', category: 'International' },
+                    { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', region: 'Global Desk', category: 'International' },
+                  ]
+              ).map((wf, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-bold border ${
-                          ch.is_active
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300'
-                            : 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-400'
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                          wf.region === 'Global Desk'
+                            ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300'
+                            : wf.region === 'National'
+                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                         }`}
                       >
-                        {ch.is_active ? 'Active' : 'Paused'}
+                        {wf.region}
                       </span>
-                    </td>
-
-                    <td className="px-4 py-3.5 text-xs text-slate-400">
-                      {ch.last_checked_at ? new Date(ch.last_checked_at).toLocaleTimeString() : 'Never'}
-                    </td>
-
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleToggleChannel(ch)}
-                        >
-                          {ch.is_active ? 'Pause' : 'Resume'}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="danger"
-                          size="sm"
-                          onClick={() => handleDeleteChannel(ch)}
-                        >
-                          Remove
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span>Active Wire</span>
+                      </span>
+                    </div>
+                    <div className="font-bold text-sm text-slate-900 dark:text-white">
+                      {wf.name}
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate font-mono">
+                      {wf.url}
+                    </div>
+                  </div>
+                  <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
+                    <span className="text-slate-500 dark:text-slate-400">
+                      ⏱️ Polled every 30m
+                    </span>
+                    <a
+                      href={wf.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-cyan-600 dark:text-cyan-400 hover:underline font-semibold"
+                    >
+                      Inspect Feed ↗
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -3436,6 +3610,25 @@ export default function YouTubeMonitorPage() {
             </div>
 
             <form onSubmit={handleAddChannel} className="mt-4 space-y-3.5">
+              {/* 1-Click Preset Suggestions */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider dark:text-slate-400 mb-1.5">
+                  1-Click Quick Add Presets:
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {CHANNEL_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applyChannelPreset(p)}
+                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:border-cyan-500 hover:text-cyan-600 dark:hover:text-cyan-400 transition cursor-pointer"
+                    >
+                      + {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   YouTube Channel URL or Handle (@name)
@@ -3443,7 +3636,7 @@ export default function YouTubeMonitorPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. https://www.youtube.com/@abhisar_sharma or @razagraphy"
+                  placeholder="e.g. https://www.youtube.com/@aljazeeraenglish or @BBCNews"
                   value={addUrl}
                   onChange={(e) => setAddUrl(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-cyan-500"

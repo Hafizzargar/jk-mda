@@ -1,5 +1,6 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { resolveChannelFromUrlOrHandle } from '@/lib/newsroom/youtube-monitor';
+import { OFFICIAL_NEWS_FEEDS } from '@/lib/newsroom/news-intel';
 
 export async function GET(request: Request) {
   try {
@@ -26,7 +27,27 @@ export async function GET(request: Request) {
       video_count: ch.youtube_videos?.[0]?.count ?? 0,
     }));
 
-    return Response.json({ channels: formatted });
+    const wireFeeds = OFFICIAL_NEWS_FEEDS.map((feed) => {
+      let region = 'Jammu & Kashmir';
+      let category = 'Regional News';
+      if (feed.name.includes('Al Jazeera') || feed.name.includes('BBC')) {
+        region = 'Global Desk';
+        category = 'International';
+      } else if (feed.name.includes('PIB') || feed.name.includes('AIR') || feed.name.includes('DD News') || feed.name.includes('The Hindu')) {
+        region = 'National';
+        category = 'National Affairs';
+      }
+      return {
+        ...feed,
+        type: 'rss',
+        status: 'active',
+        region,
+        category,
+        pollInterval: 'Every 30 min (Autonomous)',
+      };
+    });
+
+    return Response.json({ channels: formatted, wireFeeds });
   } catch (err) {
     console.error('Unexpected error in youtube channels GET:', err);
     return Response.json({ error: 'Internal server error.' }, { status: 500 });
