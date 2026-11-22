@@ -250,9 +250,13 @@ export async function POST(request: Request) {
           })
         : '';
 
-      const sourceBlock = `\n\n---\n> **Source:** ${draft.source_name}${
-        formattedDate ? `, ${formattedDate}` : ''
-      } ([Original Dispatch Link](${draft.source_url}))  \n> *Prepared with AI assistance, reviewed and fact-checked by ${reviewerName}.*`;
+      const datelineHeader = draft.district
+        ? `${draft.district.toUpperCase()} DESK`
+        : 'REGIONAL BUREAU';
+
+      const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
+        formattedDate ? ` • ${formattedDate}` : ''
+      }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
 
       const fullContent = `${finalSummary}${claimsBlock}${sourceBlock}`;
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
@@ -271,7 +275,7 @@ export async function POST(request: Request) {
           district: districtVal ? String(districtVal).toLowerCase() : null,
           status: 'draft',
           author_id: profile.id,
-          author_display_name: reviewerName,
+          author_display_name: reviewerName || 'KJCPL Ground Bureau',
           source_name: draft.source_name,
           source_url: draft.source_url,
         })

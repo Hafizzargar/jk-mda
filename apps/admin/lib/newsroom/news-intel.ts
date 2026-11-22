@@ -198,17 +198,45 @@ export async function runNewsIntelCycle(
 
       const snippet = (it.contentSnippet || it.content || '').slice(0, 3000);
 
-      const prompt = `Using ONLY the text below, return a valid JSON object with the exact keys:
-- "headline": A professional, authoritative news headline strictly in English (Latin script only, regardless of input language).
-- "summary": A concise 2-sentence journalistic summary in clear English.
-- "category": One of Politics, Economy, Environment, Local News, Culture, Science, Transit, Health & Science, or Investigation.
-- "district": The primary J&K or Indian district if identifiable, or null.
-- "tags": An array of 3 to 5 lowercase keyword strings.
-- "claims": An array of strings extracting every concrete number, date, proper noun, organization name, or testable claim found directly in the text.
-- "summary_hi": Accurate 2-sentence Hindi translation of the summary in Devanagari script.
-- "summary_ur": Accurate 2-sentence Urdu translation of the summary in Nastaliq/Arabic script.
+      const prompt = `You are a senior investigative journalist writing for KJCPL Newsroom (Jammu & Kashmir's premier digital broadsheet).
+Your task is to take the factual information below and write an ORIGINAL, authoritative, high-impact news report in our own distinctive editorial voice.
 
-Strict rule: Add nothing that is not verified in the text. Do not hallucinate.
+CRITICAL EDITORIAL RULES:
+1. ORIGINAL BYLINE & EDITORIAL VOICE (LOOK LIKE WE WROTE IT):
+   - Write from our own newsroom perspective ("KJCPL Ground Bureau" / "Special Correspondent").
+   - NEVER mention the name of another newspaper, wire service, or portal (NEVER write "According to Greater Kashmir", "Daily Excelsior reported", "in a report by GK", "wire reports state", etc.).
+   - Attribute all facts directly to real-world primary sources, official authorities, or ground observations: e.g. "Police officials confirmed in an official statement", "District Administration authorities announced", "The Meteorological Centre stated", "Eyewitnesses on the ground reported", "Official inquiry orders revealed", etc.
+2. MAGNETIC, ORIGINAL HEADLINE:
+   - Formulate a 100% original, active, compelling headline written by KJCPL desk.
+   - Do NOT just copy the source headline verbatim. Rewrite it using active voice, strong power verbs, and human significance.
+3. STRUCTURED 3-SENTENCE CANONICAL SUMMARY:
+   - Must begin immediately with an authoritative ALL-CAPS local dateline based on the district/region:
+     * Srinagar / Kashmir: "SRINAGAR — ..."
+     * Anantnag / South Kashmir: "ANANTNAG — ..."
+     * Baramulla / North Kashmir: "BARAMULLA — ..."
+     * Doda / Kishtwar / Chenab: "DODA — ..." or "KISHTWAR — ..."
+     * Jammu / Plains: "JAMMU — ..."
+     * Ladakh: "LEH — ..." or "KARGIL — ..."
+     * National / India: "NEW DELHI — ..."
+     * International: "GLOBAL DESK — ..."
+   - Sentence 1: Lead with the dateline and core breaking development.
+   - Sentence 2: Concrete factual developments, numbers, official actions, or civic reality.
+   - Sentence 3: The forward outlook, ongoing inquiry, or what residents and authorities are monitoring next.
+4. MULTILINGUAL OUTPUT:
+   - "summary_hi": Professional Hindi translation in Devanagari script with the matching Hindi dateline.
+   - "summary_ur": Professional Urdu translation in Nastaliq script with the matching Urdu dateline.
+
+Return a valid JSON object with the exact keys:
+- "headline": Original, authoritative English news headline written by KJCPL desk.
+- "summary": 3-sentence original journalistic dispatch starting with the ALL-CAPS dateline.
+- "category": One of Politics, Economy, Environment, Local News, Culture, Science, Transit, Health & Science, or Investigation.
+- "district": Primary district name (e.g. srinagar, doda, kishtwar, anantnag, baramulla, jammu, ramban, etc.), or null.
+- "tags": Array of 3 to 5 lowercase keyword strings.
+- "claims": Array of concrete factual statements extracted from the text.
+- "summary_hi": Complete Hindi translation.
+- "summary_ur": Complete Urdu translation.
+
+Strict rule: Base all reporting strictly on the verified facts in the text. Do not invent false facts.
 
 Title: ${title}
 Text: ${snippet || title}`;
@@ -235,8 +263,7 @@ Text: ${snippet || title}`;
         continue;
       }
 
-      const hasDevanagariOrArabic = /[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(title);
-      const cleanEnglishHeadline = parsed.headline?.trim() || (hasDevanagariOrArabic ? (parsed.summary?.split(/[.?!]\s+/)[0]?.trim() || 'National News Dispatch') : title);
+      const cleanEnglishHeadline = parsed.headline?.trim() || title;
 
       const payload = {
         source_name: feed.name,

@@ -24,6 +24,8 @@ interface PendingAiDraft {
   proposed_headline: string | null;
   proposed_category: string | null;
   published_at: string;
+  source_type?: 'wire' | 'video';
+  district?: string | null;
 }
 
 interface PendingReviewArticle {
@@ -86,15 +88,40 @@ export function NotificationBell({ userRole }: NotificationBellProps) {
         setNotifications(logs);
       }
 
-      // 2. Fetch pending AI video drafts awaiting verification
-      const { data: aiDrafts } = await supabase
-        .from('youtube_videos')
-        .select('id, proposed_headline, proposed_category, published_at')
-        .eq('processing_status', 'draft_proposed')
-        .order('published_at', { ascending: false })
-        .limit(5);
+      // 2. Fetch pending AI wire drafts & broadcast drafts awaiting verification
+      const [{ data: wireDrafts }, { data: aiVideoDrafts }] = await Promise.all([
+        supabase
+          .from('ai_drafts')
+          .select('id, source_title, category, district, created_at')
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false })
+          .limit(6),
+        supabase
+          .from('youtube_videos')
+          .select('id, proposed_headline, proposed_category, published_at')
+          .eq('processing_status', 'draft_proposed')
+          .order('published_at', { ascending: false })
+          .limit(4),
+      ]);
 
-      const aiList = (aiDrafts || []) as PendingAiDraft[];
+      const aiList: PendingAiDraft[] = [
+        ...(wireDrafts || []).map((d) => ({
+          id: d.id,
+          proposed_headline: d.source_title,
+          proposed_category: d.category,
+          published_at: d.created_at,
+          source_type: 'wire' as const,
+          district: d.district,
+        })),
+        ...(aiVideoDrafts || []).map((v) => ({
+          id: v.id,
+          proposed_headline: v.proposed_headline,
+          proposed_category: v.proposed_category,
+          published_at: v.published_at,
+          source_type: 'video' as const,
+          district: null,
+        })),
+      ];
       setPendingAiDrafts(aiList);
 
       // 3. Fetch articles in Pending Approval queue (status: 'review')
@@ -412,13 +439,13 @@ export function NotificationBell({ userRole }: NotificationBellProps) {
                 {pendingAiDrafts.length === 0 ? (
                   <div className="py-12 text-center text-xs text-slate-400">
                     <span className="text-2xl block mb-2">🎉</span>
-                    No AI broadcast drafts waiting in the queue.
+                    No pending AI drafts waiting in the queue.
                   </div>
                 ) : (
                   pendingAiDrafts.map((draft) => (
                     <Link
                       key={draft.id}
-                      href="/newsroom/youtube"
+                      href={draft.source_type === 'video' ? '/newsroom/youtube' : '/newsroom/ai-drafts'}
                       onClick={() => setIsOpen(false)}
                       className="block p-3 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/60 dark:border-purple-900/40 hover:border-purple-400 dark:hover:border-purple-600 transition"
                     >
@@ -427,7 +454,7 @@ export function NotificationBell({ userRole }: NotificationBellProps) {
                       </p>
                       <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 mt-2">
                         <span className="font-bold text-purple-700 dark:text-purple-300 uppercase px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/60 border border-purple-200 dark:border-purple-800">
-                          {draft.proposed_category || 'General'}
+                          {draft.source_type === 'video' ? '📹 Broadcast' : '📡 Wire'} • {draft.proposed_category || 'General'}
                         </span>
                         <span className="font-mono">{formatShortTime(draft.published_at)}</span>
                       </div>
@@ -443,7 +470,20 @@ export function NotificationBell({ userRole }: NotificationBellProps) {
                 {pendingArticles.length === 0 ? (
                   <div className="py-12 text-center text-xs text-slate-400">
                     <span className="text-2xl block mb-2">✅</span>
-                    All articles verified. Review desk is clear.
+                    <p className="font-bold text-slate-700 dark:text-slate-200">Staff review desk is clear.</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">All reporter-submitted articles are verified.</p>
+                    {pendingAiDrafts.length > 0 && (
+                      <div className="mt-4">
+                        <Link
+                          href="/newsroom/ai-drafts"
+                          onClick={() => setIsOpen(false)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/70 rounded-lg border border-purple-300 dark:border-purple-800 hover:bg-purple-200 dark:hover:bg-purple-900 transition"
+                        >
+                          <span>🤖 {pendingAiDrafts.length} AI Drafts in Wire Queue</span>
+                          <span>→</span>
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   pendingArticles.map((art) => (
@@ -565,11 +605,11 @@ export function NotificationBell({ userRole }: NotificationBellProps) {
           <div className="border-t border-slate-100 bg-slate-50/70 p-2 text-center dark:border-slate-800 dark:bg-slate-950/60 shrink-0">
             {activeTab === 'ai_drafts' && (
               <Link
-                href="/newsroom/youtube"
+                href="/newsroom/ai-drafts"
                 onClick={() => setIsOpen(false)}
                 className="block rounded-lg py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-950/60 transition"
               >
-                Review All AI Drafts in YouTube Monitor ({pendingAiDrafts.length}) →
+                Review All AI Dispatches in Pending Queue ({pendingAiDrafts.length}) →
               </Link>
             )}
             {activeTab === 'review' && (

@@ -434,9 +434,14 @@ export default function AIDraftsApprovalPage() {
                 {/* Card Top Metadata Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3 dark:border-slate-800/60 dark:bg-slate-950/40">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 px-2.5 py-1 text-xs font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/50">
-                      <span>📡</span>
-                      <span>{draft.source_name}</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50">
+                      <span>✍️</span>
+                      <span>KJCPL Ground Bureau</span>
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:bg-slate-800/70 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/50" title={`Field Wire: ${draft.source_name}`}>
+                      <span>📡 Wire:</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">{draft.source_name}</span>
                     </span>
 
                     {draft.category && (
