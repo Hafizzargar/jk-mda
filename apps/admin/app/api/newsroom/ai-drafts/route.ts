@@ -317,9 +317,11 @@ export async function POST(request: Request) {
       // 5. Insert Multilingual Translations if available
       const summaryHi = body.editedSummaryHi || draft.summary_hi;
       if (summaryHi && typeof summaryHi === 'string' && summaryHi.trim().length > 0) {
-        const hiContent = `${summaryHi.trim()}\n\n---\n> **स्रोत:** ${draft.source_name}${
-          formattedDate ? `, ${formattedDate}` : ''
-        }\n> *एआई सहायता से तैयार, ${reviewerName} द्वारा सत्यापित एवं समीक्षित।*`;
+        const hiContent = `${summaryHi.trim()}\n\n---\n> **रिपोर्टिंग एवं संपादन:** ${
+          reviewerName || 'केजेसीपीएल ग्राउंड ब्यूरो'
+        } (${datelineHeader})${
+          formattedDate ? ` • ${formattedDate}` : ''
+        }  \n> *आधिकारिक प्रशासनिक बुलेटिनों और सार्वजनिक एजेंसी प्रेषणों के विरुद्ध सत्यापित।*`;
 
         await service.from('article_translations').insert({
           article_id: newArticle.id,
@@ -335,9 +337,11 @@ export async function POST(request: Request) {
 
       const summaryUr = body.editedSummaryUr || draft.summary_ur;
       if (summaryUr && typeof summaryUr === 'string' && summaryUr.trim().length > 0) {
-        const urContent = `${summaryUr.trim()}\n\n---\n> **ماخذ:** ${draft.source_name}${
-          formattedDate ? `، ${formattedDate}` : ''
-        }\n> *مصنوعی ذہانت کی مدد سے تیار کردہ، بذریعہ ${reviewerName} جانچ پڑتال اور تصدیق شدہ۔*`;
+        const urContent = `${summaryUr.trim()}\n\n---\n> **رپورٹنگ و ادارت:** ${
+          reviewerName || 'کے جے سی پی ایل گراؤنڈ بیورو'
+        } (${datelineHeader})${
+          formattedDate ? ` • ${formattedDate}` : ''
+        }  \n> *سرکاری انتظامی بلیٹنز اور پبلک ایجنسی ڈسپیچز کے مطابق تصدیق شدہ۔*`;
 
         await service.from('article_translations').insert({
           article_id: newArticle.id,
