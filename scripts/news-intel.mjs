@@ -53,37 +53,57 @@ const MODELS = rawModels.length > 0 ? rawModels : defaultModels;
 const openrouterKey = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY;
 
 async function ai(prompt) {
-  // 1. Try Google Gemini 2.5 Flash first if key is available (fastest, high fidelity)
-  const geminiKey = process.env.GEMINI_API_KEY?.split(',')?.[0]?.trim() || process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
-  if (geminiKey) {
-    try {
-      console.log('  [AI] Querying Google Gemini (gemini-2.5-flash)...');
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 8192,
-          },
-        }),
-        signal: AbortSignal.timeout(35000),
-      });
+  // 1. Try Google Gemini with model cascade and key rotation
+  const geminiKeys = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+  ]
+    .filter(Boolean)
+    .flatMap((k) => k.split(','))
+    .map((k) => k.trim())
+    .filter(Boolean);
 
-      if (res.ok) {
-        const json = await res.json();
-        const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          console.log('  [AI] Successfully synthesized using Google Gemini 2.5 Flash.');
-          return text.replace(/```json|```/g, '').trim();
+  const geminiModels = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
+
+  for (const model of geminiModels) {
+    for (const key of geminiKeys) {
+      try {
+        console.log(`  [AI] Querying Google Gemini (${model})...`);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              maxOutputTokens: 8192,
+            },
+          }),
+          signal: AbortSignal.timeout(35000),
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) {
+            console.log(`  [AI] Successfully synthesized using Google Gemini (${model}).`);
+            return text.replace(/```json|```/g, '').trim();
+          }
+        } else {
+          const errText = await res.text().catch(() => '');
+          if (res.status === 429) {
+            console.warn(`  [AI] Gemini ${model} hit rate limit (HTTP 429), trying next key/model...`);
+            continue;
+          }
+          if (res.status === 404) {
+            continue;
+          }
+          console.warn(`  [AI] Gemini ${model} returned HTTP ${res.status}: ${errText.slice(0, 100)}`);
         }
-      } else {
-        const errText = await res.text().catch(() => '');
-        console.warn(`  [AI] Gemini returned HTTP ${res.status}: ${errText.slice(0, 100)}, falling back to OpenRouter...`);
+      } catch (e) {
+        console.warn(`  [AI] Gemini call error: ${e.message}`);
       }
-    } catch (e) {
-      console.warn(`  [AI] Gemini call error: ${e.message}, falling back to OpenRouter...`);
     }
   }
 
@@ -269,6 +289,8 @@ Text: ${rawSnippet || title}`;
       } else {
         console.log(`  ✓ Successfully stored Pending Draft [${inserted.id}]: "${title.slice(0, 60)}..."`);
         made++;
+        // Respect API rate limits between drafts
+        await new Promise((r) => setTimeout(r, 4000));
       }
     }
   }
