@@ -199,6 +199,9 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
     publisher: brandSettings.full_name,
     alternates: {
       canonical: canonicalUrl,
+      types: {
+        'application/rss+xml': `${SITE_URL}/feed.xml`,
+      },
     },
     robots: {
       index: true,

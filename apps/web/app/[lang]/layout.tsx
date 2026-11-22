@@ -58,6 +58,9 @@ export async function generateMetadata(): Promise<Metadata> {
         en: `${SITE_URL}/en`,
         'x-default': `${SITE_URL}/en`,
       },
+      types: {
+        'application/rss+xml': `${SITE_URL}/feed.xml`,
+      },
     },
     robots: {
       index: true,
