@@ -726,7 +726,9 @@ export function ClassicEditorialTemplate({
                         ? formatArticleDate(heroArticle.published_at)
                         : 'Oct 24, 2026'}
                     </div>
-                    <div className="text-stone-400 text-[8px] sm:text-[9px]">06:00 IST Dispatch</div>
+                    <div className="text-stone-400 text-[8px] sm:text-[9px]">
+                      {heroArticle?.published_at ? `${formatArticleTime(heroArticle.published_at)} Dispatch` : 'Live Dispatch'}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1589,7 +1591,9 @@ export function ClassicEditorialTemplate({
                       </div>
                       <div className="text-right" suppressHydrationWarning>
                         <span className="block">{formatArticleDate(leadArticle.published_at)}</span>
-                        <span className="text-[10px] text-slate-400">06:00 IST Dispatch</span>
+                        <span className="text-[10px] text-slate-400">
+                          {leadArticle?.published_at ? `${formatArticleTime(leadArticle.published_at)} Dispatch` : 'Live Dispatch'}
+                        </span>
                       </div>
                     </div>
 
