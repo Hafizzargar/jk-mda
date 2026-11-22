@@ -275,6 +275,7 @@ export default function YouTubeMonitorPage() {
   // Top Stats & Overview Collapsible State (mostly hidden by default to keep news list front and center)
   const [showStats, setShowStats] = useState(false);
   const [isRegionalExpanded, setIsRegionalExpanded] = useState(false);
+  const [isScanLogsExpanded, setIsScanLogsExpanded] = useState(false);
 
   // Add Channel Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -2013,23 +2014,23 @@ export default function YouTubeMonitorPage() {
       {activeTab === 'radar' && (
       <div className="space-y-4">
         {/* 1. Sleek Command & Action Header */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 sm:p-4 shadow-2xs space-y-3">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3 sm:p-4 shadow-2xs space-y-3">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             {/* Left Controls Strip */}
             <div className="flex items-center gap-2 flex-wrap text-xs">
               {/* Scanner Status Toggle */}
               <button
                 type="button"
                 onClick={() => handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, !autoPilot)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer shadow-2xs ${
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
                   autoPilot
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
-                    : 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                    : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                 }`}
                 title="Toggle automated background news scanning"
               >
-                <span className={`w-2 h-2 rounded-full ${autoPilot ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-                <span>{autoPilot ? 'Scanner Active' : 'Scanner Paused'}</span>
+                <span className={`w-2 h-2 rounded-full ${autoPilot ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                <span>{autoPilot ? 'Radar Active' : 'Radar Paused'}</span>
                 {autoPilot && (
                   <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                     ({formatCountdownTime(countdown)})
@@ -2038,142 +2039,92 @@ export default function YouTubeMonitorPage() {
               </button>
 
               {/* Scan Cadence */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 shadow-2xs">
-                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">⏱️ Cadence:</span>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Interval:</span>
                 <select
                   id="radar-schedule-select"
                   value={autoPilotIntervalMinutes}
                   onChange={(e) => handleUpdateAutoPilotSettings(Number(e.target.value), autoPilot)}
-                  className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs px-2.5 py-1 outline-none cursor-pointer focus:ring-2 focus:ring-purple-500 hover:border-slate-400 dark:hover:border-slate-500 transition [color-scheme:light] dark:[color-scheme:dark]"
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-xs px-2 py-1 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500 transition [color-scheme:light] dark:[color-scheme:dark]"
                 >
-                  <option value={1} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 1 Min</option>
-                  <option value={2} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 2 Min</option>
-                  <option value={3} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 3 Min (Fast)</option>
-                  <option value={5} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 5 Min (Standard)</option>
-                  <option value={10} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 10 Min</option>
-                  <option value={15} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 15 Min</option>
-                  <option value={30} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 30 Min</option>
-                  <option value={60} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">Every 1 Hour</option>
+                  <option value={1}>1 min</option>
+                  <option value={2}>2 min</option>
+                  <option value={3}>3 min</option>
+                  <option value={5}>5 min (Std)</option>
+                  <option value={10}>10 min</option>
+                  <option value={15}>15 min</option>
+                  <option value={30}>30 min</option>
+                  <option value={60}>1 hour</option>
                 </select>
               </div>
 
               {/* Freshness Window Selector */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-800/80 bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 shadow-2xs">
-                <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300">⏰ Freshness:</span>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Freshness:</span>
                 <select
                   id="radar-freshness-select"
                   value={freshnessHours}
                   onChange={(e) => handleUpdateFreshnessHours(Number(e.target.value))}
-                  className="rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs px-2.5 py-1 outline-none cursor-pointer focus:ring-2 focus:ring-purple-500 hover:border-purple-400 transition [color-scheme:light] dark:[color-scheme:dark]"
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-xs px-2 py-1 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500 transition [color-scheme:light] dark:[color-scheme:dark]"
                 >
-                  <option value={0.167} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 10 Minutes (Hyper Breaking)</option>
-                  <option value={0.333} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 20 Minutes (Flash Realtime)</option>
-                  <option value={0.5} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 30 Minutes (Half-Hour)</option>
-                  <option value={0.75} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 45 Minutes</option>
-                  <option value={1} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 1 Hour (Breaking)</option>
-                  <option value={2} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 2 Hours (Ultra Fresh)</option>
-                  <option value={3} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 3 Hours (Fast Track)</option>
-                  <option value={4} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 4 Hours</option>
-                  <option value={5} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 5 Hours</option>
-                  <option value={6} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 6 Hours (Strict Standard)</option>
-                  <option value={8} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 8 Hours (Work Shift)</option>
-                  <option value={12} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 12 Hours (Half-Day)</option>
-                  <option value={24} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 24 Hours (Full Day)</option>
-                  <option value={48} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">&lt; 48 Hours (2 Days)</option>
+                  <option value={0.167}>&lt; 10 min (Hyper Breaking)</option>
+                  <option value={0.333}>&lt; 20 min (Flash Realtime)</option>
+                  <option value={0.5}>&lt; 30 min (Half-Hour)</option>
+                  <option value={1}>&lt; 1 hour (Breaking)</option>
+                  <option value={2}>&lt; 2 hours</option>
+                  <option value={3}>&lt; 3 hours</option>
+                  <option value={6}>&lt; 6 hours (Standard)</option>
+                  <option value={12}>&lt; 12 hours (Half-Day)</option>
+                  <option value={24}>&lt; 24 hours (1 Day)</option>
+                  <option value={48}>&lt; 48 hours (2 Days)</option>
                 </select>
-                <div className="flex items-center gap-1 bg-white dark:bg-slate-900 rounded-lg px-2 py-1 border border-purple-300 dark:border-purple-700">
-                  <input
-                    type="number"
-                    min={freshnessHours < 1 ? 5 : 1}
-                    max={freshnessHours < 1 ? 120 : 72}
-                    value={freshnessHours < 1 ? Math.round(freshnessHours * 60) : freshnessHours}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (!isNaN(val) && val > 0) {
-                        if (freshnessHours < 1) {
-                          handleUpdateFreshnessHours(Number((val / 60).toFixed(3)));
-                        } else {
-                          handleUpdateFreshnessHours(val);
-                        }
-                      }
-                    }}
-                    title={freshnessHours < 1 ? "Enter custom minutes (e.g. 10, 20, 30)" : "Enter custom hours (1-72)"}
-                    className="w-8 bg-transparent text-slate-900 dark:text-white font-bold text-xs text-center outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (freshnessHours < 1) {
-                        handleUpdateFreshnessHours(1);
-                      } else {
-                        handleUpdateFreshnessHours(Number((20 / 60).toFixed(3)));
-                      }
-                    }}
-                    className="text-[11px] font-bold text-purple-700 dark:text-purple-300 hover:underline cursor-pointer"
-                    title="Click to toggle between minutes and hours"
-                  >
-                    {freshnessHours < 1 ? 'min' : 'hrs'}
-                  </button>
-                </div>
               </div>
 
               {/* Gemini quota cooldown */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 shadow-2xs">
-                <label htmlFor="radar-gemini-cooldown-select" className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                  🛡️ Quota cooldown:
-                </label>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Cooldown:</span>
                 <select
                   id="radar-gemini-cooldown-select"
                   value={geminiCooldownMinutes}
                   disabled={isSavingGeminiCooldown}
                   onChange={(event) => handleUpdateGeminiCooldownMinutes(Number(event.target.value))}
-                  title="Pause automatic Gemini discovery after a quota error. A shorter pause retries sooner but does not restore Gemini quota."
-                  className="rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs px-2.5 py-1 outline-none cursor-pointer focus:ring-2 focus:ring-amber-500 disabled:opacity-60 [color-scheme:light] dark:[color-scheme:dark]"
+                  title="Pause automatic Gemini discovery after a quota error."
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-xs px-2 py-1 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500 disabled:opacity-60 transition [color-scheme:light] dark:[color-scheme:dark]"
                 >
-                  <option value={10}>10 minutes</option>
-                  <option value={20}>20 minutes (Recommended)</option>
-                  <option value={30}>30 minutes</option>
+                  <option value={10}>10 min</option>
+                  <option value={20}>20 min (Rec)</option>
+                  <option value={30}>30 min</option>
                   <option value={60}>1 hour</option>
                 </select>
-                {isSavingGeminiCooldown && <span className="text-[10px]">Saving…</span>}
               </div>
 
               {/* Mode Selector: Manual Review vs Auto-Publish */}
-              <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/90">
+              <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/80">
                 <button
                   type="button"
                   onClick={() => autoPublishEnabled && handleToggleAutoPublish(false)}
                   disabled={isTogglingAutoPublish}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
                     !autoPublishEnabled
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-bold'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
-                  ✋ Manual Review
+                  Manual
                 </button>
                 <button
                   type="button"
                   onClick={() => !autoPublishEnabled && handleToggleAutoPublish(true)}
                   disabled={isTogglingAutoPublish}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
                     autoPublishEnabled
-                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      ? 'bg-emerald-600 text-white shadow-2xs font-bold'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
-                  ⚡ Auto ({autoPublishDelayMinutes}m)
+                  Auto ({autoPublishDelayMinutes}m)
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsApprovalGuideOpen(true)}
-                className="text-[11px] text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-semibold underline cursor-pointer"
-                title="View comparison between Manual Review and Auto-Publish"
-              >
-                Guide
-              </button>
             </div>
 
             {/* Right Action Triggers */}
@@ -2182,12 +2133,11 @@ export default function YouTubeMonitorPage() {
                 type="button"
                 disabled={isDiscoveringCivic}
                 onClick={() => handleDiscoverCivicProblem()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-400 transition cursor-pointer disabled:opacity-50 shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition cursor-pointer disabled:opacity-50 shadow-2xs"
                 title="Search grassroots water, power, and road problems"
               >
-                <span>🚨</span>
-                <span>Civic Issue</span>
-                <span className="text-[10px] font-mono px-1 rounded bg-amber-500/20 font-bold">
+                <span>🚨 Civic Issue</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold">
                   {civicProblems ? `${civicProblems.currentToday}/${civicProblems.maxDaily}` : '2/d'}
                 </span>
               </button>
@@ -2196,17 +2146,17 @@ export default function YouTubeMonitorPage() {
                 type="button"
                 disabled={isDiscovering}
                 onClick={() => handleDiscoverNow(false)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {isDiscovering ? (
                   <>
                     <span className="animate-spin">⏳</span>
-                    <span>Discovering...</span>
+                    <span>Scanning...</span>
                   </>
                 ) : (
                   <>
                     <span>⚡</span>
-                    <span>Discover News Now</span>
+                    <span>Scan News Now</span>
                   </>
                 )}
               </button>
@@ -2216,7 +2166,7 @@ export default function YouTubeMonitorPage() {
 
         {/* 2. Editorial Metrics Snapshot (4 Clean Cards) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
               📰 Published Today
             </span>
@@ -2228,12 +2178,12 @@ export default function YouTubeMonitorPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 🎯 Discovered Today
               </span>
-              <span className="text-[10px] font-mono font-bold text-purple-600 dark:text-purple-400">
+              <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">
                 Goal: {discoveryStats?.dailyTarget ?? 25}
               </span>
             </div>
@@ -2245,9 +2195,9 @@ export default function YouTubeMonitorPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 ⛰️ Regional J&amp;K Share
               </span>
               <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -2262,18 +2212,18 @@ export default function YouTubeMonitorPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 🚨 Ground Grievances
               </span>
               <button
                 type="button"
                 onClick={() => setIsCivicModalOpen(true)}
-                className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                className="text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
                 title="Configure daily quota and automated interval sliders"
               >
-                ⚙️ Sliders
+                ⚙️ Config
               </button>
             </div>
             <div className="flex items-baseline justify-between">
@@ -2291,7 +2241,7 @@ export default function YouTubeMonitorPage() {
         </div>
 
         {/* 3. HERO SECTION: Discovered Stories & Pending Review Queue */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <span className="text-base">🛰️</span>
@@ -2304,7 +2254,7 @@ export default function YouTubeMonitorPage() {
             </div>
             <Link
               href="/articles?status=review"
-              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 self-start sm:self-auto"
+              className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 self-start sm:self-auto"
             >
               <span>Review Full Pending Queue ({discoveredArticles.length})</span>
               <span>→</span>
@@ -2312,9 +2262,9 @@ export default function YouTubeMonitorPage() {
           </div>
 
           {discoveredArticles.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500 space-y-2">
+            <div className="py-8 text-center text-xs text-slate-500 space-y-2">
               <span className="text-3xl block">📰</span>
-              <p className="font-semibold text-slate-700 dark:text-slate-300 text-sm">No stories in queue yet today.</p>
+              <p className="font-semibold text-slate-700 dark:text-slate-300 text-sm">No pending stories in queue right now.</p>
               <p className="text-[11px] text-slate-400 max-w-md mx-auto">
                 The scanner runs automatically every {autoPilotIntervalMinutes >= 60 ? `${autoPilotIntervalMinutes / 60} hour(s)` : `${autoPilotIntervalMinutes} minute(s)`}. You can also trigger an immediate research cycle across the internet right now.
               </p>
@@ -2323,9 +2273,9 @@ export default function YouTubeMonitorPage() {
                   type="button"
                   disabled={isDiscovering}
                   onClick={() => handleDiscoverNow(false)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer shadow-xs disabled:opacity-50"
                 >
-                  {isDiscovering ? 'Searching Internet...' : '⚡ Run Discovery Scan Now'}
+                  {isDiscovering ? 'Searching Internet...' : '⚡ Scan For News Now'}
                 </button>
               </div>
             </div>
@@ -2492,32 +2442,39 @@ export default function YouTubeMonitorPage() {
         </div>
 
         {/* 4. Autonomous Scan Activity Feed (Top 10 Cycles) */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <span className="text-base">📡</span>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <span>Recent Scan Activity</span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 font-bold border border-purple-200 dark:border-purple-800">
-                    Last {scanLogs.length} of 10
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
+                    {scanLogs.length} logged
                   </span>
                 </h3>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Live trail of background news scanner. Shows generated drafts or reasons for skips (freshness &gt;{formatFreshnessBadgeText(freshnessHours).replace('< ', '')}, duplicates, or quota cooldown).
+                Background news radar telemetry and wire checks.
               </p>
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto">
               <button
                 type="button"
+                onClick={() => setIsScanLogsExpanded(!isScanLogsExpanded)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+              >
+                <span>{isScanLogsExpanded ? 'Hide Activity Log ▲' : `View Activity Log (${scanLogs.length}) ▼`}</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleRefreshScanLogs}
                 disabled={isRefreshingLogs}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer disabled:opacity-50"
                 title="Refresh scan logs from server"
               >
-                <span>{isRefreshingLogs ? '...' : '🔄 Refresh'}</span>
+                <span>{isRefreshingLogs ? '...' : '🔄'}</span>
               </button>
               {scanLogs.length > 0 && (
                 <button
@@ -2527,18 +2484,40 @@ export default function YouTubeMonitorPage() {
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-medium text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer disabled:opacity-50"
                   title="Clear scan history"
                 >
-                  <span>🗑️ Clear</span>
+                  <span>🗑️</span>
                 </button>
               )}
             </div>
           </div>
 
-          {scanLogs.length === 0 ? (
+          {!isScanLogsExpanded ? (
+            <div className="py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                <span className={`w-2 h-2 rounded-full ${autoPilot ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                <span>
+                  {autoPilot
+                    ? `Radar is running (interval: ${autoPilotIntervalMinutes}m) · Next scan in ${formatCountdownTime(countdown)}`
+                    : 'Radar is currently paused'}
+                </span>
+                <span className="text-slate-400 hidden md:inline">|</span>
+                <span className="text-slate-500 dark:text-slate-400 hidden md:inline">
+                  {scanLogs.filter((l) => l.status === 'generated').length} drafts created in last {scanLogs.length} scans
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsScanLogsExpanded(true)}
+                className="text-[11px] font-semibold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer self-start sm:self-auto"
+              >
+                Show detailed log feed →
+              </button>
+            </div>
+          ) : scanLogs.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-500">
               <span className="text-xl block mb-1">⏱️</span>
               <p className="font-semibold text-slate-700 dark:text-slate-300">No scan activity recorded yet.</p>
               <p className="mt-1 text-[11px] text-slate-400">
-                Next automatic scan in {formatCountdownTime(countdown)}. Click &quot;Discover News Now&quot; above to trigger an immediate scan.
+                Next automatic scan in {formatCountdownTime(countdown)}. Click &quot;Scan News Now&quot; above to trigger an immediate scan.
               </p>
             </div>
           ) : (
@@ -2561,17 +2540,17 @@ export default function YouTubeMonitorPage() {
                             <span>Draft Generated</span>
                           </span>
                         ) : isCooldown ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
                             <span>⏳</span>
-                            <span>Quota 429 Cooldown</span>
+                            <span>Quota Cooldown Active</span>
                           </span>
                         ) : isStale ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
-                            <span>⚠️</span>
-                            <span>Stale (&gt;{log.ageHours ? (log.ageHours < 1 ? `${Math.round(log.ageHours * 60)}m` : `${log.ageHours}h`) : formatFreshnessBadgeText(freshnessHours).replace('< ', '')}) Rejected</span>
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1">
+                            <span>⏱️</span>
+                            <span>No Stories &lt; {log.ageHours ? (log.ageHours < 1 ? `${Math.round(log.ageHours * 60)}m` : `${log.ageHours}h`) : formatFreshnessBadgeText(freshnessHours).replace('< ', '')}</span>
                           </span>
                         ) : isDuplicate ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800 flex items-center gap-1">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1">
                             <span>🔁</span>
                             <span>Duplicate Skipped</span>
                           </span>
@@ -2581,9 +2560,9 @@ export default function YouTubeMonitorPage() {
                             <span>Scan Error</span>
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1">
                             <span>ℹ️</span>
-                            <span>No Fresh Story</span>
+                            <span>Wire Checked</span>
                           </span>
                         )}
 
@@ -2610,23 +2589,36 @@ export default function YouTubeMonitorPage() {
                         </div>
                       )}
 
-                      <p className={`text-[11px] leading-relaxed ${
-                        isGenerated
-                          ? 'text-emerald-700 dark:text-emerald-300 font-medium'
+                      {/* Clean human summary */}
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        {isGenerated
+                          ? 'New regional story drafted and queued for editorial verification.'
                           : isCooldown
-                          ? 'text-amber-700 dark:text-amber-300'
-                          : isError
-                          ? 'text-rose-600 dark:text-rose-400 font-medium'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}>
-                        {log.reason}
+                          ? `Conserving Gemini quota. Radar will resume automatically after the pause.`
+                          : isStale
+                          ? `All published wire updates were older than the ${formatFreshnessBadgeText(freshnessHours).replace('< ', '')} freshness requirement.`
+                          : isDuplicate
+                          ? 'Story matched an existing draft or published article and was skipped to prevent duplication.'
+                          : log.reason || 'Wire scanned with no new matching updates.'}
                       </p>
+
+                      {/* Optional expandable technical details */}
+                      {log.reason && !isGenerated && (
+                        <details className="text-[10px] text-slate-400 dark:text-slate-500 pt-0.5">
+                          <summary className="cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 transition">
+                            Technical log
+                          </summary>
+                          <p className="mt-1 font-mono text-[9.5px] p-1.5 rounded bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 select-all">
+                            {log.reason}
+                          </p>
+                        </details>
+                      )}
                     </div>
 
                     {log.articleId && (
                       <Link
                         href={`/articles/${log.articleId}`}
-                        className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline whitespace-nowrap self-start sm:self-center"
+                        className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline whitespace-nowrap self-start sm:self-center"
                       >
                         View Draft →
                       </Link>
@@ -2639,7 +2631,7 @@ export default function YouTubeMonitorPage() {
         </div>
 
         {/* 5. Regional Distribution & Quotas (Collapsible Clean Section) */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -2663,7 +2655,7 @@ export default function YouTubeMonitorPage() {
                   setEditingQuotas(JSON.parse(JSON.stringify(beatQuotas)));
                   setIsQuotasModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-xs transition cursor-pointer"
               >
                 <span>⚙️ Adjust Quotas</span>
               </button>
