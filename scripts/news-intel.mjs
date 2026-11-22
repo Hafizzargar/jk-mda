@@ -154,6 +154,45 @@ async function ai(prompt) {
   return null;
 }
 
+const STOPWORDS = new Set([
+  'a', 'about', 'above', 'after', 'again', 'against', 'all', 'am', 'an', 'and', 'any', 'are', 'as', 'at',
+  'be', 'because', 'been', 'before', 'being', 'below', 'between', 'both', 'but', 'by', 'cannot', 'could',
+  'did', 'do', 'does', 'doing', 'down', 'during', 'each', 'few', 'for', 'from', 'further', 'had', 'has',
+  'have', 'having', 'he', 'her', 'here', 'hers', 'herself', 'him', 'himself', 'his', 'how', 'i', 'if',
+  'in', 'into', 'is', 'it', 'its', 'itself', 'me', 'more', 'most', 'my', 'myself', 'no', 'nor', 'not',
+  'of', 'off', 'on', 'once', 'only', 'or', 'other', 'ought', 'our', 'ours', 'ourselves', 'out', 'over',
+  'own', 'same', 'she', 'should', 'so', 'some', 'such', 'than', 'that', 'the', 'their', 'theirs', 'them',
+  'themselves', 'then', 'there', 'these', 'they', 'this', 'those', 'through', 'to', 'too', 'under', 'until',
+  'up', 'very', 'was', 'we', 'were', 'what', 'when', 'where', 'which', 'while', 'who', 'whom', 'why',
+  'with', 'would', 'you', 'your', 'yours', 'yourself', 'yourselves', 'says', 'said', 'amid', 'report',
+  'reports', 'herald', 'wire', 'news', 'update', 'updates'
+]);
+
+function extractTitleTokens(str) {
+  return (str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+}
+
+function areNewsTitlesDuplicate(titleA, titleB) {
+  const tokensA = new Set(extractTitleTokens(titleA));
+  const tokensB = new Set(extractTitleTokens(titleB));
+  if (tokensA.size === 0 || tokensB.size === 0) return false;
+
+  let intersection = 0;
+  for (const t of tokensA) {
+    if (tokensB.has(t)) intersection++;
+  }
+
+  const union = new Set([...tokensA, ...tokensB]).size;
+  const jaccard = intersection / union;
+  const overlapMin = intersection / Math.min(tokensA.size, tokensB.size);
+
+  return intersection >= 4 || (intersection >= 3 && overlapMin >= 0.5) || jaccard >= 0.4;
+}
+
 export async function runNewsIntel() {
   console.log(`\n========================================`);
   console.log(`Starting $0 Autonomous News Intelligence`);
@@ -164,6 +203,35 @@ export async function runNewsIntel() {
 
   let made = 0;
   const MAX_PER_RUN = 5;
+
+  // Pre-fetch recent articles and drafts to build an in-memory cross-feed deduplication registry
+  const recentKnownTitles = [];
+  try {
+    const { data: recentArticles } = await sb
+      .from('articles')
+      .select('title')
+      .order('created_at', { ascending: false })
+      .limit(150);
+    if (recentArticles) {
+      recentArticles.forEach((a) => {
+        if (a.title) recentKnownTitles.push(a.title);
+      });
+    }
+
+    const { data: recentDrafts } = await sb
+      .from('ai_drafts')
+      .select('source_title')
+      .neq('status', 'rejected')
+      .order('created_at', { ascending: false })
+      .limit(150);
+    if (recentDrafts) {
+      recentDrafts.forEach((d) => {
+        if (d.source_title) recentKnownTitles.push(d.source_title);
+      });
+    }
+  } catch (cacheErr) {
+    console.warn('[NewsIntel] Could not pre-fetch known titles for deduplication cache:', cacheErr.message);
+  }
 
   for (const feed of FEEDS) {
     if (made >= MAX_PER_RUN) break;
@@ -218,6 +286,15 @@ export async function runNewsIntel() {
         .maybeSingle();
 
       if (seenArticle) {
+        continue;
+      }
+
+      // Multi-layer cross-feed semantic deduplication check
+      const matchedKnownTitle = recentKnownTitles.find((known) =>
+        areNewsTitlesDuplicate(title, known)
+      );
+      if (matchedKnownTitle) {
+        console.log(`  Skipping duplicate news story: "${title.slice(0, 50)}..." matches existing "${matchedKnownTitle.slice(0, 50)}..."`);
         continue;
       }
 
@@ -323,6 +400,8 @@ Text: ${rawSnippet || title}`;
       } else {
         console.log(`  ✓ Successfully stored Pending Draft [${inserted.id}]: "${title.slice(0, 60)}..."`);
         made++;
+        recentKnownTitles.push(title);
+        if (parsedAi.headline) recentKnownTitles.push(parsedAi.headline);
         // Respect API rate limits between drafts
         await new Promise((r) => setTimeout(r, 4000));
       }

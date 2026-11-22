@@ -49,6 +49,45 @@ export const FALLBACK_FREE_MODELS = [
   'inclusionai/ling-3.2-flash:free',
 ];
 
+const STOPWORDS = new Set([
+  'a', 'about', 'above', 'after', 'again', 'against', 'all', 'am', 'an', 'and', 'any', 'are', 'as', 'at',
+  'be', 'because', 'been', 'before', 'being', 'below', 'between', 'both', 'but', 'by', 'cannot', 'could',
+  'did', 'do', 'does', 'doing', 'down', 'during', 'each', 'few', 'for', 'from', 'further', 'had', 'has',
+  'have', 'having', 'he', 'her', 'here', 'hers', 'herself', 'him', 'himself', 'his', 'how', 'i', 'if',
+  'in', 'into', 'is', 'it', 'its', 'itself', 'me', 'more', 'most', 'my', 'myself', 'no', 'nor', 'not',
+  'of', 'off', 'on', 'once', 'only', 'or', 'other', 'ought', 'our', 'ours', 'ourselves', 'out', 'over',
+  'own', 'same', 'she', 'should', 'so', 'some', 'such', 'than', 'that', 'the', 'their', 'theirs', 'them',
+  'themselves', 'then', 'there', 'these', 'they', 'this', 'those', 'through', 'to', 'too', 'under', 'until',
+  'up', 'very', 'was', 'we', 'were', 'what', 'when', 'where', 'which', 'while', 'who', 'whom', 'why',
+  'with', 'would', 'you', 'your', 'yours', 'yourself', 'yourselves', 'says', 'said', 'amid', 'report',
+  'reports', 'herald', 'wire', 'news', 'update', 'updates'
+]);
+
+export function extractTitleTokens(str: string): string[] {
+  return (str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+}
+
+export function areNewsTitlesDuplicate(titleA: string, titleB: string): boolean {
+  const tokensA = new Set(extractTitleTokens(titleA));
+  const tokensB = new Set(extractTitleTokens(titleB));
+  if (tokensA.size === 0 || tokensB.size === 0) return false;
+
+  let intersection = 0;
+  for (const t of tokensA) {
+    if (tokensB.has(t)) intersection++;
+  }
+
+  const union = new Set([...tokensA, ...tokensB]).size;
+  const jaccard = intersection / union;
+  const overlapMin = intersection / Math.min(tokensA.size, tokensB.size);
+
+  return intersection >= 4 || (intersection >= 3 && overlapMin >= 0.5) || jaccard >= 0.4;
+}
+
 export async function askOpenRouter(
   prompt: string,
   apiKey?: string,
@@ -133,6 +172,35 @@ export async function runNewsIntelCycle(
     : [];
   const activeModels = rawEnvModels.length > 0 ? rawEnvModels : FALLBACK_FREE_MODELS;
 
+  // Pre-fetch recent articles and drafts to build an in-memory cross-feed deduplication registry
+  const recentKnownTitles: string[] = [];
+  try {
+    const { data: recentArticles } = await sb
+      .from('articles')
+      .select('title')
+      .order('created_at', { ascending: false })
+      .limit(150);
+    if (recentArticles) {
+      recentArticles.forEach((a) => {
+        if (a.title) recentKnownTitles.push(a.title);
+      });
+    }
+
+    const { data: recentDrafts } = await sb
+      .from('ai_drafts')
+      .select('source_title')
+      .neq('status', 'rejected')
+      .order('created_at', { ascending: false })
+      .limit(150);
+    if (recentDrafts) {
+      recentDrafts.forEach((d) => {
+        if (d.source_title) recentKnownTitles.push(d.source_title);
+      });
+    }
+  } catch (cacheErr) {
+    console.warn('[NewsIntel] Could not pre-fetch known titles for deduplication cache:', cacheErr);
+  }
+
   for (const feed of OFFICIAL_NEWS_FEEDS) {
     if (made >= maxStories) break;
 
@@ -185,6 +253,16 @@ export async function runNewsIntelCycle(
         .maybeSingle();
 
       if (seenArticle) {
+        skipped++;
+        continue;
+      }
+
+      // Multi-layer cross-feed semantic deduplication check
+      const matchedKnownTitle = recentKnownTitles.find((known) =>
+        areNewsTitlesDuplicate(title, known)
+      );
+      if (matchedKnownTitle) {
+        console.log(`[NewsIntel] Skipping duplicate news story: "${title}" matches existing "${matchedKnownTitle}"`);
         skipped++;
         continue;
       }
@@ -293,6 +371,8 @@ Text: ${snippet || title}`;
         errors.push(insertErr.message);
       } else {
         made++;
+        recentKnownTitles.push(title);
+        if (parsed.headline) recentKnownTitles.push(parsed.headline);
       }
     }
   }
