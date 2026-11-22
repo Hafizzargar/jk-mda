@@ -45,6 +45,41 @@ const MODELS = rawModels.length > 0 ? rawModels : defaultModels;
 const openrouterKey = process.env.OPENROUTER_KEY || process.env.OPENROUTER_API_KEY;
 
 async function ai(prompt) {
+  // 1. Try Google Gemini 2.5 Flash first if key is available (fastest, high fidelity)
+  const geminiKey = process.env.GEMINI_API_KEY?.split(',')?.[0]?.trim() || process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+  if (geminiKey) {
+    try {
+      console.log('  [AI] Querying Google Gemini (gemini-2.5-flash)...');
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 8192,
+          },
+        }),
+        signal: AbortSignal.timeout(35000),
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          console.log('  [AI] Successfully synthesized using Google Gemini 2.5 Flash.');
+          return text.replace(/```json|```/g, '').trim();
+        }
+      } else {
+        const errText = await res.text().catch(() => '');
+        console.warn(`  [AI] Gemini returned HTTP ${res.status}: ${errText.slice(0, 100)}, falling back to OpenRouter...`);
+      }
+    } catch (e) {
+      console.warn(`  [AI] Gemini call error: ${e.message}, falling back to OpenRouter...`);
+    }
+  }
+
+  // 2. Fall back to OpenRouter free models
   if (!openrouterKey) {
     console.warn('[NewsIntel] No OPENROUTER_KEY provided. Skipping AI processing.');
     return null;
@@ -66,7 +101,7 @@ async function ai(prompt) {
           temperature: 0.2,
           messages: [{ role: 'user', content: prompt }],
         }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(60000),
       });
 
       if (!res.ok) {

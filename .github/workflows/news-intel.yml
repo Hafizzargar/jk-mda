@@ -44,6 +44,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_KEY: ${{ secrets.OPENROUTER_KEY || secrets.OPENROUTER_API_KEY }}
-          AI_MODELS: ${{ secrets.AI_MODELS || 'google/gemini-2.0-flash-lite-preview:free,meta-llama/llama-3.3-70b-instruct:free,mistralai/mistral-7b-instruct:free,qwen/qwen-2.5-72b-instruct:free,deepseek/deepseek-r1:free' }}
+          AI_MODELS: ${{ secrets.AI_MODELS || 'openrouter/free,nvidia/nemotron-3.5-lightning:free,inclusionai/ling-3.2-flash:free' }}
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site' }}
