@@ -203,6 +203,7 @@ export const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  devIndicators: false,
   images: {
     remotePatterns: buildImageRemotePatterns(),
     formats: ['image/avif', 'image/webp'],

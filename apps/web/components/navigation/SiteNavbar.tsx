@@ -177,13 +177,18 @@ export function SiteNavbar({
   }, []);
 
   useEffect(() => {
-    checkCorridorsScroll();
+    const frameId = requestAnimationFrame(() => {
+      checkCorridorsScroll();
+    });
     const el = corridorsScrollRef.current;
-    if (!el) return;
-    const onScroll = () => checkCorridorsScroll();
+    if (!el) return () => cancelAnimationFrame(frameId);
+    const onScroll = () => {
+      requestAnimationFrame(checkCorridorsScroll);
+    };
     el.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', checkCorridorsScroll);
+    window.addEventListener('resize', checkCorridorsScroll, { passive: true });
     return () => {
+      cancelAnimationFrame(frameId);
       el.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', checkCorridorsScroll);
     };
@@ -559,24 +564,90 @@ export function SiteNavbar({
           <WarConflictTickerSlider items={tickerItems} langPrefix={langPrefix} />
         </div>
       )}
-      {/* 3. Mobile Navigation Dropdown Menu (Broadsheet Editorial Architecture) */}
-      {mobileMenuOpen && (
+      {/* 3. Mobile Navigation Side Drawer (70% width, Full Height, Close on Click) */}
+      <div
+        className={`fixed inset-0 z-50 md:hidden transition-all duration-300 ${
+          mobileMenuOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
+        }`}
+        aria-hidden={!mobileMenuOpen}
+      >
+        {/* Backdrop (Remaining 30% area): Clicking anywhere outside closes the drawer */}
+        <div
+          className={`fixed inset-0 bg-stone-950/60 backdrop-blur-xs transition-opacity duration-300 ${
+            mobileMenuOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close navigation overlay"
+        />
+
+        {/* Side Drawer: 70% width, 100% height */}
         <div
           role="dialog"
           aria-label="Site Navigation Directory"
-          className="w-full md:hidden border-t border-stone-200 bg-[#FAF8F5] text-stone-900 shadow-xl max-h-[calc(100dvh-120px)] overflow-y-auto px-4 py-4 space-y-4 font-sans"
+          className={`fixed top-0 bottom-0 left-0 w-[70vw] sm:w-[70%] max-w-[340px] h-full h-dvh bg-[#FAF8F5] text-stone-900 shadow-2xl flex flex-col border-r border-stone-200 z-10 transition-transform duration-300 ease-out font-sans ${
+            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
         >
+          {/* Drawer Header with Brand Crest & Close Button */}
+          <div className="px-3.5 py-3 border-b border-stone-200 bg-white/90 backdrop-blur-md flex items-center justify-between shrink-0">
+            <Link
+              href={`${langPrefix}/`}
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center space-x-2 min-w-0"
+            >
+              {(navSettings.brand.show_logo_image ?? true) && (
+                <div className="w-8 h-8 rounded-full p-0.5 bg-gradient-to-tr from-amber-600 via-amber-200 to-amber-700 shadow-xs shrink-0 overflow-hidden">
+                  <div className="w-full h-full bg-white rounded-full flex items-center justify-center p-0.5 overflow-hidden">
+                    <Image
+                      src={logoSrc}
+                      alt={navSettings.brand.name || 'KJCPL'}
+                      width={32}
+                      height={32}
+                      unoptimized={logoSrc !== '/kjcpl-emblem.png'}
+                      className="w-full h-full object-contain rounded-full"
+                    />
+                  </div>
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex items-baseline space-x-1">
+                  <span className="font-masthead font-black text-stone-900 text-sm tracking-tight truncate">
+                    {navSettings.brand.name || 'KJCPL'}
+                  </span>
+                  <span className="text-[7.5px] font-serif font-bold text-amber-800 uppercase bg-amber-100 px-1 py-0.2 rounded">
+                    TRUTH
+                  </span>
+                </div>
+                <p className="text-[8px] font-serif italic text-stone-500 truncate leading-none mt-0.5">
+                  One Network, Five Regions
+                </p>
+              </div>
+            </Link>
+
+            {/* Prominent Close Button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 flex items-center justify-center text-sm font-bold transition active:scale-95 cursor-pointer shadow-xs border border-stone-200"
+              aria-label="Close menu"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Drawer Scrollable Content */}
+          <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3.5 overscroll-contain">
             {/* 1. Integrated Search Bar */}
             <form onSubmit={handleMobileSearch} className="relative">
               <input
                 type="search"
                 value={mobileSearchQuery}
                 onChange={(e) => setMobileSearchQuery(e.target.value)}
-                placeholder="Search dispatches, corridors, archives..."
-                className="w-full bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 pl-10 pr-20 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 text-xs font-sans placeholder-stone-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/50 shadow-xs"
+                placeholder="Search dispatches, archives..."
+                className="w-full bg-white text-stone-900 pl-8.5 pr-16 py-2 rounded-xl border border-stone-300 text-xs font-sans placeholder-stone-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/50 shadow-xs"
               />
               <svg
-                className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -585,55 +656,64 @@ export function SiteNavbar({
               </svg>
               <button
                 type="submit"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-[10px] font-bold uppercase tracking-wider rounded-lg hover:bg-stone-800 transition shadow-xs"
+                className="absolute right-1 top-1/2 -translate-y-1/2 px-2 py-1 bg-stone-900 text-white text-[9px] font-bold uppercase tracking-wider rounded-lg hover:bg-stone-800 transition shadow-xs cursor-pointer"
               >
                 Search
               </button>
             </form>
 
-            {/* 2. Refined Editorial Actions (Live Wire, War Tracker & Radar Map) */}
-            <div className="grid grid-cols-3 gap-1.5 font-serif">
+            {/* 2. Editorial Actions (Field Wire, War Tracker, J&K Map) */}
+            <div className="grid grid-cols-1 gap-1.5 font-serif">
               {navSettings.actions.show_latest_wire_badge && (
                 <Link
                   href={`${langPrefix}/latest`}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-stone-900 text-white font-bold text-xs shadow-xs border border-stone-900 hover:opacity-95 transition"
+                  className="flex items-center justify-between py-2 px-3 rounded-xl bg-stone-900 text-white font-bold text-xs shadow-xs border border-stone-900 hover:opacity-95 transition"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shrink-0" />
-                  <span className="uppercase tracking-wider text-[10px] sm:text-[11px]">Field Wire</span>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
+                    <span className="uppercase tracking-wider text-[11px]">Field Wire</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-stone-400">&rarr;</span>
                 </Link>
               )}
 
               <Link
                 href={`${langPrefix}/war-tracker`}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-rose-50 text-rose-800 font-bold text-xs shadow-xs border border-rose-200 hover:bg-rose-100 transition"
+                className="flex items-center justify-between py-2 px-3 rounded-xl bg-rose-50 text-rose-800 font-bold text-xs shadow-xs border border-rose-200 hover:bg-rose-100 transition"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping shrink-0" />
-                <span className="uppercase tracking-wider text-[10px] sm:text-[11px]">War Tracker</span>
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping shrink-0" />
+                  <span className="uppercase tracking-wider text-[11px]">War Tracker</span>
+                </div>
+                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-200 text-rose-900">LIVE</span>
               </Link>
 
               <Link
                 href={`${langPrefix}/map`}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white text-stone-800 font-bold text-xs shadow-xs border border-stone-300 hover:bg-stone-50 transition"
+                className="flex items-center justify-between py-2 px-3 rounded-xl bg-white text-stone-800 font-bold text-xs shadow-xs border border-stone-300 hover:bg-stone-50 transition"
               >
-                <span>🗺️</span>
-                <span className="uppercase tracking-wider text-[10px] sm:text-[11px]">J&amp;K Map</span>
+                <div className="flex items-center gap-2">
+                  <span>🗺️</span>
+                  <span className="uppercase tracking-wider text-[11px]">J&amp;K Strategic Map</span>
+                </div>
+                <span className="text-[10px] font-mono text-stone-400">&rarr;</span>
               </Link>
             </div>
 
-            {/* 3. News Categories (High-contrast Broadside Grid) */}
+            {/* 3. News Categories (Desks) */}
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[10px] font-mono uppercase tracking-widest font-bold text-stone-600">
-                  Editorial Desks &amp; Topics
+                  Editorial Desks
                 </span>
-                <span className="text-[9px] font-mono text-stone-500">
-                  Select Desk
+                <span className="text-[9px] font-mono text-stone-400">
+                  {visibleNavItems.length} Desks
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 {visibleNavItems.map((item) => {
                   const isActive = isNavItemActive(item);
                   return (
@@ -641,14 +721,14 @@ export function SiteNavbar({
                       key={item.id}
                       href={getNavItemHref(item)}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`p-3 rounded-xl text-xs font-serif font-bold border transition flex items-center justify-between shadow-xs ${
+                      className={`p-2 rounded-xl text-xs font-serif font-bold border transition flex items-center justify-between shadow-xs ${
                         isActive
                           ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
-                          : 'bg-white text-stone-900 border-stone-300 hover:border-stone-400 hover:bg-stone-50'
+                          : 'bg-white text-stone-900 border-stone-200 hover:border-stone-400 hover:bg-stone-50'
                       }`}
                     >
                       <span className="truncate">{item.label}</span>
-                      <span className="text-[10px] font-mono opacity-50 shrink-0 ml-1">&rarr;</span>
+                      <span className="text-[9px] font-mono opacity-50 shrink-0 ml-1">&rarr;</span>
                     </Link>
                   );
                 })}
@@ -658,15 +738,15 @@ export function SiteNavbar({
             {/* 4. Territorial Regional Divisions */}
             {navSettings.actions.show_regions_dropdown && (
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-mono uppercase tracking-widest font-bold text-stone-600">
-                    Regional Divisions &bull; 22 Districts
+                    Regional Bureaus
                   </span>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900">
-                    Active
+                  <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded-full font-bold bg-amber-100 text-amber-900">
+                    5 Corridors
                   </span>
                 </div>
-                <div className="space-y-2 font-sans">
+                <div className="space-y-1.5 font-sans">
                   {Object.values(REGIONAL_DIVISIONS).map((reg) => {
                     const icons: Record<string, string> = {
                       'pir-panjal': '🏔️',
@@ -678,9 +758,9 @@ export function SiteNavbar({
                     const icon = icons[reg.id] || '📍';
                     const isActive = activeRegion === reg.id;
                     const districtListPreview = reg.districts
-                      .slice(0, 3)
+                      .slice(0, 2)
                       .map((d) => d.charAt(0).toUpperCase() + d.slice(1))
-                      .join(' • ') + (reg.districts.length > 3 ? ` +${reg.districts.length - 3}` : '');
+                      .join(' • ') + (reg.districts.length > 2 ? ` +${reg.districts.length - 2}` : '');
 
                     return (
                       <Link
@@ -690,25 +770,25 @@ export function SiteNavbar({
                           setMobileMenuOpen(false);
                           handlePillClick(reg.id, isActive);
                         }}
-                        className={`flex items-center justify-between p-3 rounded-xl border transition shadow-xs ${
+                        className={`flex items-center justify-between p-2 rounded-xl border transition shadow-xs ${
                           isActive
                             ? 'bg-amber-50 border-amber-400 text-amber-950 font-bold'
-                            : 'bg-white text-stone-800 border-stone-300 hover:border-stone-400 hover:bg-stone-50'
+                            : 'bg-white text-stone-800 border-stone-200 hover:border-stone-300 hover:bg-stone-50'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-xl shrink-0">{icon}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-base shrink-0">{icon}</span>
                           <div className="min-w-0">
                             <span className="font-serif font-bold text-xs text-stone-900 block truncate">
                               {reg.name}
                             </span>
-                            <span className="text-[10px] text-stone-600 font-sans block truncate mt-0.5">
+                            <span className="text-[9px] text-stone-500 font-sans block truncate">
                               {districtListPreview}
                             </span>
                           </div>
                         </div>
-                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 shrink-0 ml-2">
-                          {reg.districts.length} {reg.districts.length === 1 ? 'dist' : 'dists'}
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-stone-100 text-stone-600 shrink-0 ml-1.5">
+                          {reg.districts.length}d
                         </span>
                       </Link>
                     );
@@ -718,41 +798,41 @@ export function SiteNavbar({
             )}
 
             {/* 5. Transit & Passes Telemetry Card */}
-            <div className="p-3 bg-white rounded-xl border border-stone-300 shadow-xs">
+            <div className="p-2.5 bg-white rounded-xl border border-stone-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg">🏔️</span>
-                  <div>
-                    <span className="font-serif font-bold text-xs text-stone-900 block">
-                      Mountain Passes Telemetry
+                  <span className="text-base">🏔️</span>
+                  <div className="min-w-0">
+                    <span className="font-serif font-bold text-xs text-stone-900 block truncate">
+                      Passes Telemetry
                     </span>
-                    <span className="text-[10px] text-stone-600 font-sans block">
-                      Zojila &bull; Peer Ki Gali &bull; Banihal &bull; Sinthan
+                    <span className="text-[9px] text-stone-500 font-sans block truncate">
+                      Zojila • Banihal • Sinthan
                     </span>
                   </div>
                 </div>
                 <Link
                   href={`${langPrefix}/transit`}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-[11px] font-bold text-amber-800 hover:underline shrink-0 font-sans"
+                  className="text-[10px] font-bold text-amber-800 hover:underline shrink-0 font-sans"
                 >
-                  Live Status &rarr;
+                  Status &rarr;
                 </Link>
               </div>
             </div>
 
-
-            {/* 7. Institutional Footer Seal */}
-            <div className="pt-2 pb-6 border-t border-stone-200 text-center font-serif text-[10px] text-stone-600 space-y-1">
+            {/* 6. Institutional Footer */}
+            <div className="pt-2 pb-5 border-t border-stone-200 text-center font-serif text-[9px] text-stone-500 space-y-0.5">
               <p className="font-bold uppercase tracking-wider text-stone-700">
                 {navSettings.brand.name || 'KJCPL'} Institutional Dispatch
               </p>
-              <p className="text-[9px] text-stone-600">
-                Independent Field Press of Record &bull; Certified Editorial Standards
+              <p className="text-[8.5px] text-stone-400">
+                Independent Field Press &bull; Certified Standards
               </p>
             </div>
+          </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }

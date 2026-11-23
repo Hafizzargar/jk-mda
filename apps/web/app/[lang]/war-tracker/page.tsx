@@ -14,20 +14,22 @@ interface WarTrackerPageProps {
 export async function generateMetadata({ params, searchParams }: WarTrackerPageProps): Promise<Metadata> {
   const { lang } = await params;
   const resolvedSearchParams = searchParams ? await searchParams : {};
-  const isIran = resolvedSearchParams?.theater === 'iran';
+  const theater = resolvedSearchParams?.theater;
 
   const supabase = createServerAnonClient();
   const brand = await getBrandSettings(supabase);
 
-  const title = isIran
-    ? `Iran–US–Israel Conflict: Key Strikes Interactive Map | ${brand.name}`
-    : `Russia–Ukraine War Interactive Conflict & Territory Tracker | ${brand.name}`;
+  const title =
+    theater === 'iran' || theater === 'middle-east'
+      ? `Middle East & Iran Conflict Map | ${brand.name}`
+      : theater === 'ukraine'
+      ? `Russia–Ukraine War Frontline & Territory Tracker | ${brand.name}`
+      : `One Map: All Global Wars, Frontlines & Catastrophes | ${brand.name}`;
 
-  const description = isIran
-    ? 'Interactive timeline and strikes map tracking major engagements between Iran, Israel, and the United States across Tehran, Isfahan, Tel Aviv, Beirut, and the Strait of Hormuz from April 2024 to November 2026.'
-    : 'Interactive tactical conflict map and timeline tracking the Russia-Ukraine war from February 2022 to November 2026. Explore territorial control changes, verified strikes, frontline operations, and strategic assessments.';
+  const description =
+    'Unified interactive global crisis map tracking active armed conflicts (Russia-Ukraine 1,200km contact line, Iran-US-Israel Middle East theater, Red Sea maritime chokepoints), missile strikes, natural disasters, and diplomatic summits.';
 
-  const url = `${SITE_URL}/${lang}/war-tracker${isIran ? '?theater=iran' : ''}`;
+  const url = `${SITE_URL}/${lang}/war-tracker${theater ? `?theater=${theater}` : ''}`;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -46,7 +48,7 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
           url: '/kcpjln-wide-banner.webp',
           width: 1200,
           height: 630,
-          alt: isIran ? 'Iran–US–Israel Conflict Map' : 'Russia–Ukraine War Interactive Conflict Tracker',
+          alt: 'Global Crisis & War Tracker - One Map All Wars',
         },
       ],
     },
@@ -61,7 +63,19 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
 export default async function WarTrackerPage({ params, searchParams }: WarTrackerPageProps) {
   const { lang } = await params;
   const resolvedSearchParams = searchParams ? await searchParams : {};
-  const initialTheater = resolvedSearchParams?.theater === 'iran' ? 'iran' : 'ukraine';
+  const th = resolvedSearchParams?.theater;
+  const initialTheater =
+    th === 'iran' || th === 'middle-east'
+      ? 'middle-east'
+      : th === 'americas' || th === 'usa'
+      ? 'americas'
+      : th === 'ukraine'
+      ? 'ukraine'
+      : th === 'red-sea'
+      ? 'red-sea'
+      : th === 'asia-pacific'
+      ? 'asia-pacific'
+      : 'world';
 
   const supabase = createServerAnonClient();
   const brand = await getBrandSettings(supabase);

@@ -61,6 +61,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Hide Next.js development indicator button in fixed position */
+nextjs-portal,
+div[data-nextjs-toast],
+div[data-nextjs-dialog-overlay] {
+  display: none !important;
+}
+
 a {
   text-decoration: none;
 }

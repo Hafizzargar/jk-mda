@@ -34,8 +34,9 @@ interface ArticlePageProps {
   }>;
 }
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+// Enable 60-second Incremental Static Regeneration (ISR)
+// This enables HTTP edge caching and allows the browser back/forward cache (bfcache) to restore the page instantly.
+export const revalidate = 60;
 
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const resolvedParams = await params;
@@ -190,10 +191,13 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
     ? article.author_display_name
     : journalist.name;
 
+  const fallbackDescription = `${title} — Verified field reporting, civic dispatches, and public affairs from Jammu & Kashmir on ${brandSettings.name || 'KJCPL'}.`;
+  const metaDescription = (excerpt && excerpt.trim().length > 10) ? excerpt.trim() : fallbackDescription;
+
   return {
     metadataBase: new URL(SITE_URL),
     title,
-    description: excerpt,
+    description: metaDescription,
     authors: [{ name: authorCleanName, url: `${SITE_URL}/en/author/${journalist.slug}` }],
     creator: `${brandSettings.name} Newsroom`,
     publisher: brandSettings.full_name,
@@ -219,7 +223,7 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
     },
     openGraph: {
       title: title,
-      description: excerpt,
+      description: metaDescription,
       url: canonicalUrl,
       siteName: brandSettings.full_name,
       locale: DEFAULT_LOCALE,
@@ -250,7 +254,7 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
     twitter: {
       card: 'summary_large_image',
       title: title,
-      description: excerpt,
+      description: metaDescription,
       images: article.featured_image_url ? [article.featured_image_url] : [`${SITE_URL}/kcpjln-wide-banner.webp`],
       creator: '@kjcpl_news',
       site: '@kjcpl_news',

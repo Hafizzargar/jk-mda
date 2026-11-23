@@ -88,11 +88,18 @@ export function ArticleReadingDesk({
   const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
+    let ticking = false;
     const handleScroll = () => {
-      const winScroll = document.documentElement.scrollTop || document.body.scrollTop;
-      const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      if (height > 0) {
-        setScrollProgress(Math.min(100, Math.max(0, (winScroll / height) * 100)));
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          const winScroll = document.documentElement.scrollTop || document.body.scrollTop;
+          const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+          if (height > 0) {
+            setScrollProgress(Math.min(100, Math.max(0, (winScroll / height) * 100)));
+          }
+          ticking = false;
+        });
+        ticking = true;
       }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -373,11 +380,11 @@ export function ArticleReadingDesk({
               <div className="space-y-2 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-lg font-bold text-[#0F172A]">
+                    <h2 className="text-lg font-bold text-[#0F172A]">
                       <Link href={`/en/author/${journalist.slug}`} className="hover:text-cyan-800 hover:underline">
                         {authorName}
                       </Link>
-                    </h3>
+                    </h2>
                     <p className="text-xs text-[#0891B2] font-semibold uppercase tracking-wider">
                       {journalist.designation} • Base: {journalist.location}
                     </p>
@@ -449,9 +456,9 @@ export function ArticleReadingDesk({
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center space-x-2">
                   <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
-                  <h3 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
+                  <h2 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
                     Transit Corridor Status
-                  </h3>
+                  </h2>
                 </div>
                 <Link
                   href={`${langPrefix}/transit`}
@@ -490,10 +497,10 @@ export function ArticleReadingDesk({
             {/* Unit 2: Trending Across Regional Desks (Ranked 1-5) */}
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
-                <h3 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
+                <h2 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
                   Trending Across Corridors
-                </h3>
-                <span className="text-[11px] text-slate-400">Most Read 24h</span>
+                </h2>
+                <span className="text-[11px] text-slate-500 font-medium">Most Read 24h</span>
               </div>
 
               <div className="space-y-4">
@@ -511,10 +518,10 @@ export function ArticleReadingDesk({
                         <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-stone-100 text-stone-700 mb-1 group-hover:bg-amber-100 group-hover:text-amber-900 transition">
                           {item.district || item.category}
                         </span>
-                        <h4 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition line-clamp-2">
+                        <h3 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition line-clamp-2">
                           {item.title}
-                        </h4>
-                        <span className="text-[10px] text-slate-400 mt-1 block">
+                        </h3>
+                        <span className="text-[10px] text-slate-500 mt-1 block">
                           {item.read_time_minutes ? `${item.read_time_minutes} Min Read` : '3 Min Read'}
                         </span>
                       </div>
@@ -531,10 +538,10 @@ export function ArticleReadingDesk({
                         <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800 mb-1 group-hover:bg-emerald-200 transition">
                           Kashmir Valley
                         </span>
-                        <h4 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
+                        <h3 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
                           Saffron Farmers in Pampore Report 22% Yield Bump Following Micro-Irrigation Adoption
-                        </h4>
-                        <span className="text-[10px] text-slate-400 mt-1 block">5 Min Read</span>
+                        </h3>
+                        <span className="text-[10px] text-slate-500 mt-1 block">5 Min Read</span>
                       </div>
                     </Link>
 
@@ -547,10 +554,10 @@ export function ArticleReadingDesk({
                         <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-100 text-amber-800 mb-1 group-hover:bg-amber-200 transition">
                           Jammu Plains
                         </span>
-                        <h4 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
+                        <h3 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
                           Narwal Mandi Upgrades Basmati Grading Infrastructure for Middle Eastern Export Hub
-                        </h4>
-                        <span className="text-[10px] text-slate-400 mt-1 block">4 Min Read</span>
+                        </h3>
+                        <span className="text-[10px] text-slate-500 mt-1 block">4 Min Read</span>
                       </div>
                     </Link>
 
@@ -563,10 +570,10 @@ export function ArticleReadingDesk({
                         <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-100 text-blue-800 mb-1 group-hover:bg-blue-200 transition">
                           Ladakh
                         </span>
-                        <h4 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
+                        <h3 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
                           Leh Geothermal Power Plant Tests Reach Operational Depths of 1,000 Meters
-                        </h4>
-                        <span className="text-[10px] text-slate-400 mt-1 block">8 Min Read</span>
+                        </h3>
+                        <span className="text-[10px] text-slate-500 mt-1 block">8 Min Read</span>
                       </div>
                     </Link>
 
@@ -579,10 +586,10 @@ export function ArticleReadingDesk({
                         <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-purple-100 text-purple-800 mb-1 group-hover:bg-purple-200 transition">
                           Pir Panjal
                         </span>
-                        <h4 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
+                        <h3 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
                           Gojri &amp; Pahari Folklore Digitization Archive Completes 500th Oral History Entry
-                        </h4>
-                        <span className="text-[10px] text-slate-400 mt-1 block">6 Min Read</span>
+                        </h3>
+                        <span className="text-[10px] text-slate-500 mt-1 block">6 Min Read</span>
                       </div>
                     </Link>
 
@@ -595,10 +602,10 @@ export function ArticleReadingDesk({
                         <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-cyan-100 text-cyan-800 mb-1 group-hover:bg-cyan-200 transition">
                           Chenab Valley
                         </span>
-                        <h4 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
+                        <h3 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition">
                           Doda High-Altitude Lavender Co-Op Inks Organic Oil Contract with Grasse Perfumers
-                        </h4>
-                        <span className="text-[10px] text-slate-400 mt-1 block">3 Min Read</span>
+                        </h3>
+                        <span className="text-[10px] text-slate-500 mt-1 block">3 Min Read</span>
                       </div>
                     </Link>
                   </>
@@ -609,9 +616,9 @@ export function ArticleReadingDesk({
             {/* Unit 3: Mandi Commodity Spot Rates Telemetry */}
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
+                <h2 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
                   Mandi Spot Telemetry
-                </h3>
+                </h2>
                 <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
                   <span>●</span> LIVE
                 </span>
@@ -639,9 +646,9 @@ export function ArticleReadingDesk({
               <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 tracking-wider">
                 {activeTelemetry.civic_initiative.badge}
               </div>
-              <h4 className="font-serif text-base font-bold text-[#0F172A] leading-tight mb-2">
+              <h3 className="font-serif text-base font-bold text-[#0F172A] leading-tight mb-2">
                 {activeTelemetry.civic_initiative.title}
-              </h4>
+              </h3>
               <p className="text-xs text-slate-600 mb-4 leading-relaxed font-sans">
                 {activeTelemetry.civic_initiative.description}
               </p>
@@ -659,9 +666,9 @@ export function ArticleReadingDesk({
                 <span>📬</span>
                 <span>06:00 IST Morning Gazette</span>
               </div>
-              <h4 className="font-serif text-lg font-bold text-white mb-1">
+              <h3 className="font-serif text-lg font-bold text-white mb-1">
                 The Corridor Journal
-              </h4>
+              </h3>
               <p className="text-xs text-slate-300 mb-4 leading-relaxed font-sans">
                 Delivered daily to over 48,000 policy analysts, horticulturists, and civic leaders across all five regional territories.
               </p>
