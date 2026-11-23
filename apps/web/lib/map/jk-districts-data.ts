@@ -1006,33 +1006,70 @@ export const JK_DISTRICT_BOUNDARIES: Record<string, [number, number][]> = {
 // Strictly traces the outer international boundary with foreign territory (Pakistan, Afghanistan, China/Tibet)
 // Does NOT draw any boundary across Punjab or Himachal Pradesh, maintaining seamless union with India
 export const INDIA_SOVEREIGN_JK_OUTER_COORDS: [number, number][] = [
-  [75.63, 32.37], // Lakhanpur / Ravi River entry (International Border with Pakistan starts here)
-  [75.40, 32.30],
-  [74.95, 32.45], // Samba sector
-  [74.60, 32.65], // RS Pura / Jammu International Border
-  [74.40, 32.90], // Akhnoor sector
-  [73.95, 33.00], // Bhimber frontier
-  [73.60, 33.10], // Mangla frontier
-  [73.45, 33.55], // Kotli / Rawalakot sector
-  [73.30, 34.15], // Kohala / Jhelum river boundary
-  [73.20, 34.40], // Western frontier
-  [73.50, 35.00], // Neelum apex
-  [73.40, 35.50], // Diamer / Indus river gorge
-  [73.70, 36.30], // Western flank
-  [74.20, 36.85], // Mintaka Pass
-  [74.85, 37.05], // Kilik Pass / Northernmost boundary with Wakhan
-  [75.45, 36.90], // Khunjerab Pass
-  [76.35, 36.20], // Shaksgam valley ridge
-  [76.85, 35.65], // K2 / Karakoram Crest
-  [77.20, 35.50], // Indira Col / Siachen northern frontier
+  // Lakhanpur / Ravi River entry (International Border with Pakistan starts here)
+  [75.78, 32.25],
+  [75.60, 32.35],
+  [75.42, 32.32],
+  [75.18, 32.38],
+  [74.95, 32.48], // Kathua / Samba sector
+  [74.75, 32.58],
+  [74.55, 32.68],
+  [74.40, 32.88], // Jammu / RS Pura international border
+  [74.22, 32.96],
+  [74.05, 33.02],
+  [73.85, 33.08], // Akhnoor / Munawar Tawi / Bhimber border
+  [73.68, 33.15],
+  [73.55, 33.32],
+  [73.48, 33.55], // Mirpur / Kotli
+  [73.40, 33.82],
+  [73.32, 34.08],
+  [73.28, 34.25], // Poonch western frontier / Kohala
+  [73.42, 34.40],
+  [73.30, 34.65],
+  [73.45, 34.95], // Muzaffarabad / Neelum apex
+  [73.58, 35.25],
+  [73.45, 35.55],
+  [73.65, 35.95],
+  [73.75, 36.35], // Diamer / Indus gorge / western Gilgit
+  [74.15, 36.80],
+  [74.55, 36.98],
+  [74.85, 37.08], // Mintaka & Kilik Passes / Wakhan Corridor apex
+  [75.15, 37.02],
+  [75.48, 36.85], // Khunjerab Pass
+  [75.95, 36.50],
+  [76.35, 36.25],
+  [76.55, 35.90],
+  [76.85, 35.65], // Shaksgam valley / K2 summit
+  [77.10, 35.55],
+  [77.40, 35.50], // Indira Col / Siachen northern frontier
   [77.85, 35.55], // Karakoram Pass
-  [78.50, 35.35], // Depsang Plains northern rim
-  [79.40, 35.00], // Haji Langar / Aksai Chin eastern edge
-  [79.85, 34.50], // Lanak La / Lingzi Thang
-  [79.50, 33.85], // Pangong Tso eastern tip
-  [79.15, 33.20], // Spanggur / Chushul frontier
-  [79.25, 32.70], // Demchok / Indus Entry
-  [78.80, 32.65], // Hanle southern ridge (International border with Tibet)
+  [78.20, 35.45],
+  [78.60, 35.35],
+  [79.05, 35.20],
+  [79.45, 35.00], // Depsang Plains & northern Aksai Chin rim
+  [79.80, 34.80],
+  [79.95, 34.45], // Eastern Aksai Chin / Haji Langar / Kuenlun range
+  [79.85, 34.15],
+  [79.65, 33.95], // Lanak La & Lingzi Thang
+  [79.50, 33.75],
+  [79.25, 33.45], // Pangong Tso eastern finger
+  [79.15, 33.20],
+  [79.28, 32.90], // Spanggur / Chushul / Indus Valley
+  [79.25, 32.70],
+  [79.05, 32.65], // Demchok
+  [78.80, 32.60],
+  [78.65, 32.55],
+  [78.45, 32.48], // Hanle / Chumar meeting Himachal Pradesh border
+];
+
+// Closed Sovereign Polygon of Jammu, Kashmir & Ladakh (Survey of India Alignment)
+export const INDIA_SOVEREIGN_JK_POLYGON_COORDS: [number, number][] = [
+  ...INDIA_SOVEREIGN_JK_OUTER_COORDS,
+  // Seamless southern connection through Himachal Pradesh & Punjab back to Lakhanpur
+  [77.80, 32.55],
+  [76.90, 32.65],
+  [76.20, 32.50],
+  [75.78, 32.25],
 ];
 
 // Generates an official GeoJSON FeatureCollection of all Districts
@@ -1071,6 +1108,28 @@ export function getIndiaSovereignBoundaryGeoJSON() {
         geometry: {
           type: 'LineString',
           coordinates: INDIA_SOVEREIGN_JK_OUTER_COORDS,
+        },
+      },
+    ],
+  };
+}
+
+// Generates Survey of India sovereign territory polygon GeoJSON
+export function getIndiaSovereignJKPolygonGeoJSON() {
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        id: 'india-sovereign-jk-territory',
+        properties: {
+          name: 'Jammu, Kashmir & Ladakh',
+          country: 'India',
+          sovereignty: 'Republic of India',
+        },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [INDIA_SOVEREIGN_JK_POLYGON_COORDS],
         },
       },
     ],

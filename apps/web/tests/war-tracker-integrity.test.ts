@@ -4,6 +4,12 @@ import {
   GLOBAL_CRISIS_EVENTS,
   type GlobalCrisisEvent,
 } from '../lib/map/global-crisis-data';
+import {
+  INDIA_SOVEREIGN_JK_OUTER_COORDS,
+  INDIA_SOVEREIGN_JK_POLYGON_COORDS,
+  getIndiaSovereignBoundaryGeoJSON,
+  getIndiaSovereignJKPolygonGeoJSON,
+} from '../lib/map/jk-districts-data';
 
 describe('P0: War Tracker Editorial Integrity & Strict Source Validation', () => {
   it('ensures every crisis event has a valid sourceUrl, sourceName, and publishedAt', () => {
@@ -81,5 +87,62 @@ describe('P0: War Tracker Editorial Integrity & Strict Source Validation', () =>
         `Event ${event.id} makes unsubstantiated claims of coastal radar arrays`
       );
     }
+  });
+});
+
+describe('P0: Survey of India Sovereign Boundary Legal Compliance', () => {
+  it('enforces Survey of India outer sovereign boundary enclosing all of Jammu, Kashmir & Ladakh', () => {
+    const geojson = getIndiaSovereignBoundaryGeoJSON();
+    assert.strictEqual(geojson.type, 'FeatureCollection');
+    assert.strictEqual(geojson.features.length, 1);
+
+    const feature = geojson.features[0];
+    assert.strictEqual(feature.geometry.type, 'LineString');
+    const coords = feature.geometry.coordinates;
+
+    // Must be high density (>= 40 vertices)
+    assert.ok(coords.length >= 40, `Coordinate count must be >= 40, got ${coords.length}`);
+
+    // Must start near Lakhanpur/Ravi River entry (international border with Pakistan)
+    const start = coords[0];
+    assert.ok(
+      Math.abs(start[0] - 75.78) < 0.2 && Math.abs(start[1] - 32.25) < 0.2,
+      `Starting coordinate must be near Lakhanpur [75.78, 32.25], got [${start[0]}, ${start[1]}]`
+    );
+
+    // Must reach northern apex of Gilgit-Baltistan / Wakhan Corridor (~37.08 N)
+    const maxLat = Math.max(...coords.map((c) => c[1]));
+    assert.ok(
+      maxLat >= 37.0,
+      `Northernmost latitude must enclose Gilgit-Baltistan / Kilik pass (>= 37.0), got ${maxLat}`
+    );
+
+    // Must reach eastern Aksai Chin rim (~79.9 E)
+    const maxLng = Math.max(...coords.map((c) => c[0]));
+    assert.ok(
+      maxLng >= 79.8,
+      `Easternmost longitude must enclose Aksai Chin rim (>= 79.8), got ${maxLng}`
+    );
+
+    // Must end near Hanle / Chumar on the border with Tibet before connecting to Himachal Pradesh
+    const end = coords[coords.length - 1];
+    assert.ok(
+      Math.abs(end[0] - 78.45) < 0.3 && Math.abs(end[1] - 32.48) < 0.3,
+      `Ending coordinate must be near Hanle [78.45, 32.48], got [${end[0]}, ${end[1]}]`
+    );
+  });
+
+  it('validates sovereign territory polygon completely uniting J&K and Ladakh with India', () => {
+    const geojson = getIndiaSovereignJKPolygonGeoJSON();
+    assert.strictEqual(geojson.type, 'FeatureCollection');
+    assert.strictEqual(geojson.features.length, 1);
+
+    const feature = geojson.features[0];
+    assert.strictEqual(feature.geometry.type, 'Polygon');
+    const ring = feature.geometry.coordinates[0];
+
+    // Polygon must be closed (first and last coordinate match)
+    assert.strictEqual(ring[0][0], ring[ring.length - 1][0]);
+    assert.strictEqual(ring[0][1], ring[ring.length - 1][1]);
   });
 });

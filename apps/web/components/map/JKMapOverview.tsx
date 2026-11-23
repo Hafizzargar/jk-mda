@@ -8,6 +8,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   JK_DISTRICTS_DATA,
   getJKDistrictsGeoJSON,
+  getIndiaSovereignBoundaryGeoJSON,
   type JKDistrictMetadata,
 } from '@/lib/map/jk-districts-data';
 import {
@@ -205,11 +206,69 @@ export function JKMapOverview({
       }
 
       // Explicitly ensure basemap boundary layers are invisible (NO internal PoK or LoC lines)
-      ['boundary_disputed', 'boundary_2', 'boundary_3'].forEach((id) => {
-        if (map.getLayer(id)) {
-          map.setLayoutProperty(id, 'visibility', 'none');
+      const sanitizeBoundaryLayers = () => {
+        ['boundary_disputed', 'boundary_2', 'boundary_3'].forEach((id) => {
+          if (map.getLayer(id)) {
+            try {
+              map.setLayoutProperty(id, 'visibility', 'none');
+              map.setPaintProperty(id, 'line-opacity', 0);
+              map.setFilter(id, ['==', 'disputed', 999999]);
+            } catch {
+              // ignore
+            }
+          }
+        });
+
+        const mapLayers = map.getStyle()?.layers;
+        if (mapLayers) {
+          mapLayers.forEach((layer) => {
+            if (layer.id.includes('disputed')) {
+              try {
+                map.setLayoutProperty(layer.id, 'visibility', 'none');
+                map.setPaintProperty(layer.id, 'line-opacity', 0);
+              } catch {
+                // ignore
+              }
+            }
+          });
         }
-      });
+      };
+      sanitizeBoundaryLayers();
+
+      // Add Official Sovereign International Boundary of India (Survey of India Alignment)
+      // Completely encloses Jammu, Kashmir & Ladakh within India with an authoritative solid international border
+      try {
+        if (!map.getSource('india-sovereign-boundary')) {
+          map.addSource('india-sovereign-boundary', {
+            type: 'geojson',
+            data: getIndiaSovereignBoundaryGeoJSON() as any,
+          });
+
+          map.addLayer({
+            id: 'india-sovereign-border-casing',
+            type: 'line',
+            source: 'india-sovereign-boundary',
+            paint: {
+              'line-color': '#ffffff',
+              'line-width': 4.5,
+              'line-opacity': 0.85,
+            },
+          });
+
+          map.addLayer({
+            id: 'india-sovereign-outer-border',
+            type: 'line',
+            source: 'india-sovereign-boundary',
+            paint: {
+              'line-color': '#1e293b',
+              'line-width': 2.5,
+              'line-opacity': 1.0,
+            },
+          });
+        }
+      } catch (err) {
+        console.warn('Sovereign boundary error in JKMapOverview:', err);
+      }
 
       // 2. Add J&K & Ladakh Districts Source & Fill Layers
       const geojsonData = getJKDistrictsGeoJSON();

@@ -16,6 +16,10 @@ import {
   type TheaterCameraPreset,
   type StrikeTrajectory,
 } from '@/lib/map/global-crisis-data';
+import {
+  getIndiaSovereignBoundaryGeoJSON,
+  getIndiaSovereignJKPolygonGeoJSON,
+} from '@/lib/map/jk-districts-data';
 
 interface GlobalCrisisMapProps {
   lang?: string;
@@ -336,6 +340,100 @@ export function GlobalCrisisMap({
 
     map.on('load', () => {
       setMapLoaded(true);
+
+      // 1. Bulletproof sanitization of basemap boundaries: completely neutralize dashed disputed border lines (Line of Control / PoK / Aksai Chin dashed lines)
+      const sanitizeBoundaryLayers = () => {
+        ['boundary_disputed', 'boundary_3'].forEach((id) => {
+          if (map.getLayer(id)) {
+            try {
+              map.setLayoutProperty(id, 'visibility', 'none');
+              map.setPaintProperty(id, 'line-opacity', 0);
+              map.setFilter(id, ['==', 'disputed', 999999]);
+            } catch {
+              // ignore
+            }
+          }
+        });
+
+        const mapLayers = map.getStyle()?.layers;
+        if (mapLayers) {
+          mapLayers.forEach((layer) => {
+            if (layer.id.includes('disputed')) {
+              try {
+                map.setLayoutProperty(layer.id, 'visibility', 'none');
+                map.setPaintProperty(layer.id, 'line-opacity', 0);
+              } catch {
+                // ignore
+              }
+            }
+          });
+        }
+      };
+
+      sanitizeBoundaryLayers();
+
+      // 2. Add Official Sovereign International Boundary of India (Survey of India Alignment)
+      // Strictly encloses Jammu, Kashmir, and Ladakh seamlessly within India with a solid international border
+      try {
+        if (!map.getSource('india-sovereign-boundary')) {
+          map.addSource('india-sovereign-boundary', {
+            type: 'geojson',
+            data: getIndiaSovereignBoundaryGeoJSON() as any,
+          });
+
+          // Subtle casing for crisp visibility on any zoom
+          map.addLayer({
+            id: 'india-sovereign-border-glow',
+            type: 'line',
+            source: 'india-sovereign-boundary',
+            paint: {
+              'line-color': '#ffffff',
+              'line-width': 3.5,
+              'line-opacity': 0.75,
+            },
+          });
+
+          // Solid sovereign international border line matching other international borders
+          map.addLayer({
+            id: 'india-sovereign-border',
+            type: 'line',
+            source: 'india-sovereign-boundary',
+            paint: {
+              'line-color': 'hsl(0,0%,65%)',
+              'line-width': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                1, 1.2,
+                3, 1.6,
+                5, 2.2,
+                10, 3.5,
+              ],
+              'line-opacity': 1.0,
+            },
+          });
+        }
+
+        // Sovereign Territory Polygon
+        if (!map.getSource('india-sovereign-territory')) {
+          map.addSource('india-sovereign-territory', {
+            type: 'geojson',
+            data: getIndiaSovereignJKPolygonGeoJSON() as any,
+          });
+
+          map.addLayer({
+            id: 'india-sovereign-territory-mask',
+            type: 'fill',
+            source: 'india-sovereign-territory',
+            paint: {
+              'fill-color': '#f8fafc',
+              'fill-opacity': 0.08,
+            },
+          });
+        }
+      } catch (sovereignErr) {
+        console.warn('Sovereign boundary layer notice:', sovereignErr);
+      }
 
       // Add active frontline corridors GeoJSON Source & Layers
       try {
