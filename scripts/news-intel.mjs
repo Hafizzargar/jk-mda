@@ -415,10 +415,7 @@ Text: ${rawSnippet || title}`;
         try {
           const rawCat = parsedAi.category || 'Local News';
           const cleanSlug = `${cleanEnglishHeadline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
-          const datelineHeader = parsedAi.district ? `${String(parsedAi.district).toUpperCase()} DESK` : 'REGIONAL BUREAU';
-          const formattedDate = pubDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-          const sourceBlock = `\n\n---\n> **Reported & Filed by:** KJCPL Ground Bureau (${datelineHeader})${formattedDate ? ` • ${formattedDate}` : ''}  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
-          const fullContent = `${parsedAi.summary || cleanEnglishHeadline}${sourceBlock}`;
+          const fullContent = (parsedAi.summary || cleanEnglishHeadline).trim();
           const nowIso = new Date().toISOString();
 
           const { data: liveArticle, error: liveArtErr } = await sb.from('articles').insert({

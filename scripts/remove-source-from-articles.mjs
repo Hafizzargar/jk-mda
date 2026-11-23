@@ -20,45 +20,48 @@ if (!url || !key) {
 
 const sb = createClient(url, key);
 
+function stripEditorialFooters(text) {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    // Strip trailing footer blocks with --- and Reported & Filed by
+    .replace(/\s*---\s*>\s*\*\*Reported & Filed by:\*\*[\s\S]*$/gi, '')
+    .replace(/\s*>\s*\*\*Reported & Filed by:\*\*[\s\S]*$/gi, '')
+    .replace(/\s*---\s*>\s*\*\*रिपोर्टिंग[\s\S]*$/gi, '')
+    .replace(/\s*>\s*\*\*रिपोर्टिंग[\s\S]*$/gi, '')
+    .replace(/\s*---\s*>\s*\*\*رپورٹنگ[\s\S]*$/gi, '')
+    .replace(/\s*>\s*\*\*رپورٹنگ[\s\S]*$/gi, '')
+    .replace(/\s*>\s*\*?Verified against official administrative bulletins[\s\S]*$/gi, '')
+    .replace(/\s*>\s*\*?Source:[^\n]+/gi, '')
+    .replace(/\s*>\s*Source:\s*Daily\s*Excelsior[^\n]*/gi, '')
+    .replace(/\n\s*---\s*$/g, '')
+    .trim();
+}
+
 async function cleanSourceFromArticles() {
   const { data: arts, error } = await sb
     .from('articles')
-    .select('id, title, content')
-    .ilike('content', '%Source:%');
+    .select('id, title, content');
 
   if (error) {
     console.error('Error fetching articles:', error);
     return;
   }
 
-  console.log(`Found ${arts?.length || 0} articles containing 'Source:' in content.`);
-  for (const a of arts || []) {
-    console.log(`- Article ID: ${a.id}, Title: ${a.title}`);
-    console.log(`  Tail of content:`, JSON.stringify(a.content.slice(-200)));
-  }
+  console.log(`Scanning ${arts?.length || 0} articles for editorial footer blocks...`);
 
   let updatedCount = 0;
   for (const art of arts || []) {
-    // Remove lines like:
-    // > *Source: Daily Excelsior*
-    // > Source: Daily Excelsior
-    // \n> *Source: ...*
-    // \n> Source: ...
-    const newContent = art.content
-      .replace(/\s*>\s*\*?Source:[^\n]+/gi, '')
-      .replace(/\n\s*---\s*\n*$/g, '') // clean trailing divider if left empty
-      .trim();
-
-    if (newContent !== art.content.trim()) {
+    const cleaned = stripEditorialFooters(art.content);
+    if (cleaned !== (art.content || '').trim()) {
       const { error: updErr } = await sb
         .from('articles')
-        .update({ content: newContent })
+        .update({ content: cleaned })
         .eq('id', art.id);
 
       if (updErr) {
         console.error(`Failed to update article ${art.id}:`, updErr.message);
       } else {
-        console.log(`✓ Cleaned source line from: "${art.title}" (${art.id})`);
+        console.log(`✓ Stripped footer from: "${art.title}" (${art.id})`);
         updatedCount++;
       }
     }
@@ -67,77 +70,60 @@ async function cleanSourceFromArticles() {
   // Also clean article_versions
   const { data: versions } = await sb
     .from('article_versions')
-    .select('id, content')
-    .ilike('content', '%Source:%');
+    .select('id, content');
 
-  console.log(`Found ${versions?.length || 0} article_versions containing 'Source:'.`);
+  console.log(`Scanning ${versions?.length || 0} article_versions...`);
+  let vCount = 0;
   for (const v of versions || []) {
-    const newContent = v.content
-      .replace(/\s*>\s*\*?Source:[^\n]+/gi, '')
-      .replace(/\n\s*---\s*\n*$/g, '')
-      .trim();
-
-    if (newContent !== v.content.trim()) {
-      await sb.from('article_versions').update({ content: newContent }).eq('id', v.id);
+    const cleaned = stripEditorialFooters(v.content);
+    if (cleaned !== (v.content || '').trim()) {
+      await sb.from('article_versions').update({ content: cleaned }).eq('id', v.id);
+      vCount++;
     }
   }
 
-  // Also clean ai_drafts summary if it contains Source:
+  // Also clean article_translations
+  const { data: trans } = await sb
+    .from('article_translations')
+    .select('id, content');
+
+  console.log(`Scanning ${trans?.length || 0} article_translations...`);
+  let tCount = 0;
+  for (const t of trans || []) {
+    const cleaned = stripEditorialFooters(t.content);
+    if (cleaned !== (t.content || '').trim()) {
+      await sb.from('article_translations').update({ content: cleaned }).eq('id', t.id);
+      tCount++;
+    }
+  }
+
+  // Also clean ai_drafts summary if it contains footer
   const { data: drafts } = await sb
     .from('ai_drafts')
-    .select('id, summary')
-    .ilike('summary', '%Source:%');
+    .select('id, summary, summary_hi, summary_ur');
 
-  console.log(`Found ${drafts?.length || 0} ai_drafts containing 'Source:'.`);
+  console.log(`Scanning ${drafts?.length || 0} ai_drafts...`);
+  let dCount = 0;
   for (const d of drafts || []) {
-    const newSummary = (d.summary || '')
-      .replace(/\s*>\s*\*?Source:[^\n]+/gi, '')
-      .trim();
-    if (newSummary !== (d.summary || '').trim()) {
-      await sb.from('ai_drafts').update({ summary: newSummary }).eq('id', d.id);
+    const clEn = stripEditorialFooters(d.summary);
+    const clHi = stripEditorialFooters(d.summary_hi);
+    const clUr = stripEditorialFooters(d.summary_ur);
+
+    if (clEn !== (d.summary || '').trim() || clHi !== (d.summary_hi || '').trim() || clUr !== (d.summary_ur || '').trim()) {
+      await sb.from('ai_drafts').update({
+        summary: clEn,
+        summary_hi: clHi,
+        summary_ur: clUr,
+      }).eq('id', d.id);
+      dCount++;
     }
   }
 
-  // Also check any articles or drafts mentioning Excelsior
-  const { data: excelsiorArts } = await sb
-    .from('articles')
-    .select('id, title, content')
-    .or('content.ilike.%Excelsior%,content.ilike.%Daily Excelsior%');
-
-  console.log(`Found ${excelsiorArts?.length || 0} articles mentioning Excelsior.`);
-  for (const art of excelsiorArts || []) {
-    const newContent = art.content
-      .replace(/\s*>\s*\*?Source:[^\n]+/gi, '')
-      .replace(/\s*>\s*Source:\s*Daily\s*Excelsior/gi, '')
-      .replace(/\n\s*---\s*\n*$/g, '')
-      .trim();
-
-    if (newContent !== art.content.trim()) {
-      await sb.from('articles').update({ content: newContent }).eq('id', art.id);
-      console.log(`✓ Cleaned Excelsior source from: "${art.title}" (${art.id})`);
-    }
-  }
-
-  // Also check ai_drafts
-  const { data: excelsiorDrafts } = await sb
-    .from('ai_drafts')
-    .select('id, source_title, summary')
-    .or('summary.ilike.%Excelsior%,summary.ilike.%Daily Excelsior%');
-
-  console.log(`Found ${excelsiorDrafts?.length || 0} ai_drafts mentioning Excelsior.`);
-  for (const d of excelsiorDrafts || []) {
-    const newSummary = (d.summary || '')
-      .replace(/\s*>\s*\*?Source:[^\n]+/gi, '')
-      .replace(/\s*>\s*Source:\s*Daily\s*Excelsior/gi, '')
-      .trim();
-
-    if (newSummary !== (d.summary || '').trim()) {
-      await sb.from('ai_drafts').update({ summary: newSummary }).eq('id', d.id);
-      console.log(`✓ Cleaned Excelsior source from draft: "${d.source_title}" (${d.id})`);
-    }
-  }
-
-  console.log(`\nSuccessfully cleaned ${updatedCount} articles!`);
+  console.log(`\nSuccessfully cleaned:`);
+  console.log(`  Articles: ${updatedCount}`);
+  console.log(`  Versions: ${vCount}`);
+  console.log(`  Translations: ${tCount}`);
+  console.log(`  AI Drafts: ${dCount}`);
 }
 
 cleanSourceFromArticles().catch(console.error);

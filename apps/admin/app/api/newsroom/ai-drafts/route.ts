@@ -237,23 +237,7 @@ export async function POST(request: Request) {
             .eq('slug', canonicalCat.slug)
             .maybeSingle();
 
-          const formattedDate = d.published_at
-            ? new Date(d.published_at).toLocaleDateString('en-IN', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })
-            : '';
-
-          const datelineHeader = d.district
-            ? `${d.district.toUpperCase()} DESK`
-            : 'REGIONAL BUREAU';
-
-          const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
-            formattedDate ? ` • ${formattedDate}` : ''
-          }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
-
-          const fullContent = `${summary}${sourceBlock}`;
+          const fullContent = summary.trim();
           const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${approvedCount}`;
           const nowIso = new Date().toISOString();
 
@@ -294,7 +278,7 @@ export async function POST(request: Request) {
                 language_code: 'hi',
                 title: (origTitle || title).slice(0, 250),
                 excerpt: String(d.summary_hi).trim().slice(0, 400),
-                content: `${d.summary_hi}\n\n---\n> **रिपोर्टिंग:** ${reviewerName || 'केजेसीपीएल ग्राउंड ब्यूरो'} (${datelineHeader})`,
+                content: String(d.summary_hi).trim(),
                 status: 'published',
                 published_at: nowIso,
                 published_by: user.id,
@@ -307,7 +291,7 @@ export async function POST(request: Request) {
                 language_code: 'ur',
                 title: title.slice(0, 250),
                 excerpt: String(d.summary_ur).trim().slice(0, 400),
-                content: `${d.summary_ur}\n\n---\n> **رپورٹنگ:** ${reviewerName || 'کے جے سی پی ایل گراؤنڈ بیورو'} (${datelineHeader})`,
+                content: String(d.summary_ur).trim(),
                 status: 'published',
                 published_at: nowIso,
                 published_by: user.id,
@@ -385,23 +369,7 @@ export async function POST(request: Request) {
             .eq('slug', canonicalCat.slug)
             .maybeSingle();
 
-          const formattedDate = d.published_at
-            ? new Date(d.published_at).toLocaleDateString('en-IN', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })
-            : '';
-
-          const datelineHeader = d.district
-            ? `${d.district.toUpperCase()} DESK`
-            : 'REGIONAL BUREAU';
-
-          const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
-            formattedDate ? ` • ${formattedDate}` : ''
-          }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
-
-          const fullContent = `${summary}${sourceBlock}`;
+          const fullContent = summary.trim();
           const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${convertedCount}`;
 
           const { data: newArt, error: insErr } = await service
@@ -513,23 +481,7 @@ export async function POST(request: Request) {
         .eq('slug', canonicalCat.slug)
         .maybeSingle();
 
-      const formattedDate = draft.published_at
-        ? new Date(draft.published_at).toLocaleDateString('en-IN', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })
-        : '';
-
-      const datelineHeader = (body.district || draft.district)
-        ? `${String(body.district || draft.district).toUpperCase()} DESK`
-        : 'REGIONAL BUREAU';
-
-      const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
-        formattedDate ? ` • ${formattedDate}` : ''
-      }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
-
-      const fullContent = `${finalSummary}${sourceBlock}`;
+      const fullContent = finalSummary.trim();
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
       const districtVal = body.district || draft.district || null;
 
@@ -574,36 +526,24 @@ export async function POST(request: Request) {
       // 3. Insert translations if available as draft
       const summaryHi = body.editedSummaryHi || draft.summary_hi;
       if (summaryHi && typeof summaryHi === 'string' && summaryHi.trim().length > 0) {
-        const hiContent = `${summaryHi.trim()}\n\n---\n> **रिपोर्टिंग एवं संपादन:** ${
-          reviewerName || 'केजेसीपीएल ग्राउंड ब्यूरो'
-        } (${datelineHeader})${
-          formattedDate ? ` • ${formattedDate}` : ''
-        }`;
-
         await service.from('article_translations').insert({
           article_id: newArticle.id,
           language_code: 'hi',
           title: (originalNonLatinTitle || finalTitle).slice(0, 250),
           excerpt: summaryHi.trim().slice(0, 400),
-          content: hiContent,
+          content: summaryHi.trim(),
           status: 'draft',
         });
       }
 
       const summaryUr = body.editedSummaryUr || draft.summary_ur;
       if (summaryUr && typeof summaryUr === 'string' && summaryUr.trim().length > 0) {
-        const urContent = `${summaryUr.trim()}\n\n---\n> **رپورٹنگ و ادارت:** ${
-          reviewerName || 'کے جے سی پی ایل گراؤنڈ بیورو'
-        } (${datelineHeader})${
-          formattedDate ? ` • ${formattedDate}` : ''
-        }`;
-
         await service.from('article_translations').insert({
           article_id: newArticle.id,
           language_code: 'ur',
           title: finalTitle.slice(0, 250),
           excerpt: summaryUr.trim().slice(0, 400),
-          content: urContent,
+          content: summaryUr.trim(),
           status: 'draft',
         });
       }
@@ -719,23 +659,7 @@ export async function POST(request: Request) {
         .eq('slug', canonicalCat.slug)
         .maybeSingle();
 
-      const formattedDate = draft.published_at
-        ? new Date(draft.published_at).toLocaleDateString('en-IN', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })
-        : '';
-
-      const datelineHeader = draft.district
-        ? `${draft.district.toUpperCase()} DESK`
-        : 'REGIONAL BUREAU';
-
-      const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
-        formattedDate ? ` • ${formattedDate}` : ''
-      }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
-
-      const fullContent = `${finalSummary}${sourceBlock}`;
+      const fullContent = finalSummary.trim();
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
       const districtVal = body.district || draft.district || null;
 
@@ -802,18 +726,12 @@ export async function POST(request: Request) {
       // 5. Insert Multilingual Translations if available
       const summaryHi = body.editedSummaryHi || draft.summary_hi;
       if (summaryHi && typeof summaryHi === 'string' && summaryHi.trim().length > 0) {
-        const hiContent = `${summaryHi.trim()}\n\n---\n> **रिपोर्टिंग एवं संपादन:** ${
-          reviewerName || 'केजेसीपीएल ग्राउंड ब्यूरो'
-        } (${datelineHeader})${
-          formattedDate ? ` • ${formattedDate}` : ''
-        }  \n> *आधिकारिक प्रशासनिक बुलेटिनों और सार्वजनिक एजेंसी प्रेषणों के विरुद्ध सत्यापित।*`;
-
         await service.from('article_translations').insert({
           article_id: newArticle.id,
           language_code: 'hi',
           title: (originalNonLatinTitle || finalTitle).slice(0, 250),
           excerpt: summaryHi.trim().slice(0, 400),
-          content: hiContent,
+          content: summaryHi.trim(),
           status: 'published',
           published_at: nowIso,
           published_by: user.id,
@@ -822,18 +740,12 @@ export async function POST(request: Request) {
 
       const summaryUr = body.editedSummaryUr || draft.summary_ur;
       if (summaryUr && typeof summaryUr === 'string' && summaryUr.trim().length > 0) {
-        const urContent = `${summaryUr.trim()}\n\n---\n> **رپورٹنگ و ادارت:** ${
-          reviewerName || 'کے جے سی پی ایل گراؤنڈ بیورو'
-        } (${datelineHeader})${
-          formattedDate ? ` • ${formattedDate}` : ''
-        }  \n> *سرکاری انتظامی بلیٹنز اور پبلک ایجنسی ڈسپیچز کے مطابق تصدیق شدہ۔*`;
-
         await service.from('article_translations').insert({
           article_id: newArticle.id,
           language_code: 'ur',
           title: finalTitle.slice(0, 250),
           excerpt: summaryUr.trim().slice(0, 400),
-          content: urContent,
+          content: summaryUr.trim(),
           status: 'published',
           published_at: nowIso,
           published_by: user.id,
