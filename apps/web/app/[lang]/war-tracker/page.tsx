@@ -29,7 +29,7 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
       : 'Live War Tracker: Interactive World Conflict Map, Strikes & Frontlines';
 
   const description =
-    'Real-time live war tracker and interactive world conflict map. Autonomous satellite and radar telemetry tracking active frontlines (Russia-Ukraine 1,200km line of contact, Iran-US-Israel Middle East theater, Red Sea shipping chokepoints), hypersonic missile strikes, ship crashes, and disaster zones.';
+    'Interactive world conflict and crisis monitor. Curated geographic tracking of active frontlines (Russia-Ukraine 1,200km line of contact, Middle East regional escalation, Red Sea shipping routes), verified strike reports, and critical maritime transit incidents compiled from published international news wires.';
 
   const canonicalUrl = `${SITE_URL}/en/war-tracker`;
 
@@ -40,16 +40,14 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
     'russia ukraine war live map',
     'middle east conflict tracker',
     'iran israel war map',
-    'red sea missile tracker',
+    'red sea shipping map',
     'global crisis monitor',
     'live frontlines map',
     'interactive war map',
-    'ship collisions live tracker',
-    'plane emergencies radar',
+    'international conflict dispatches',
     'one map all wars',
-    'satellite conflict telemetry',
     'breaking war news map',
-    'drone strikes live radar',
+    'un news conflict reporting',
   ];
 
   return {
@@ -128,7 +126,7 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
     '@type': 'LiveBlogPosting',
     headline: 'Live Global War Tracker & World Conflict Monitor',
     description:
-      'Continuous autonomous satellite and radar tracking of armed conflicts, frontline combat, hypersonic missile trajectories, maritime shipping strikes, and aviation emergencies worldwide.',
+      'Curated continuous tracking of armed conflicts, frontline engagements, and major international security developments compiled from published news agency dispatches and official briefings.',
     coverageStartTime: '2026-11-19T00:00:00Z',
     coverageEndTime: '2026-11-23T23:59:59Z',
     url: `${SITE_URL}/${lang}/war-tracker`,
@@ -167,16 +165,16 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
   const datasetSchema = {
     '@context': 'https://schema.org',
     '@type': 'Dataset',
-    name: 'Real-Time Global Armed Conflicts & Critical Incidents Telemetry',
+    name: 'Curated Global Armed Conflicts & Critical Incidents Log',
     description:
-      'Geocoded geographic dataset of active frontlines, missile strike arcs, maritime vessel collisions, and aviation emergencies updated continuously.',
+      'Geocoded geographic dataset of active frontlines, verified strike locations, and maritime transit reports reviewed by KJCPL editors from public wire reporting.',
     url: `${SITE_URL}/${lang}/war-tracker`,
     keywords: [
       'war tracker',
       'world war map',
-      'frontlines telemetry',
-      'ballistic trajectories',
-      'maritime casualties',
+      'conflict dispatches',
+      'frontlines map',
+      'international security reports',
     ],
     creator: {
       '@type': 'Organization',

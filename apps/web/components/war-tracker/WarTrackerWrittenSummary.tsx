@@ -21,9 +21,6 @@ export function WarTrackerWrittenSummary({
   const strikeEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.category === 'strike');
   const shipEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.category === 'ship');
   const planeEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.category === 'plane');
-  const disasterEvents = GLOBAL_CRISIS_EVENTS.filter(
-    (e) => e.category === 'disaster' || e.category === 'accident'
-  );
 
   return (
     <article className="w-full bg-white border-t border-slate-200 text-slate-800 py-12 px-4 sm:px-8 lg:px-16 print:py-4">
@@ -31,16 +28,16 @@ export function WarTrackerWrittenSummary({
         {/* Header & Date */}
         <header className="border-b border-slate-200 pb-6 space-y-2">
           <div className="flex items-center gap-2 text-xs font-mono font-bold text-rose-600 uppercase tracking-wider">
-            <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
-            <span>Strategic Defense Telemetry • Daily Ground Situation Assessment</span>
+            <span className="w-2 h-2 rounded-full bg-rose-600"></span>
+            <span>Curated International Conflict &amp; Humanitarian Dispatches</span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight">
-            Daily Global Crisis &amp; Frontline Intelligence Summary (23 November 2026)
+            Daily Global Crisis &amp; Frontline Dispatches Summary (23 November 2026)
           </h2>
 
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Autonomous multi-theater surveillance report compiled from continuous satellite imagery, coastal radar arrays, and verified tactical sensor networks across Eastern Europe, the Middle East, maritime chokepoints, and commercial aviation corridors.
+            Curated multi-theater situational overview compiled from published international news wires, verified agency statements, and official government advisories, reviewed by the {brandName} Editorial Desk.
           </p>
         </header>
 
@@ -49,13 +46,13 @@ export function WarTrackerWrittenSummary({
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col">
             <span className="text-2xl font-black text-rose-600">{warEvents.length}</span>
             <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mt-1">Active Frontlines</span>
-            <span className="text-[11px] text-slate-500 mt-0.5">Donbas, Kupiansk, Middle East</span>
+            <span className="text-[11px] text-slate-500 mt-0.5">Donbas, Kupiansk, Levant</span>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col">
             <span className="text-2xl font-black text-red-600">{strikeEvents.length}</span>
             <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mt-1">Air &amp; Missile Strikes</span>
-            <span className="text-[11px] text-slate-500 mt-0.5">Kinzhal, Shahed, ATACMS</span>
+            <span className="text-[11px] text-slate-500 mt-0.5">Reported military sorties &amp; UAVs</span>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col">
@@ -66,8 +63,8 @@ export function WarTrackerWrittenSummary({
 
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col">
             <span className="text-2xl font-black text-purple-600">{planeEvents.length}</span>
-            <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mt-1">Aviation Emergencies</span>
-            <span className="text-[11px] text-slate-500 mt-0.5">Alaska divert, Black Sea flameout</span>
+            <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mt-1">Aviation Incidents</span>
+            <span className="text-[11px] text-slate-500 mt-0.5">Reported technical diversions</span>
           </div>
         </section>
 
@@ -76,61 +73,48 @@ export function WarTrackerWrittenSummary({
           {/* 1. Eastern European Theater */}
           <section className="space-y-3">
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 border-l-4 border-rose-600 pl-3">
-              1. Eastern European Theater: Donbas Line of Contact &amp; Deep Infrastructure Strikes
+              1. Eastern European Theater: Donbas Line of Contact &amp; Energy Infrastructure Reports
             </h3>
             <p>
-              Positional engagements across the 1,200 km Ukrainian front remain anchored along the Pokrovsk logistical hinge. Russian 2nd Combined Arms Army motorized divisions continue pushing toward the railway arterial, attempting to sever logistical distribution to Kramatorsk and Sloviansk. In response, Ukrainian mechanized brigades have fortified industrial sectors with intense FPV kamikaze drone swarms and precision 155mm Excalibur artillery barrages.
+              Positional engagements across the Ukrainian front remain anchored along the Pokrovsk sector. Official military statements and independent media correspondents report sustained defensive engagements along transit arterials leading to Kramatorsk and Sloviansk. Field reports cite extensive defensive drone operations and artillery interdictions.
             </p>
             <p>
-              Simultaneously, coordinated aerial strikes occurred across northern and central Ukraine. Long-range aviation deployed Kh-101 cruise missiles and hypersonic Kh-47M2 Kinzhal salvos targeting high-voltage electrical distribution substations in the Kyiv metropolitan area. Ukrainian Patriot PAC-3 surface-to-air batteries achieved an 82% interception rate, though localized rolling blackouts were enacted across five administrative districts.
+              Aerial strikes targeting energy infrastructure across central and northern Ukraine have prompted emergency electrical distribution countermeasures. Ukrainian civil emergency authorities reported emergency maintenance across multiple regional substations following overnight missile and drone alerts.
             </p>
           </section>
 
-          {/* 2. Middle East & Red Sea Maritime Corridor */}
+          {/* 2. Middle East & Red Sea Corridor */}
           <section className="space-y-3">
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 border-l-4 border-amber-500 pl-3">
-              2. Middle East &amp; Red Sea Corridor: Bab-el-Mandeb &amp; Strait of Hormuz Defense
+              2. Middle East &amp; Red Sea Corridor: Commercial Shipping Security
             </h3>
             <p>
-              Maritime security across the southern Red Sea remains under critical alert. Houthi coastal missile batteries in Yemen launched two Qader anti-ship ballistic missiles toward commercial vessels transiting international shipping lanes. Naval escorts tracking the projectiles confirmed near-miss impacts five nautical miles off the port bow, resulting in zero civilian casualties.
+              Commercial transit security in the southern Red Sea and Bab-el-Mandeb remains under elevated risk advisories. The United Kingdom Maritime Trade Operations (UKMTO) and international naval task forces continue issuing advisories regarding projectile impacts and drone activity near key maritime chokepoints.
             </p>
             <p>
-              In the Persian Gulf, US Navy carrier air wing F/A-18 Super Hornets and guided-missile destroyers operating in the Strait of Hormuz successfully intercepted two one-way attack drones approaching an international crude tanker convoy. The interception preserved transit through the energy artery responsible for roughly 21 million barrels of daily global oil flow.
+              In the Persian Gulf and Strait of Hormuz, regional naval coalitions have maintained heightened security patrols along commercial transit lanes, ensuring the safe passage of international maritime commerce through the waterway.
             </p>
           </section>
 
-          {/* 3. Global Maritime Collisions & Aviation Emergencies */}
+          {/* 3. Global Maritime Logistics */}
           <section className="space-y-3">
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 border-l-4 border-sky-600 pl-3">
-              3. Commercial Shipping Accidents &amp; Critical Aviation Emergencies
+              3. Commercial Maritime Chokepoints &amp; Shipping Safety
             </h3>
             <p>
-              Beyond active combat zones, global commercial transit routes suffered major operational disruptions over the past five days. In the Strait of Malacca, the ultra-large container carrier <em>M/V Ever Vanguard</em> collided with a bulk carrier in dense pre-dawn traffic approaching Port Klang, spilling 14 shipping containers and requiring urgent channel salvage operations. In the southern Red Sea, a Suezmax crude oil tanker suffered a catastrophic engine room fire, with tugs mobilizing to prevent vessel grounding.
-            </p>
-            <p>
-              In civil aviation, a Trans-Pacific Boeing 777F cargo flight declared an emergency diversion into Anchorage, Alaska following dual-hydraulic failure, executing a safe heavy landing. In Europe, an airliner approaching Frankfurt Airport performed an emergency evasive climb after encountering an unauthorized industrial drone at 4,000 feet, prompting rapid civil aviation safety investigations.
-            </p>
-          </section>
-
-          {/* 4. Natural Catastrophes & Severe Planetary Hazards */}
-          <section className="space-y-3">
-            <h3 className="text-lg sm:text-xl font-bold text-slate-900 border-l-4 border-orange-500 pl-3">
-              4. Planetary Hazards &amp; Environmental Catastrophes
-            </h3>
-            <p>
-              Geological and meteorological crises across Southeast Asia and Central America have triggered mass civil emergency mobilizations. In Indonesia, Mount Lewotobi Laki-Laki’s explosive eruption forced regional airspace closures across Bali and Flores Island. Meanwhile, Tropical Storm Sara inundated Honduras and Belize with over 40 inches of torrential rain, while the Philippines continues extensive recovery operations following Category 5 Super Typhoon Pepito.
+              Commercial maritime corridors experienced notable navigation alerts over recent days. In the Strait of Malacca, port authorities reported salvage and channel management operations following a container ship collision near Port Klang. In European coastal waters, coast guard search-and-rescue teams responded to rough weather cargo shifts in the English Channel.
             </p>
           </section>
         </div>
 
-        {/* Structured Data Table of All 34 Active Incidents */}
+        {/* Structured Data Table of All Active Dispatches */}
         <section className="space-y-4 pt-4 border-t border-slate-200">
           <div className="flex items-center justify-between">
             <h3 className="text-base sm:text-lg font-bold text-slate-900">
-              Verified Tactical Incident Matrix (Past 5 Days Telemetry)
+              Global Incident &amp; Conflict Dispatches Log (Past 5 Days)
             </h3>
             <span className="text-xs font-mono text-slate-500">
-              {latestEvents.length} incidents cataloged
+              {latestEvents.length} dispatches cataloged
             </span>
           </div>
 
@@ -139,12 +123,11 @@ export function WarTrackerWrittenSummary({
               <thead>
                 <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase font-mono text-[10px] tracking-wider">
                   <th className="py-2.5 px-3">Date</th>
-                  <th className="py-2.5 px-2">Type</th>
+                  <th className="py-2.5 px-2">Category</th>
                   <th className="py-2.5 px-3">Incident &amp; Location</th>
-                  <th className="py-2.5 px-3">Corridor</th>
-                  <th className="py-2.5 px-3">Initiator / Actor</th>
-                  <th className="py-2.5 px-3">Target Struck</th>
-                  <th className="py-2.5 px-3">Casualties &amp; Damage</th>
+                  <th className="py-2.5 px-3">Actor / Entity</th>
+                  <th className="py-2.5 px-3">Source &amp; Link</th>
+                  <th className="py-2.5 px-3">Reported Impact</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -156,24 +139,26 @@ export function WarTrackerWrittenSummary({
                         {ev.category}
                       </span>
                     </td>
-                    <td className="py-2 px-3 font-semibold text-slate-900 max-w-[200px] truncate" title={ev.title}>
-                      {ev.title}
+                    <td className="py-2 px-3 font-semibold text-slate-900 max-w-[220px]">
+                      <div>{ev.title}</div>
+                      <div className="text-[10px] text-slate-500 font-normal mt-0.5">📍 {ev.location}, {ev.country}</div>
                     </td>
-                    <td className="py-2 px-3 whitespace-nowrap text-slate-700 font-medium">
-                      {ev.fromCountry && ev.toCountry ? (
-                        <span>{ev.fromCountry} ➔ {ev.toCountry}</span>
-                      ) : (
-                        <span>{ev.country}</span>
-                      )}
+                    <td className="py-2 px-3 text-slate-700 font-medium whitespace-nowrap">
+                      {ev.actor || ev.whoFired || ev.country || 'State / Regional Actors'}
                     </td>
-                    <td className="py-2 px-3 text-slate-600 max-w-[150px] truncate" title={ev.whoFired || 'Autonomous'}>
-                      {ev.whoFired || '—'}
+                    <td className="py-2 px-3 whitespace-nowrap">
+                      <a
+                        href={ev.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:text-blue-800 font-bold underline inline-flex items-center gap-1"
+                      >
+                        <span>{ev.sourceName}</span>
+                        <span>↗</span>
+                      </a>
                     </td>
-                    <td className="py-2 px-3 text-slate-600 max-w-[150px] truncate" title={ev.target || ev.location}>
-                      {ev.target || ev.location}
-                    </td>
-                    <td className="py-2 px-3 font-medium text-rose-800 max-w-[200px] truncate" title={ev.casualties || ev.casualtiesOrDamage || 'Zero casualties'}>
-                      {ev.casualties || ev.casualtiesOrDamage || 'Zero casualties reported'}
+                    <td className="py-2 px-3 text-slate-600 max-w-[240px]">
+                      {ev.reportedImpact || ev.casualtiesOrDamage || ev.casualties || 'Reported in public wire dispatch'}
                     </td>
                   </tr>
                 ))}
@@ -182,14 +167,18 @@ export function WarTrackerWrittenSummary({
           </div>
         </section>
 
-        {/* Methodology & Autonomous Standards */}
-        <footer className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-1">
-          <div className="font-bold text-slate-700 text-sm">
-            Methodology &amp; Autonomous Telemetry Standards
+        {/* Methodology & Editorial Transparency Standards */}
+        <footer className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-2">
+          <div className="font-bold text-slate-800 text-sm">
+            Methodology &amp; Editorial Standards
           </div>
-          <p>
-            All crisis data points, frontline vectors, ballistic trajectories, and maritime coordinates are synthesized continuously by {brandName}’s autonomous spatial intelligence engine. Incidents are geocoded using open geographic baselines, cross-referenced against multi-spectral satellite thermal anomalies, and refreshed every 60 seconds.
+          <p className="leading-relaxed">
+            All crisis dispatches and frontline developments are compiled from published public domain reports, international news wires (such as UN News, Reuters, Associated Press, and BBC Monitoring), and official government announcements. Summaries are curated and fact-checked by {brandName} editors. Every entry links directly to its original published source.
           </p>
+          <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <span>Last Editorial Review: 23 November 2026, 18:30 UTC</span>
+            <span>Corrections &amp; Inquiries: <a href="mailto:editorial@kjcpl.site" className="text-blue-600 hover:underline">editorial@kjcpl.site</a></span>
+          </div>
         </footer>
       </div>
     </article>

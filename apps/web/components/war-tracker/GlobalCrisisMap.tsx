@@ -822,7 +822,7 @@ export function GlobalCrisisMap({
               </span>
             </div>
             <div className="text-[11px] text-slate-500 font-medium">
-              Active Wars, Strikes &amp; Disasters • Previous 5 Days Telemetry
+              Active Wars, Strikes &amp; Regional Dispatches • Previous 5 Days
             </div>
 
             {/* Previous 5 Days Day Selector Buttons */}
@@ -1307,10 +1307,23 @@ export function GlobalCrisisMap({
                   </div>
                 )}
 
-                {/* Telemetry Tag */}
-                <div className="text-[8.5px] font-mono text-emerald-700 font-bold flex items-center gap-1 pt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span>Autonomous Radar • Live Telemetry</span>
+                {/* Source & Editorial Citation Tag */}
+                <div className="text-[9px] font-mono text-slate-600 flex items-center justify-between gap-1 pt-1 border-t border-slate-100">
+                  <div className="flex items-center gap-1 min-w-0 truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
+                    <span className="font-bold truncate">Source: {activeEvent.sourceName || 'Published Wire'}</span>
+                  </div>
+                  {activeEvent.sourceUrl && (
+                    <a
+                      href={activeEvent.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-800 font-bold shrink-0 underline text-[9px]"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Original report ↗
+                    </a>
+                  )}
                 </div>
               </div>
 
