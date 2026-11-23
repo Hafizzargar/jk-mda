@@ -2062,7 +2062,7 @@ export default function YouTubeMonitorPage() {
         >
           <span>⚙️ Monitored Sources Registry</span>
           <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
-            {channels.length + (wireFeeds.length || 11)}
+            {channels.length + (wireFeeds.length || 13)}
           </span>
         </button>
 
@@ -3320,7 +3320,7 @@ export default function YouTubeMonitorPage() {
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>⚙️ Monitored Sources &amp; Intelligence Registry</span>
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300 font-bold">
-                  {channels.length + (wireFeeds.length || 11)} Sources Active
+                  {channels.length + (wireFeeds.length || 13)} Sources Active
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -3438,7 +3438,7 @@ export default function YouTubeMonitorPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>🛰️ Autonomous Wire Intelligence Feeds ({wireFeeds.length || 11})</span>
+                  <span>🛰️ Autonomous Wire Intelligence Feeds ({wireFeeds.length || 13})</span>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
                     ● Continuous 24/7 Wire Polling (GitHub Actions)
                   </span>
@@ -3464,6 +3464,8 @@ export default function YouTubeMonitorPage() {
                     { name: 'The Hindu National', url: 'https://www.thehindu.com/news/national/feeder/default.rss', region: 'National', category: 'National Desk' },
                     { name: 'Al Jazeera International', url: 'https://www.aljazeera.com/xml/rss/all.xml', region: 'Global Desk', category: 'International' },
                     { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', region: 'Global Desk', category: 'International' },
+                    { name: 'South China Morning Post', url: 'https://www.scmp.com/rss/feed/', region: 'Global Desk', category: 'International' },
+                    { name: 'Iran International', url: 'https://www.iranintl.com/en/feed', region: 'Global Desk', category: 'International' },
                   ]
               ).map((wf, idx) => (
                 <div key={idx} className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
