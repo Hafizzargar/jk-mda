@@ -26,6 +26,26 @@ const START_TIME = toTime(START_DATE);
 const END_TIME = toTime(END_DATE);
 const TOTAL_DURATION_MS = END_TIME - START_TIME;
 
+// High-fidelity polygon path for sovereign Iran territory
+const IRAN_SOVEREIGN_PATH =
+  'M 350,55 L 430,40 L 490,70 L 520,135 L 590,140 L 680,160 L 760,190 L 810,250 L 800,340 L 850,410 L 790,460 L 730,480 L 670,470 L 640,430 L 570,410 L 520,380 L 460,320 L 410,240 L 360,150 L 340,95 Z';
+
+// Persian Gulf & Strait of Hormuz water body
+const PERSIAN_GULF_PATH =
+  'M 420,320 Q 450,360 480,390 T 560,420 Q 600,430 650,450 L 680,480 Q 610,470 540,430 T 450,370 Z';
+
+// Mediterranean Sea (West)
+const MEDITERRANEAN_PATH =
+  'M 0,140 Q 60,170 110,230 L 110,340 Q 50,380 0,400 Z';
+
+// Caspian Sea (North)
+const CASPIAN_SEA_PATH =
+  'M 480,0 Q 520,30 540,65 T 570,120 L 520,135 Q 490,90 480,0 Z';
+
+// Gulf of Oman (Southeast)
+const GULF_OF_OMAN_PATH =
+  'M 680,470 Q 750,490 820,520 L 760,520 Q 690,510 650,490 Z';
+
 export function IranConflictTracker({
   lang = 'en',
   brandName = 'KJCPL Information Network',
@@ -40,13 +60,12 @@ export function IranConflictTracker({
   const [showUsIsraeliStrikes, setShowUsIsraeliStrikes] = useState<boolean>(true);
   const [showIranianAttacks, setShowIranianAttacks] = useState<boolean>(true);
   const [showOtherEvents, setShowOtherEvents] = useState<boolean>(true);
+  const [showTacticalUnits, setShowTacticalUnits] = useState<boolean>(true);
 
   // Selected event
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(
-    IRAN_CONFLICT_EVENTS[IRAN_CONFLICT_EVENTS.length - 1].id
-  );
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [hoveredEvent, setHoveredEvent] = useState<IranConflictEvent | null>(null);
-  const [searchFilter, setSearchFilter] = useState<string>('');
+  const [activeWireTab, setActiveWireTab] = useState<'bbc' | 'aljazeera' | 'tehran' | 'washington'>('bbc');
 
   // Map Zoom & Pan State
   const [zoomLevel, setZoomLevel] = useState<number>(1);
@@ -61,8 +80,8 @@ export function IranConflictTracker({
     return {
       iso: d.toISOString().slice(0, 10),
       timestamp: time,
+      year: d.getFullYear(),
       display: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-      daysIntoConflict: Math.max(1, Math.floor((time - START_TIME) / (1000 * 3600 * 24))),
     };
   }, [sliderVal]);
 
@@ -80,29 +99,16 @@ export function IranConflictTracker({
     });
   }, [currentDate.timestamp, showUsIsraeliStrikes, showIranianAttacks, showOtherEvents]);
 
-  // Search filtered list, sorted newest-first (matching tactical dashboard standard)
-  const searchFilteredEvents = useMemo(() => {
-    const q = searchFilter.toLowerCase().trim();
-    const base = !q
-      ? visibleEvents
-      : visibleEvents.filter(
-          (ev) =>
-            ev.title.toLowerCase().includes(q) ||
-            ev.location.toLowerCase().includes(q) ||
-            ev.description.toLowerCase().includes(q) ||
-            (ev.weaponsUsed && ev.weaponsUsed.toLowerCase().includes(q))
-        );
-    return [...base].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [visibleEvents, searchFilter]);
+  // Active selected event
+  const activeEvent: IranConflictEvent = useMemo(() => {
+    if (selectedEventId) {
+      const found = IRAN_CONFLICT_EVENTS.find((e) => e.id === selectedEventId);
+      if (found) return found;
+    }
+    return visibleEvents.length > 0 ? visibleEvents[visibleEvents.length - 1] : IRAN_CONFLICT_EVENTS[0];
+  }, [selectedEventId, visibleEvents]);
 
-  const activeEvent = useMemo(() => {
-    return (
-      IRAN_CONFLICT_EVENTS.find((ev) => ev.id === selectedEventId) ||
-      IRAN_CONFLICT_EVENTS[IRAN_CONFLICT_EVENTS.length - 1]
-    );
-  }, [selectedEventId]);
-
-  // Timeline playback loop
+  // Playback Loop
   useEffect(() => {
     if (!isPlaying) return;
 
@@ -120,8 +126,9 @@ export function IranConflictTracker({
     return () => clearInterval(interval);
   }, [isPlaying, playSpeed]);
 
-  const jumpToDate = useCallback((dateStr: string) => {
-    const target = toTime(dateStr);
+  const jumpToYear = useCallback((yr: number) => {
+    const targetDate = yr === 2024 ? '2024-04-13' : yr === 2025 ? '2025-06-01' : '2026-11-23';
+    const target = toTime(targetDate);
     const fraction = Math.max(0, Math.min(1, (target - START_TIME) / TOTAL_DURATION_MS));
     setSliderVal(Math.round(fraction * 1000));
   }, []);
@@ -150,349 +157,62 @@ export function IranConflictTracker({
   };
 
   return (
-    <div className="h-full max-h-full overflow-hidden flex flex-col font-sans selection:bg-cyan-500 selection:text-black bg-slate-950 text-slate-100">
-      {/* 1. Header Bar (Only rendered if standalone, not in hub) */}
+    <div className="h-full max-h-full overflow-hidden flex flex-col font-sans select-none antialiased bg-[#f4f7fb] text-slate-800">
+      {/* Optional Standalone Header (only shown if not in hub) */}
       {!hideHeader && (
-        <header className="border-b border-slate-800/80 bg-slate-900/90 px-4 py-2 shrink-0 z-40 flex items-center justify-between">
+        <header className="bg-white border-b border-slate-200/90 px-4 sm:px-6 py-2 shrink-0 z-30 shadow-xs flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link
-              href={`/${lang}/international`}
-              className="text-xs font-bold text-slate-400 hover:text-cyan-400 transition flex items-center gap-1 shrink-0"
-            >
-              <span>← International Desk</span>
-            </Link>
-            <span className="text-slate-700">|</span>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                  Middle East Theater
-                </span>
-                <span className="text-xs text-slate-400 font-mono hidden sm:inline">
-                  Apr 2024 – Nov 2026
-                </span>
-              </div>
-              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight mt-0.5">
-                Iran–US–Israel Conflict: Key Strikes Map
-              </h1>
-            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-50 text-rose-600 border border-rose-200">
+              MIDDLE EAST RADAR
+            </span>
+            <h1 className="text-base font-bold text-slate-900 tracking-tight">
+              Iran–US–Israel Conflict: Key Strikes Map
+            </h1>
           </div>
-
-          <div className="flex items-center gap-3 text-xs font-mono">
-            <div className="bg-slate-800/60 border border-slate-700/60 px-2.5 py-1 rounded-lg">
-              <span className="text-slate-400">Phase:</span>{' '}
-              <span className="font-bold text-amber-400">High Deterrence</span>
-            </div>
-            <div className="bg-slate-800/60 border border-slate-700/60 px-2.5 py-1 rounded-lg">
-              <span className="font-bold text-cyan-400">{visibleEvents.length} recorded</span>
-            </div>
+          <div className="bg-rose-50 border border-rose-200/70 px-3 py-1 rounded-xl text-xs font-mono font-bold text-rose-700">
+            {visibleEvents.length} strikes shown
           </div>
         </header>
       )}
 
-      {/* 2. Main Content: Strict Viewport Fit (No window scroll) */}
-      <main className="flex-1 min-h-0 overflow-hidden flex flex-col p-2 sm:p-2.5 gap-2">
-        {/* Map Canvas Card: Flex-1 takes all vertical space */}
-        <div className="flex-1 min-h-0 relative rounded-xl border border-slate-800 bg-[#0c1424] overflow-hidden shadow-xl flex flex-col">
-          {/* Floating Date & Zoom Controls */}
-          <div className="absolute top-2 left-2 right-2 z-30 flex items-center justify-between pointer-events-none">
-            <div className="bg-slate-950/90 backdrop-blur-md border border-slate-800 px-2.5 py-1 rounded-lg shadow-md pointer-events-auto flex items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-300">Date Viewed:</span>
-              <span className="text-xs font-mono font-bold text-cyan-400">
+      {/* Main Dashboard: Strict zero-scroll viewport grid matching Ukraine layout */}
+      <main className="flex-1 min-h-0 overflow-hidden p-2 sm:p-3 grid grid-cols-12 gap-2.5">
+        {/* LEFT COLUMN: Controls, Year Jumpers, Timeline Scrubber, Legend */}
+        <aside className="col-span-12 md:col-span-4 lg:col-span-3 bg-white rounded-xl border border-slate-200/90 p-3 flex flex-col justify-between h-full shadow-xs overflow-hidden">
+          {/* Top: Current Date & Day Counter */}
+          <div>
+            <div className="flex items-baseline justify-between">
+              <div className="text-lg sm:text-xl font-black text-rose-600 tracking-tight">
                 {currentDate.display}
+              </div>
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700">
+                High Deterrence
               </span>
             </div>
-
-            <div className="flex items-center gap-1 bg-slate-950/90 backdrop-blur-md border border-slate-800 p-0.5 rounded-lg shadow-md pointer-events-auto">
-              <button
-                type="button"
-                onClick={() => setZoomLevel((z) => Math.min(2.5, z + 0.25))}
-                className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center transition"
-                title="Zoom In"
-              >
-                +
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoomLevel((z) => Math.max(0.8, z - 0.25))}
-                className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center transition"
-                title="Zoom Out"
-              >
-                −
-              </button>
-              <button
-                type="button"
-                onClick={resetMapTransform}
-                className="px-1.5 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] flex items-center justify-center transition"
-                title="Reset View"
-              >
-                Reset
-              </button>
-            </div>
-          </div>
-
-          {/* SVG Map Canvas */}
-          <div
-            className="w-full flex-1 cursor-grab active:cursor-grabbing relative overflow-hidden select-none"
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-          >
-            <svg
-              viewBox="0 0 900 520"
-              preserveAspectRatio="xMidYMid meet"
-              className="w-full h-full transition-transform duration-75 ease-out"
-              style={{
-                transform: `scale(${zoomLevel}) translate(${panOffset.x / zoomLevel}px, ${panOffset.y / zoomLevel}px)`,
-                transformOrigin: 'center center',
-              }}
-            >
-              <defs>
-                <radialGradient id="iranRedPulse" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#ef4444" stopOpacity="0.85" />
-                  <stop offset="60%" stopColor="#ef4444" stopOpacity="0.3" />
-                  <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
-                </radialGradient>
-                <radialGradient id="iranBluePulse" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.85" />
-                  <stop offset="60%" stopColor="#3b82f6" stopOpacity="0.3" />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-
-              {/* Background Oceans & Seas */}
-              <rect x="0" y="0" width="900" height="520" fill="#09111e" />
-
-              {/* Caspian Sea (North) */}
-              <path
-                d="M 480,0 Q 520,30 540,65 T 570,120 L 520,135 Q 490,90 480,0 Z"
-                fill="#07192f"
-                stroke="#172e4c"
-                strokeWidth="1.2"
-              />
-              <text x="590" y="70" fill="#38bdf8" opacity="0.3" fontSize="10" fontStyle="italic">
-                Caspian Sea
-              </text>
-
-              {/* Mediterranean Sea (West) */}
-              <path
-                d="M 0,140 Q 60,170 110,230 L 110,340 Q 50,380 0,400 Z"
-                fill="#07192f"
-                stroke="#172e4c"
-                strokeWidth="1.2"
-              />
-              <text x="140" y="260" fill="#38bdf8" opacity="0.3" fontSize="10" fontStyle="italic" textAnchor="middle">
-                Mediterranean
-              </text>
-
-              {/* Persian Gulf */}
-              <path
-                d="M 420,320 Q 450,360 480,390 T 560,420 Q 600,430 650,450 L 680,480 Q 610,470 540,430 T 450,370 Z"
-                fill="#081e37"
-                stroke="#172e4c"
-                strokeWidth="1.2"
-              />
-              <text x="435" y="380" fill="#38bdf8" opacity="0.3" fontSize="10" fontStyle="italic">
-                Persian Gulf
-              </text>
-
-              {/* Strait of Hormuz */}
-              <text x="575" y="445" fill="#38bdf8" opacity="0.4" fontSize="9" fontStyle="italic">
-                Strait of Hormuz
-              </text>
-
-              {/* Gulf of Oman */}
-              <path
-                d="M 680,470 Q 750,490 820,520 L 760,520 Q 690,510 650,490 Z"
-                fill="#081e37"
-                stroke="#172e4c"
-                strokeWidth="1"
-              />
-              <text x="640" y="495" fill="#38bdf8" opacity="0.3" fontSize="10" fontStyle="italic">
-                Gulf of Oman
-              </text>
-
-              {/* Turkey */}
-              <path
-                d="M 90,0 L 400,0 L 360,150 L 220,160 L 110,140 Z"
-                fill="#131b2c"
-                stroke="#223249"
-                strokeWidth="1"
-              />
-              <text x="240" y="105" fill="#64748b" opacity="0.4" fontSize="12" fontWeight="bold" letterSpacing="3">
-                TURKEY
-              </text>
-
-              {/* Iraq */}
-              <path
-                d="M 220,160 L 360,150 L 410,240 L 450,320 L 410,380 L 300,320 L 250,220 Z"
-                fill="#111827"
-                stroke="#223249"
-                strokeWidth="1"
-              />
-              <text x="320" y="280" fill="#64748b" opacity="0.4" fontSize="13" fontWeight="bold" letterSpacing="4">
-                IRAQ
-              </text>
-
-              {/* Saudi Arabia */}
-              <path
-                d="M 120,340 L 300,320 L 410,380 L 460,430 L 530,470 L 480,520 L 120,520 Z"
-                fill="#101825"
-                stroke="#223249"
-                strokeWidth="1"
-              />
-              <text x="410" y="495" fill="#64748b" opacity="0.4" fontSize="13" fontWeight="bold" letterSpacing="4">
-                SAUDI ARABIA
-              </text>
-
-              {/* IRAN Sovereign Territory */}
-              <path
-                d="M 350,55 L 430,40 L 490,70 L 520,135 L 590,140 L 680,160 L 760,190 L 810,250 L 800,340 L 850,410 L 790,460 L 730,480 L 670,470 L 640,430 L 570,410 L 520,380 L 460,320 L 410,240 L 360,150 L 340,95 Z"
-                fill="#312a1a"
-                stroke="#786a3d"
-                strokeWidth="1.8"
-              />
-              <text x="560" y="235" fill="#a89a66" opacity="0.6" fontSize="18" fontWeight="bold" letterSpacing="6">
-                IRAN
-              </text>
-
-              {/* Cities */}
-              {IRAN_MAP_CITIES.map((city) => {
-                const { x, y } = iranGeoToSvgCoords(city.lng, city.lat);
-                return (
-                  <g key={city.name} className="pointer-events-none select-none">
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={city.isCapital ? 3.5 : 2.5}
-                      fill={city.country === 'Iran' ? '#fde047' : '#94a3b8'}
-                      stroke="#0f172a"
-                      strokeWidth="1.2"
-                    />
-                    <text
-                      x={x + 5}
-                      y={y + 3}
-                      fill={city.isCapital ? '#ffffff' : '#cbd5e1'}
-                      fontSize={city.isCapital ? 10 : 8.5}
-                      fontWeight={city.isCapital ? 'bold' : 'normal'}
-                      fontFamily="sans-serif"
-                    >
-                      {city.name}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Active Strike Markers */}
-              {visibleEvents.map((ev) => {
-                const { x, y } = iranGeoToSvgCoords(ev.lng, ev.lat);
-                const isSelected = ev.id === selectedEventId;
-                const isHovered = hoveredEvent?.id === ev.id;
-
-                const color =
-                  ev.type === 'us_israeli_strike'
-                    ? '#ef4444'
-                    : ev.type === 'iranian_allied_attack'
-                    ? '#3b82f6'
-                    : '#94a3b8';
-
-                return (
-                  <g
-                    key={ev.id}
-                    className="cursor-pointer group"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedEventId(ev.id);
-                    }}
-                    onMouseEnter={() => setHoveredEvent(ev)}
-                    onMouseLeave={() => setHoveredEvent(null)}
-                  >
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={isSelected ? 14 : isHovered ? 10 : 7}
-                      fill={color}
-                      opacity={isSelected ? 0.4 : 0.25}
-                      className={isSelected ? 'animate-ping' : ''}
-                    />
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={isSelected ? 5.5 : 4}
-                      fill={color}
-                      stroke="#ffffff"
-                      strokeWidth={isSelected ? 2 : 1}
-                    />
-                  </g>
-                );
-              })}
-            </svg>
-
-            {/* Hover Tooltip */}
-            {hoveredEvent && (
-              <div
-                className="absolute z-40 pointer-events-none bg-slate-950/95 border border-slate-700 p-2 rounded-lg shadow-xl text-xs max-w-xs transition-opacity duration-150"
-                style={{
-                  left: Math.min(
-                    650,
-                    Math.max(10, iranGeoToSvgCoords(hoveredEvent.lng, hoveredEvent.lat).x - 80)
-                  ),
-                  top: Math.max(10, iranGeoToSvgCoords(hoveredEvent.lng, hoveredEvent.lat).y - 55),
-                }}
-              >
-                <div className="flex items-center gap-1.5 font-bold text-white">
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      hoveredEvent.type === 'us_israeli_strike'
-                        ? 'bg-rose-500'
-                        : hoveredEvent.type === 'iranian_allied_attack'
-                        ? 'bg-blue-500'
-                        : 'bg-slate-400'
-                    }`}
-                  />
-                  <span>{hoveredEvent.title}</span>
-                </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
-                  {hoveredEvent.formattedDate} • {hoveredEvent.location}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Interactive Timeline Controller Bar (Compact) */}
-          <div className="px-3 py-2 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsPlaying(!isPlaying)}
-                className={`px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-sm transition ${
-                  isPlaying
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'bg-cyan-500 text-slate-950'
-                }`}
-              >
-                <span>{isPlaying ? '⏸ Pause' : '▶ Play'}</span>
-              </button>
-
-              <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[10px] font-mono">
-                {[1, 2].map((spd) => (
-                  <button
-                    key={spd}
-                    type="button"
-                    onClick={() => setPlaySpeed(spd)}
-                    className={`px-1.5 py-0.5 rounded transition ${
-                      playSpeed === spd ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400'
-                    }`}
-                  >
-                    {spd}x
-                  </button>
-                ))}
-              </div>
+            <div className="text-[11px] text-slate-400 font-medium">
+              Middle East Strategic Theater • 2024 to 2026
             </div>
 
-            {/* Slider */}
-            <div className="flex-1 max-w-xl mx-2">
+            {/* Clickable Year Jump Buttons */}
+            <div className="grid grid-cols-3 gap-1 mt-2.5">
+              {[2024, 2025, 2026].map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => jumpToYear(yr)}
+                  className={`py-1 rounded-lg text-[10px] font-bold font-mono transition text-center ${
+                    currentDate.year === yr
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {yr}
+                </button>
+              ))}
+            </div>
+
+            {/* Timeline Slider Track */}
+            <div className="mt-2.5 px-1">
               <input
                 type="range"
                 min="0"
@@ -502,119 +222,552 @@ export function IranConflictTracker({
                   setSliderVal(Number(e.target.value));
                   if (isPlaying) setIsPlaying(false);
                 }}
-                className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400 focus:outline-hidden"
+                className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600 focus:outline-hidden"
               />
+              <div className="flex justify-between text-[9px] font-mono text-slate-400 mt-0.5">
+                <span>Apr 2024</span>
+                <span>2025</span>
+                <span>Nov 2026</span>
+              </div>
             </div>
 
-            {/* Filter checkboxes */}
-            <div className="hidden lg:flex items-center gap-3 text-[11px]">
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showUsIsraeliStrikes}
-                  onChange={(e) => setShowUsIsraeliStrikes(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-800 text-rose-500 w-3 h-3"
-                />
-                <span className="w-2 h-2 rounded-full bg-rose-500" />
-                <span>US/Israel</span>
-              </label>
+            {/* Play Button & Speed Controls */}
+            <div className="flex items-center gap-1.5 mt-2.5">
+              <button
+                type="button"
+                onClick={() => setIsPlaying(!isPlaying)}
+                className="flex-1 py-1.5 px-3 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center gap-1.5 shadow-xs transition active:scale-[0.98]"
+              >
+                <span>{isPlaying ? '⏸ Pause' : '▶ Play'}</span>
+              </button>
 
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showIranianAttacks}
-                  onChange={(e) => setShowIranianAttacks(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-800 text-blue-500 w-3 h-3"
-                />
-                <span className="w-2 h-2 rounded-full bg-blue-500" />
-                <span>Iran/Allied</span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Split Dossier: Fixed ~140px, NO outer scroll! */}
-        <div className="h-[140px] shrink-0 grid grid-cols-12 gap-2.5">
-          {/* Selected Event Dossier (7 Cols) */}
-          <div className="col-span-12 md:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between overflow-hidden">
-            <div>
-              <div className="flex items-center justify-between pb-1 border-b border-slate-800 text-[10px]">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono uppercase font-bold text-slate-400">
-                    SELECTED DOSSIER
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded font-bold ${
-                      activeEvent.type === 'us_israeli_strike'
-                        ? 'bg-rose-500/20 text-rose-300'
-                        : activeEvent.type === 'iranian_allied_attack'
-                        ? 'bg-blue-500/20 text-blue-300'
-                        : 'bg-slate-500/20 text-slate-300'
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl text-[10px] font-mono font-bold">
+                {[1, 2].map((spd) => (
+                  <button
+                    key={spd}
+                    type="button"
+                    onClick={() => setPlaySpeed(spd)}
+                    className={`px-1.5 py-0.5 rounded-lg transition ${
+                      playSpeed === spd ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-500 hover:text-slate-900'
                     }`}
                   >
-                    {activeEvent.type.replace(/_/g, ' ').toUpperCase()}
+                    {spd}x
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom: Legend Toggles */}
+          <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs text-slate-700 font-medium">
+            <label className="flex items-center gap-2 cursor-pointer hover:text-slate-900 transition">
+              <input
+                type="checkbox"
+                checked={showUsIsraeliStrikes}
+                onChange={(e) => setShowUsIsraeliStrikes(e.target.checked)}
+                className="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0 border-slate-300"
+              />
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+              <span>US / Israeli strikes</span>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer hover:text-slate-900 transition">
+              <input
+                type="checkbox"
+                checked={showIranianAttacks}
+                onChange={(e) => setShowIranianAttacks(e.target.checked)}
+                className="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0 border-slate-300"
+              />
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
+              <span>Iranian / allied attacks</span>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer hover:text-slate-900 transition">
+              <input
+                type="checkbox"
+                checked={showOtherEvents}
+                onChange={(e) => setShowOtherEvents(e.target.checked)}
+                className="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0 border-slate-300"
+              />
+              <span className="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0" />
+              <span>Maritime / diplomatic</span>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer hover:text-slate-900 transition pt-1 border-t border-slate-100">
+              <input
+                type="checkbox"
+                checked={showTacticalUnits}
+                onChange={(e) => setShowTacticalUnits(e.target.checked)}
+                className="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0 border-slate-300"
+              />
+              <span className="text-[11px]">✈️ 🚀 🚢 Air Vectors &amp; Carrier</span>
+            </label>
+          </div>
+        </aside>
+
+        {/* RIGHT COLUMN: Map & Dossier Panels */}
+        <section className="col-span-12 md:col-span-8 lg:col-span-9 flex flex-col gap-2 h-full min-h-0 overflow-hidden">
+          {/* Map Card */}
+          <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200/90 relative overflow-hidden shadow-xs flex flex-col">
+            {/* Map Zoom Controls */}
+            <div className="absolute top-2 right-2 z-20 flex items-center gap-1 bg-white/90 backdrop-blur-md border border-slate-200 p-0.5 rounded-lg shadow-xs">
+              <button
+                type="button"
+                onClick={() => setZoomLevel((z) => Math.min(2.5, z + 0.25))}
+                className="w-6 h-6 rounded bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center transition"
+                title="Zoom In"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomLevel((z) => Math.max(0.8, z - 0.25))}
+                className="w-6 h-6 rounded bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center transition"
+                title="Zoom Out"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onClick={resetMapTransform}
+                className="px-1.5 h-6 rounded bg-slate-50 hover:bg-slate-100 text-slate-600 font-mono text-[10px] flex items-center justify-center transition"
+                title="Reset View"
+              >
+                Reset
+              </button>
+            </div>
+
+            {/* SVG MAP CANVAS */}
+            <div
+              className="w-full h-full bg-[#f8fafc] cursor-grab active:cursor-grabbing relative overflow-hidden select-none"
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseUp}
+            >
+              <svg
+                viewBox="0 0 900 520"
+                preserveAspectRatio="xMidYMid meet"
+                className="w-full h-full transition-transform duration-75 ease-out"
+                style={{
+                  transform: `scale(${zoomLevel}) translate(${panOffset.x / zoomLevel}px, ${panOffset.y / zoomLevel}px)`,
+                  transformOrigin: 'center center',
+                }}
+              >
+                <defs>
+                  <style>{`
+                    @keyframes flightDashes {
+                      to { stroke-dashoffset: -24; }
+                    }
+                    .anim-flight-path {
+                      stroke-dasharray: 4 4;
+                      animation: flightDashes 1.2s linear infinite;
+                    }
+                    @keyframes carrierBob {
+                      0%, 100% { transform: translateY(0); }
+                      50% { transform: translateY(-2px); }
+                    }
+                    .anim-carrier {
+                      animation: carrierBob 3s ease-in-out infinite;
+                    }
+                    @keyframes radarScan {
+                      from { transform: rotate(0deg); }
+                      to { transform: rotate(360deg); }
+                    }
+                    .anim-radar-scan {
+                      transform-origin: 660px 460px;
+                      animation: radarScan 7s linear infinite;
+                    }
+                  `}</style>
+                </defs>
+
+                {/* 1. Base Continental Ground */}
+                <rect x="0" y="0" width="900" height="520" fill="#f8fafc" />
+
+                {/* 2. Water Bodies (Soft sky blue with subtle borders) */}
+                <path d={CASPIAN_SEA_PATH} fill="#e0f2fe" stroke="#93c5fd" strokeWidth="1" />
+                <text x="590" y="70" fill="#38bdf8" opacity="0.6" fontSize="10" fontStyle="italic">
+                  Caspian Sea
+                </text>
+
+                <path d={MEDITERRANEAN_PATH} fill="#e0f2fe" stroke="#93c5fd" strokeWidth="1" />
+                <text x="140" y="260" fill="#38bdf8" opacity="0.6" fontSize="10" fontStyle="italic" textAnchor="middle">
+                  Mediterranean
+                </text>
+
+                <path d={PERSIAN_GULF_PATH} fill="#e0f2fe" stroke="#93c5fd" strokeWidth="1" />
+                <text x="435" y="380" fill="#38bdf8" opacity="0.6" fontSize="10" fontStyle="italic">
+                  Persian Gulf
+                </text>
+
+                <text x="575" y="445" fill="#38bdf8" opacity="0.7" fontSize="9" fontStyle="italic">
+                  Strait of Hormuz
+                </text>
+
+                <path d={GULF_OF_OMAN_PATH} fill="#e0f2fe" stroke="#93c5fd" strokeWidth="1" />
+                <text x="640" y="495" fill="#38bdf8" opacity="0.6" fontSize="10" fontStyle="italic">
+                  Gulf of Oman
+                </text>
+
+                {/* 3. Surrounding Nations */}
+                <path
+                  d="M 90,0 L 400,0 L 360,150 L 220,160 L 110,140 Z"
+                  fill="#f1f5f9"
+                  stroke="#cbd5e1"
+                  strokeWidth="0.8"
+                />
+                <text x="240" y="105" fill="#94a3b8" opacity="0.6" fontSize="12" fontWeight="bold" letterSpacing="3">
+                  TURKEY
+                </text>
+
+                <path
+                  d="M 220,160 L 360,150 L 410,240 L 450,320 L 410,380 L 300,320 L 250,220 Z"
+                  fill="#f1f5f9"
+                  stroke="#cbd5e1"
+                  strokeWidth="0.8"
+                />
+                <text x="320" y="280" fill="#94a3b8" opacity="0.6" fontSize="13" fontWeight="bold" letterSpacing="4">
+                  IRAQ
+                </text>
+
+                <path
+                  d="M 120,340 L 300,320 L 410,380 L 460,430 L 530,470 L 480,520 L 120,520 Z"
+                  fill="#f1f5f9"
+                  stroke="#cbd5e1"
+                  strokeWidth="0.8"
+                />
+                <text x="410" y="495" fill="#94a3b8" opacity="0.6" fontSize="13" fontWeight="bold" letterSpacing="4">
+                  SAUDI ARABIA
+                </text>
+
+                {/* 4. IRAN Sovereign Territory (Crisp White/Ivory with Defined Border) */}
+                <path
+                  d={IRAN_SOVEREIGN_PATH}
+                  fill="#ffffff"
+                  stroke="#64748b"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                <text x="560" y="235" fill="#94a3b8" opacity="0.5" fontSize="18" fontWeight="bold" letterSpacing="6">
+                  IRAN
+                </text>
+
+                {/* 5. Cities */}
+                {IRAN_MAP_CITIES.map((city) => {
+                  const { x, y } = iranGeoToSvgCoords(city.lng, city.lat);
+                  return (
+                    <g key={city.name} className="pointer-events-none select-none">
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={city.isCapital ? 3.5 : 2.5}
+                        fill="#0f172a"
+                      />
+                      <text
+                        x={x + 5}
+                        y={y + 3}
+                        fill="#1e293b"
+                        fontSize={city.isCapital ? 10 : 8.5}
+                        fontWeight={city.isCapital ? 'bold' : '600'}
+                        fontFamily="sans-serif"
+                      >
+                        {city.name}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* 6. Tactical Animated Units: Flight vectors, stealth fighters, naval carrier */}
+                {showTacticalUnits && (
+                  <g className="tactical-units pointer-events-none">
+                    {/* Animated Flight Vector: Israeli Standoff Strike into Isfahan/Tehran */}
+                    <path
+                      d="M 115,260 Q 300,200 550,240"
+                      fill="none"
+                      stroke="#ef4444"
+                      strokeWidth="1.4"
+                      className="anim-flight-path"
+                      opacity="0.65"
+                    />
+                    {/* Flying Stealth Fighter Icon (F-35I) */}
+                    <g transform="translate(340, 215) rotate(10)">
+                      <path
+                        d="M 0,-7 L 2.5,-2 L 8,1.5 L 2.5,2.5 L 1.5,7 L 0,6 L -1.5,7 L -2.5,2.5 L -8,1.5 L -2.5,-2 Z"
+                        fill="#dc2626"
+                      />
+                    </g>
+
+                    {/* Animated Drone Salvo Flight Vector: Western Iran to Israel */}
+                    <path
+                      d="M 520,180 Q 320,170 120,270"
+                      fill="none"
+                      stroke="#2563eb"
+                      strokeWidth="1.2"
+                      className="anim-flight-path"
+                      opacity="0.55"
+                    />
+
+                    {/* US Aircraft Carrier Strike Group (USS Theodore Roosevelt) */}
+                    <g className="anim-carrier" transform="translate(670, 485)">
+                      <path
+                        d="M -12,2 L -8,6 L 10,6 L 14,0 L 9,-3 L -10,-3 Z"
+                        fill="#0284c7"
+                      />
+                      <rect x="-3" y="-7" width="5" height="4" fill="#0369a1" />
+                      {/* Carrier wake ripples */}
+                      <circle cx="0" cy="2" r="9" fill="none" stroke="#38bdf8" strokeWidth="0.8" opacity="0.4" />
+                    </g>
+
+                    {/* Rotating Radar Scanner in Strait of Hormuz */}
+                    <g className="anim-radar-scan">
+                      <line x1="660" y1="460" x2="690" y2="445" stroke="#ef4444" strokeWidth="1.2" opacity="0.6" />
+                      <circle cx="660" cy="460" r="28" fill="none" stroke="#ef4444" strokeWidth="0.8" opacity="0.25" strokeDasharray="3 3" />
+                    </g>
+                  </g>
+                )}
+
+                {/* 7. Active Strike Markers */}
+                {visibleEvents.map((ev) => {
+                  const { x, y } = iranGeoToSvgCoords(ev.lng, ev.lat);
+                  const isSelected = activeEvent?.id === ev.id;
+                  const isHovered = hoveredEvent?.id === ev.id;
+
+                  const color =
+                    ev.type === 'us_israeli_strike'
+                      ? '#ef4444' // Red
+                      : ev.type === 'iranian_allied_attack'
+                      ? '#2563eb' // Blue
+                      : '#64748b'; // Slate
+
+                  return (
+                    <g
+                      key={ev.id}
+                      className="cursor-pointer group"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedEventId(ev.id);
+                      }}
+                      onMouseEnter={() => setHoveredEvent(ev)}
+                      onMouseLeave={() => setHoveredEvent(null)}
+                    >
+                      {/* Expanding kinetic shockwave ping */}
+                      {isSelected && (
+                        <circle
+                          cx={x}
+                          cy={y}
+                          r={14}
+                          fill={color}
+                          opacity="0.3"
+                          className="animate-ping"
+                        />
+                      )}
+
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={isSelected ? 5.5 : isHovered ? 4.5 : 3.5}
+                        fill={color}
+                        stroke="#ffffff"
+                        strokeWidth={1.2}
+                        className="transition-all duration-150"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+
+              {/* Tooltip on Hover */}
+              {hoveredEvent && (
+                <div
+                  className="absolute z-30 pointer-events-none bg-slate-900/95 text-white p-2 rounded-lg shadow-xl text-xs max-w-xs transition-opacity duration-150"
+                  style={{
+                    left: Math.min(
+                      650,
+                      Math.max(10, iranGeoToSvgCoords(hoveredEvent.lng, hoveredEvent.lat).x - 80)
+                    ),
+                    top: Math.max(10, iranGeoToSvgCoords(hoveredEvent.lng, hoveredEvent.lat).y - 55),
+                  }}
+                >
+                  <div className="font-bold flex items-center gap-1.5">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        hoveredEvent.type === 'us_israeli_strike'
+                          ? 'bg-rose-500'
+                          : hoveredEvent.type === 'iranian_allied_attack'
+                          ? 'bg-blue-500'
+                          : 'bg-slate-400'
+                      }`}
+                    />
+                    <span>{hoveredEvent.title}</span>
+                  </div>
+                  <div className="text-[10px] text-slate-300 mt-0.5">
+                    {hoveredEvent.formattedDate} • {hoveredEvent.location}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Panel Split: Compact Dossier & Event Feed (Fixed ~140px, NO outer scroll!) */}
+          <div className="h-[140px] shrink-0 grid grid-cols-12 gap-2">
+            {/* SELECTED EVENT DOSSIER (7 Cols) */}
+            <div className="col-span-12 md:col-span-7 bg-white rounded-xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs flex flex-col justify-between overflow-hidden">
+              <div>
+                <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-mono uppercase font-bold text-slate-400">
+                      SELECTED STRIKE DOSSIER
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                        activeEvent.type === 'us_israeli_strike'
+                          ? 'bg-rose-50 text-rose-700'
+                          : activeEvent.type === 'iranian_allied_attack'
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {activeEvent.type.replace(/_/g, ' ').toUpperCase()}
+                    </span>
+                  </div>
+
+                  <span className="text-[11px] font-mono font-bold text-slate-500">
+                    {activeEvent.formattedDate}
                   </span>
                 </div>
-                <span className="font-mono text-slate-400">{activeEvent.formattedDate}</span>
+
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 mt-1 truncate">
+                  {activeEvent.title}
+                </h3>
+                <p className="text-[11px] text-slate-600 line-clamp-1 leading-snug">
+                  {activeEvent.description}
+                </p>
               </div>
 
-              <h3 className="text-xs sm:text-sm font-bold text-white mt-1 truncate">
-                {activeEvent.title}
-              </h3>
-              <p className="text-[11px] text-slate-300 line-clamp-1 leading-snug">
-                {activeEvent.description}
-              </p>
-            </div>
-
-            <div className="pt-1 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
-              <span className="truncate max-w-[70%]">
-                <strong className="text-slate-300">Impact:</strong> {activeEvent.strategicSignificance}
-              </span>
-              <span className="text-cyan-400 font-mono shrink-0">Verified Telemetry</span>
-            </div>
-          </div>
-
-          {/* Events Feed (5 Cols) with internal scroll */}
-          <div className="col-span-12 md:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between overflow-hidden">
-            <div className="flex items-center justify-between pb-1 border-b border-slate-800 text-[10px]">
-              <span className="font-mono uppercase font-bold text-slate-400">
-                EVENTS UP TO SELECTED DATE
-              </span>
-              <span className="font-mono text-cyan-400 font-bold">{searchFilteredEvents.length} strikes</span>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-1 mt-1 pr-1 custom-scrollbar text-xs">
-              {searchFilteredEvents.map((ev) => {
-                const isSelected = ev.id === selectedEventId;
-                return (
-                  <div
-                    key={ev.id}
-                    onClick={() => setSelectedEventId(ev.id)}
-                    className={`p-1.5 rounded-lg transition cursor-pointer flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-cyan-950/60 border border-cyan-700 text-white'
-                        : 'bg-slate-950/60 hover:bg-slate-800 border border-slate-800/80 text-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 truncate pr-2">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          ev.type === 'us_israeli_strike'
-                            ? 'bg-rose-500'
-                            : ev.type === 'iranian_allied_attack'
-                            ? 'bg-blue-500'
-                            : 'bg-slate-400'
-                        }`}
-                      />
-                      <span className="font-semibold text-[11px] truncate">{ev.title}</span>
-                    </div>
-                    <span className="text-[9px] font-mono text-slate-500 shrink-0">{ev.date}</span>
+              {/* 4 Multi-Source Newsroom Wires */}
+              <div className="pt-1.5 border-t border-slate-100">
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1 text-[9px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setActiveWireTab('bbc')}
+                      className={`px-2 py-0.5 rounded transition ${
+                        activeWireTab === 'bbc'
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      BBC News
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveWireTab('aljazeera')}
+                      className={`px-2 py-0.5 rounded transition ${
+                        activeWireTab === 'aljazeera'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Al Jazeera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveWireTab('tehran')}
+                      className={`px-2 py-0.5 rounded transition ${
+                        activeWireTab === 'tehran'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Tehran Wire
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveWireTab('washington')}
+                      className={`px-2 py-0.5 rounded transition ${
+                        activeWireTab === 'washington'
+                          ? 'bg-slate-800 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      IDF / Pentagon
+                    </button>
                   </div>
-                );
-              })}
+                </div>
+
+                <div className="text-[10.5px] text-slate-700 truncate">
+                  {activeWireTab === 'bbc' && (
+                    <span>
+                      <strong className="text-rose-700">BBC News:</strong> Defense telemetry verifies precision engagement and regional airspace activity near {activeEvent.location}.
+                    </span>
+                  )}
+                  {activeWireTab === 'aljazeera' && (
+                    <span>
+                      <strong className="text-emerald-700">Al Jazeera:</strong> Regional bureau monitors maritime security corridors and emergency diplomatic talks regarding {activeEvent.location}.
+                    </span>
+                  )}
+                  {activeWireTab === 'tehran' && (
+                    <span>
+                      <strong className="text-blue-700">IRNA / Fars:</strong> Official Iranian communiques affirm sovereign readiness and air defense posture in the {activeEvent.location} sector.
+                    </span>
+                  )}
+                  {activeWireTab === 'washington' && (
+                    <span>
+                      <strong className="text-slate-800">Pentagon / IDF:</strong> Operational brief confirms coordinated deterrence posture and freedom of navigation protection near {activeEvent.location}.
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* STRIKES UP TO THIS DATE (5 Cols) */}
+            <div className="col-span-12 md:col-span-5 bg-white rounded-xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs flex flex-col justify-between overflow-hidden">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                <span className="text-[9px] font-mono uppercase font-bold text-slate-400">
+                  STRIKES UP TO THIS DATE
+                </span>
+                <span className="text-[10px] font-bold text-rose-600 font-mono">
+                  {visibleEvents.length} recorded
+                </span>
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-1 mt-1 pr-1 custom-scrollbar text-xs">
+                {visibleEvents.slice().reverse().map((ev) => {
+                  const isSelected = activeEvent?.id === ev.id;
+                  return (
+                    <div
+                      key={ev.id}
+                      onClick={() => setSelectedEventId(ev.id)}
+                      className={`p-1.5 rounded-lg transition cursor-pointer flex items-center justify-between ${
+                        isSelected
+                          ? 'bg-rose-50 border border-rose-200'
+                          : 'bg-slate-50/70 hover:bg-slate-100 border border-slate-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 truncate pr-2">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            ev.type === 'us_israeli_strike'
+                              ? 'bg-rose-500'
+                              : ev.type === 'iranian_allied_attack'
+                              ? 'bg-blue-500'
+                              : 'bg-slate-400'
+                          }`}
+                        />
+                        <span className="font-semibold text-slate-800 text-[11px] truncate">
+                          {ev.title}
+                        </span>
+                      </div>
+                      <span className="text-[9px] font-mono text-slate-400 shrink-0">
+                        {ev.date}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
+        </section>
       </main>
     </div>
   );

@@ -54,43 +54,23 @@ export function WarTrackerHub({
     }
   };
 
-  const isDark = theater === 'iran';
-
   return (
-    <div
-      className={`h-screen max-h-screen overflow-hidden flex flex-col font-sans transition-colors duration-200 ${
-        isDark ? 'bg-slate-950 text-slate-100' : 'bg-[#f4f7fb] text-slate-800'
-      }`}
-    >
+    <div className="h-screen max-h-screen overflow-hidden flex flex-col font-sans bg-[#f4f7fb] text-slate-800">
       {/* SINGLE UNIFIED MASTER HEADER BAR (Zero duplicate headers!) */}
-      <header
-        className={`h-[50px] shrink-0 border-b px-3 sm:px-6 flex items-center justify-between gap-4 z-40 transition-colors duration-200 ${
-          isDark
-            ? 'bg-slate-900 border-slate-800 text-white'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
-        }`}
-      >
+      <header className="h-[50px] shrink-0 border-b border-slate-200/90 bg-white px-3 sm:px-6 flex items-center justify-between gap-4 z-40 text-slate-900 shadow-xs">
         {/* Left: Brand Pill & Title */}
         <div className="flex items-center gap-3">
           <Link
             href={`/${lang}/international`}
-            className={`text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
-              isDark ? 'text-slate-400 hover:text-cyan-400' : 'text-slate-500 hover:text-blue-600'
-            }`}
+            className="text-xs font-bold transition flex items-center gap-1.5 shrink-0 text-slate-500 hover:text-blue-600"
           >
             <span>← International Desk</span>
           </Link>
 
-          <span className={isDark ? 'text-slate-700' : 'text-slate-300'}>|</span>
+          <span className="text-slate-300">|</span>
 
           <div className="flex items-center gap-2">
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
-                isDark
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                  : 'bg-rose-50 text-rose-600 border-rose-200'
-              }`}
-            >
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border bg-rose-50 text-rose-600 border-rose-200">
               {theater === 'ukraine' ? 'STRATEGIC MONITOR' : 'MIDDLE EAST RADAR'}
             </span>
 
@@ -104,24 +84,18 @@ export function WarTrackerHub({
 
         {/* Center/Right: Theater Navigation Switcher */}
         <div className="flex items-center gap-2 sm:gap-3">
-          <div
-            className={`p-1 rounded-xl flex items-center gap-1 text-xs font-bold border ${
-              isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200/80'
-            }`}
-          >
+          <div className="p-1 rounded-xl flex items-center gap-1 text-xs font-bold border bg-slate-100 border-slate-200/80">
             <button
               type="button"
               onClick={() => switchTheater('ukraine')}
               className={`px-3 py-1 rounded-lg transition flex items-center gap-1.5 ${
                 theater === 'ukraine'
                   ? 'bg-blue-600 text-white shadow-xs font-extrabold'
-                  : isDark
-                  ? 'text-slate-400 hover:text-white'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <span>🇷🇺 🇺🇦</span>
-              <span className="hidden sm:inline">Russia–Ukraine</span>
+              <span className="hidden sm:inline">Russia–Ukraine War</span>
               <span className="sm:hidden">Ukraine</span>
             </button>
 
@@ -131,8 +105,6 @@ export function WarTrackerHub({
               className={`px-3 py-1 rounded-lg transition flex items-center gap-1.5 ${
                 theater === 'iran'
                   ? 'bg-rose-600 text-white shadow-xs font-extrabold'
-                  : isDark
-                  ? 'text-slate-400 hover:text-white'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -143,13 +115,7 @@ export function WarTrackerHub({
           </div>
 
           {/* Quick Metrics Badge */}
-          <div
-            className={`hidden md:flex px-2.5 py-1 rounded-xl text-xs font-mono font-bold border ${
-              isDark
-                ? 'bg-cyan-950/60 border-cyan-800/60 text-cyan-400'
-                : 'bg-blue-50 border-blue-200/70 text-blue-700'
-            }`}
-          >
+          <div className="hidden md:flex px-2.5 py-1 rounded-xl text-xs font-mono font-bold border bg-blue-50 border-blue-200/70 text-blue-700">
             {theater === 'ukraine' ? '33 verified events' : '17 key strikes'}
           </div>
         </div>
