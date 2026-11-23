@@ -18,6 +18,7 @@ import { ScrollToTop } from '@/components/navigation/ScrollToTop';
 import { RouteNavigationFeedback } from '@/components/navigation/RouteNavigationFeedback';
 import { DeferredFontStylesheets } from '@/components/navigation/DeferredFontStylesheets';
 import { FestiveCelebrationOverlay } from '@/components/celebration/FestiveCelebrationOverlay';
+import { ClientProtectionGuard } from '@/components/security/ClientProtectionGuard';
 import { getBrandSettings } from '@/lib/brand';
 import { DEFAULT_NAVBAR_SETTINGS, type NavbarBrandConfig } from '@/lib/navbar';
 import { getFestiveSettings, type FestiveCelebrationSettings } from '@/lib/festive';
@@ -238,6 +239,7 @@ export default async function RootLayout({
         <ScrollToTop />
         <RouteNavigationFeedback />
         <DeferredFontStylesheets />
+        <ClientProtectionGuard />
         <FestiveCelebrationOverlay initialSettings={festiveSettings} />
         {children}
       </body>
