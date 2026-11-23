@@ -23,15 +23,15 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
 
   const title =
     theater === 'iran' || theater === 'middle-east'
-      ? `Middle East & Iran Conflict Map: Live Missile Strikes & Escalation Tracker | ${brandName}`
+      ? 'Middle East & Iran Conflict Map: Live Missile Strikes & Escalation Tracker'
       : theater === 'ukraine'
-      ? `Russia–Ukraine War Frontline Map: Real-Time Combat & Territory Tracker | ${brandName}`
-      : `Live War Tracker: Interactive World Conflict Map, Strikes & Frontlines | ${brandName}`;
+      ? 'Russia–Ukraine War Frontline Map: Real-Time Combat & Territory Tracker'
+      : 'Live War Tracker: Interactive World Conflict Map, Strikes & Frontlines';
 
   const description =
     'Real-time live war tracker and interactive world conflict map. Autonomous satellite and radar telemetry tracking active frontlines (Russia-Ukraine 1,200km line of contact, Iran-US-Israel Middle East theater, Red Sea shipping chokepoints), hypersonic missile strikes, ship crashes, and disaster zones.';
 
-  const url = `${SITE_URL}/${lang}/war-tracker${theater ? `?theater=${theater}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/war-tracker`;
 
   const keywords = [
     'live war tracker',
@@ -58,7 +58,11 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
     description,
     keywords,
     alternates: {
-      canonical: url,
+      canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
       index: true,
@@ -75,7 +79,7 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
     openGraph: {
       title,
       description,
-      url,
+      url: canonicalUrl,
       type: 'website',
       siteName: brandName,
       locale: 'en_US',

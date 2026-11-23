@@ -203,6 +203,10 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
     publisher: brandSettings.full_name,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
       types: {
         'application/rss+xml': `${SITE_URL}/feed.xml`,
       },

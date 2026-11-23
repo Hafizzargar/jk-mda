@@ -59,21 +59,25 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
 
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/category/${categorySlug}${page > 1 ? `?page=${page}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/category/${categorySlug}`;
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: `${categoryName} News${pageSuffix} | ${brandSettings.name}`,
+    title: `${categoryName} News${pageSuffix}`,
     description: categoryInfo?.description || `Latest reporting and updates in ${categoryName} from ${brandSettings.name}.`,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
-      index: true,
+      index: page === 1,
       follow: true,
     },
     openGraph: {
-      title: `${categoryName} News | ${brandSettings.name}`,
+      title: `${categoryName} News`,
       description: categoryInfo?.description,
       url: canonicalUrl,
       type: 'website',

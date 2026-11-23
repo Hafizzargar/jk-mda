@@ -41,21 +41,25 @@ export async function generateMetadata({ params, searchParams }: RegionPageProps
   const region = getRegion(regionSlug);
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/region/${regionSlug}${page > 1 ? `?page=${page}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/region/${regionSlug}`;
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: `${region?.name || 'Regional'} News & Dispatches${pageSuffix} | ${brandSettings.name}`,
+    title: `${region?.name || 'Regional'} News & Dispatches${pageSuffix}`,
     description: `Verified grassroots journalism and news coverage across the ${region?.name} (${region?.districts.map((d) => JK_DISTRICTS[d]?.name).join(', ')}).`,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
-      index: true,
+      index: page === 1,
       follow: true,
     },
     openGraph: {
-      title: `${region?.name} Dispatches | ${brandSettings.name}`,
+      title: `${region?.name} Dispatches`,
       description: `Comprehensive regional reporting from ${region?.name}.`,
       url: canonicalUrl,
       type: 'website',

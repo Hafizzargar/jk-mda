@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { SITE_URL } from '@/lib/config';
 import { createServerAnonClient } from '@/lib/supabase-server';
 import { getBrandSettings } from '@/lib/brand';
 import { getNavbarSettings } from '@/lib/navbar';
@@ -19,14 +20,26 @@ export async function generateMetadata({ params }: MapPageProps): Promise<Metada
   const supabase = createServerAnonClient();
   const brand = await getBrandSettings(supabase);
 
+  const canonicalUrl = `${SITE_URL}/en/map`;
+
   return {
-    title: `Map Overview JK — Interactive District News & Civic Intelligence | ${brand.name}`,
+    metadataBase: new URL(SITE_URL),
+    title: 'Map Overview JK — Interactive District News & Civic Intelligence',
     description:
       'Interactive geographic map of Jammu, Kashmir and Ladakh. Explore verified ground problems, road and pass alerts, development projects, and district news across all 22 districts.',
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
+    },
     openGraph: {
-      title: `Map Overview JK • ${brand.full_name || 'Kashmir & Jammu Information Network'}`,
+      title: 'Map Overview JK — Interactive District News & Civic Intelligence',
       description:
         'Geographic intelligence for J&K: Live district telemetry, verified civic issues, road conditions, and local news.',
+      url: canonicalUrl,
+      type: 'website',
     },
   };
 }

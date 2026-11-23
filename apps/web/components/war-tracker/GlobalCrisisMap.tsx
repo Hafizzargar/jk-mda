@@ -472,10 +472,12 @@ export function GlobalCrisisMap({
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         setSelectedEventId(ev.id);
+        const currentZ = map.getZoom();
+        const targetZoom = currentZ < 2.0 ? 2.3 : Math.min(currentZ, 2.8);
         map.flyTo({
           center: ev.coordinates,
-          zoom: Math.min(Math.max(map.getZoom(), 3.2), 4.2),
-          speed: 1.0,
+          zoom: targetZoom,
+          speed: 0.8,
         });
       });
 
@@ -1056,10 +1058,12 @@ export function GlobalCrisisMap({
                   type="button"
                   onClick={() => {
                     setSelectedEventId(currentSpotlightEvent.id);
+                    const currentZ = mapRef.current?.getZoom() ?? 1.5;
+                    const targetZoom = currentZ < 2.0 ? 2.3 : Math.min(currentZ, 2.8);
                     mapRef.current?.flyTo({
                       center: currentSpotlightEvent.coordinates,
-                      zoom: Math.min(Math.max(mapRef.current.getZoom(), 3.2), 4.2),
-                      speed: 1.0,
+                      zoom: targetZoom,
+                      speed: 0.8,
                     });
                   }}
                   className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] shrink-0 transition active:scale-95 cursor-pointer shadow-xs"
@@ -1173,10 +1177,12 @@ export function GlobalCrisisMap({
                         setSelectedEventId(ev.id);
                         setSearchOpen(false);
                         setSearchQuery('');
+                        const currentZ = mapRef.current?.getZoom() ?? 1.5;
+                        const targetZoom = currentZ < 2.0 ? 2.3 : Math.min(currentZ, 2.8);
                         mapRef.current?.flyTo({
                           center: ev.coordinates,
-                          zoom: Math.min(Math.max(mapRef.current.getZoom(), 3.2), 4.2),
-                          speed: 1.0,
+                          zoom: targetZoom,
+                          speed: 0.8,
                         });
                       }}
                       className="p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer flex flex-col gap-0.5 text-left border border-transparent hover:border-rose-100"
@@ -1205,11 +1211,11 @@ export function GlobalCrisisMap({
             style={{ minHeight: '100%', background: '#e2e8f0' }}
           />
 
-          {/* COMPACT & SIMPLE INCIDENT DOSSIER CARD */}
+          {/* COMPACT & MINIMALIST INCIDENT CARD */}
           {activeEvent && (
-            <div className="absolute top-2.5 right-2.5 z-30 w-[280px] sm:w-[310px] max-w-[calc(100%-20px)] max-h-[360px] flex flex-col bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-xl overflow-hidden animate-in fade-in slide-in-from-right duration-150 text-xs">
+            <div className="absolute top-2.5 right-2.5 z-30 w-[260px] sm:w-[285px] max-w-[calc(100%-20px)] max-h-[310px] flex flex-col bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-xl overflow-hidden animate-in fade-in slide-in-from-right duration-150 text-xs">
               {/* Header: Category Badge & Close Button */}
-              <div className="px-3 py-1.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/80">
+              <div className="px-2.5 py-1.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/80">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
                     className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase text-white shadow-2xs"
@@ -1221,7 +1227,7 @@ export function GlobalCrisisMap({
                       ? '✈️ PLANE'
                       : activeEvent.category.toUpperCase()}
                   </span>
-                  <span className="text-[10px] font-mono font-bold text-slate-500 truncate">
+                  <span className="text-[9.5px] font-mono font-bold text-slate-500 truncate">
                     {activeEvent.formattedDate}
                   </span>
                 </div>
@@ -1237,12 +1243,12 @@ export function GlobalCrisisMap({
               </div>
 
               {/* Scrollable Tactical Details */}
-              <div className="p-3 overflow-y-auto space-y-2 custom-scrollbar text-[11px] leading-relaxed">
+              <div className="p-2.5 overflow-y-auto space-y-1.5 custom-scrollbar text-[11px] leading-relaxed">
                 <div>
-                  <h3 className="font-black text-slate-900 text-xs leading-snug">
+                  <h3 className="font-extrabold text-slate-900 text-[11.5px] leading-snug">
                     {activeEvent.title}
                   </h3>
-                  <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
+                  <div className="text-[9.5px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
                     <span>📍</span>
                     <span className="truncate">
                       {activeEvent.location}, {activeEvent.country}
@@ -1252,8 +1258,8 @@ export function GlobalCrisisMap({
 
                 {/* From Country ➔ To Country Corridor */}
                 {(activeEvent.fromCountry || activeEvent.toCountry) && (
-                  <div className="px-2 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-[10.5px] font-bold text-slate-800 flex items-center justify-between">
-                    <span className="text-slate-500 font-semibold text-[9.5px]">Corridor:</span>
+                  <div className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200/80 text-[10px] font-bold text-slate-800 flex items-center justify-between">
+                    <span className="text-slate-500 font-semibold text-[9px]">Corridor:</span>
                     <div className="flex items-center gap-1 font-bold">
                       <span>{activeEvent.fromCountry || activeEvent.country}</span>
                       <span className="text-rose-600 font-black">➔</span>
@@ -1264,55 +1270,52 @@ export function GlobalCrisisMap({
 
                 {/* Who Fired & Target Struck */}
                 {(activeEvent.whoFired || activeEvent.target) && (
-                  <div className="grid grid-cols-1 gap-1 text-[10.5px] bg-slate-50 p-2 rounded-lg border border-slate-100">
+                  <div className="text-[10px] bg-slate-50 p-1.5 rounded border border-slate-100 space-y-0.5">
                     {activeEvent.whoFired && (
                       <div className="flex items-start gap-1">
-                        <span className="font-extrabold text-slate-700 min-w-[72px] shrink-0">Initiator:</span>
-                        <span className="text-slate-900 font-semibold">{activeEvent.whoFired}</span>
+                        <span className="font-bold text-slate-600 shrink-0">Initiator:</span>
+                        <span className="text-slate-900 font-semibold truncate">{activeEvent.whoFired}</span>
                       </div>
                     )}
                     {activeEvent.target && (
                       <div className="flex items-start gap-1">
-                        <span className="font-extrabold text-slate-700 min-w-[72px] shrink-0">Target:</span>
-                        <span className="text-slate-900 font-semibold">{activeEvent.target}</span>
+                        <span className="font-bold text-slate-600 shrink-0">Target:</span>
+                        <span className="text-slate-900 font-semibold truncate">{activeEvent.target}</span>
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Casualties / Losses / How Many Killed */}
+                {/* Casualties / Losses */}
                 {(activeEvent.casualties || activeEvent.casualtiesOrDamage) && (
-                  <div className="p-1.5 rounded-lg bg-rose-50 border border-rose-200/80 text-[11px] text-rose-900 font-medium">
-                    <div className="flex items-center gap-1 font-black text-rose-950 text-[10px] uppercase tracking-wider mb-0.5">
-                      <span>💀</span>
-                      <span>Casualties & Damage</span>
-                    </div>
-                    <div>{activeEvent.casualties || activeEvent.casualtiesOrDamage}</div>
+                  <div className="p-1.5 rounded bg-rose-50 border border-rose-200/80 text-[10px] text-rose-900 font-medium">
+                    <span className="font-black text-rose-950 uppercase tracking-wider text-[9px] mr-1">💀 Casualties:</span>
+                    <span>{activeEvent.casualties || activeEvent.casualtiesOrDamage}</span>
                   </div>
                 )}
 
-                {/* What Happened (Clean Tactical Summary) */}
-                <div className="text-slate-700 text-[11px] leading-relaxed">
+                {/* Summary */}
+                <div className="text-slate-700 text-[10.5px] leading-snug">
                   {activeEvent.description}
                 </div>
 
                 {/* Weapons / Assets Used */}
                 {activeEvent.weaponsOrMagnitude && (
-                  <div className="text-[10px] text-slate-600 font-mono bg-slate-50 p-1.5 rounded border border-slate-100">
+                  <div className="text-[9.5px] text-slate-600 font-mono bg-slate-50 p-1 rounded border border-slate-100 truncate">
                     <span className="font-bold text-slate-800">Assets: </span>
                     {activeEvent.weaponsOrMagnitude}
                   </div>
                 )}
 
-                {/* Autonomous Defense Telemetry Tag (NO news sources cited) */}
-                <div className="text-[9px] font-mono text-emerald-700 font-bold flex items-center gap-1 pt-0.5">
+                {/* Telemetry Tag */}
+                <div className="text-[8.5px] font-mono text-emerald-700 font-bold flex items-center gap-1 pt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span>Autonomous Defense Radar • Live Satellite Telemetry</span>
+                  <span>Autonomous Radar • Live Telemetry</span>
                 </div>
               </div>
 
               {/* Compact Footer Action */}
-              <div className="p-2 border-t border-slate-100 bg-slate-50/60 flex items-center gap-1.5 shrink-0">
+              <div className="p-1.5 border-t border-slate-100 bg-slate-50/60 flex items-center gap-1 shrink-0">
                 {(() => {
                   const traj = STRIKE_TRAJECTORIES.find(
                     (t) =>
@@ -1335,12 +1338,12 @@ export function GlobalCrisisMap({
                               [minLng, minLat],
                               [maxLng, maxLat],
                             ],
-                            { padding: 60, maxZoom: 4.5, speed: 1.0 }
+                            { padding: 50, maxZoom: 3.5, speed: 0.8 }
                           );
                         }}
-                        className="flex-1 py-1 px-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer"
+                        className="flex-1 py-1 px-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[9.5px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer"
                       >
-                        <span>🚀 Replay Flight</span>
+                        <span>🚀 Replay</span>
                       </button>
                     );
                   }
@@ -1350,15 +1353,17 @@ export function GlobalCrisisMap({
                 <button
                   type="button"
                   onClick={() => {
+                    const currentZ = mapRef.current?.getZoom() ?? 1.5;
+                    const targetZoom = currentZ < 2.0 ? 2.3 : Math.min(currentZ, 2.8);
                     mapRef.current?.flyTo({
                       center: activeEvent.coordinates,
-                      zoom: Math.min(Math.max(mapRef.current.getZoom(), 3.2), 4.2),
-                      speed: 1.0,
+                      zoom: targetZoom,
+                      speed: 0.8,
                     });
                   }}
-                  className="flex-1 py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                  className="flex-1 py-1 px-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-white text-[9.5px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <span>🎯 Center Map</span>
+                  <span>🎯 Center</span>
                 </button>
               </div>
             </div>
@@ -1396,10 +1401,12 @@ export function GlobalCrisisMap({
                       onClick={() => {
                         setSelectedEventId(ev.id);
                         setShowEventsFeed(false);
+                        const currentZ = mapRef.current?.getZoom() ?? 1.5;
+                        const targetZoom = currentZ < 2.0 ? 2.3 : Math.min(currentZ, 2.8);
                         mapRef.current?.flyTo({
                           center: ev.coordinates,
-                          zoom: Math.min(Math.max(mapRef.current.getZoom(), 3.2), 4.2),
-                          speed: 1.0,
+                          zoom: targetZoom,
+                          speed: 0.8,
                         });
                       }}
                       className="p-2 rounded-xl transition cursor-pointer bg-slate-50/80 hover:bg-rose-50/80 border border-slate-100 hover:border-rose-200 flex flex-col gap-1"
@@ -1757,10 +1764,12 @@ export function GlobalCrisisMap({
                       key={ev.id}
                       onClick={() => {
                         setSelectedEventId(ev.id);
+                        const currentZ = mapRef.current?.getZoom() ?? 1.5;
+                        const targetZoom = currentZ < 2.0 ? 2.3 : Math.min(currentZ, 2.8);
                         mapRef.current?.flyTo({
                           center: ev.coordinates,
-                          zoom: Math.min(Math.max(mapRef.current.getZoom(), 3.2), 4.2),
-                          speed: 1.0,
+                          zoom: targetZoom,
+                          speed: 0.8,
                         });
                         setMobileDockState('standard');
                       }}

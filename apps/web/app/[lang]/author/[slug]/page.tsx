@@ -41,21 +41,25 @@ export async function generateMetadata({ params, searchParams }: AuthorPageProps
 
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/author/${journalist.slug}${page > 1 ? `?page=${page}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/author/${journalist.slug}`;
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: `${journalist.name} — ${journalist.designation}${pageSuffix} | KJCPL`,
+    title: `${journalist.name} — ${journalist.designation}${pageSuffix}`,
     description: journalist.bio,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
-      index: true,
+      index: page === 1,
       follow: true,
     },
     openGraph: {
-      title: `${journalist.name} (${journalist.designation}) | KJCPL`,
+      title: `${journalist.name} (${journalist.designation})`,
       description: journalist.bio,
       url: canonicalUrl,
       type: 'profile',

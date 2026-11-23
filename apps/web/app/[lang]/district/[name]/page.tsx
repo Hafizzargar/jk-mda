@@ -46,21 +46,25 @@ export async function generateMetadata({ params, searchParams }: DistrictPagePro
   const dossier = getDistrictDossier(districtSlug);
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/district/${districtSlug}${page > 1 ? `?page=${page}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/district/${districtSlug}`;
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: `${districtName} News: Ground Reporting & Civic Updates${pageSuffix} | ${brandSettings.name}`,
+    title: `${districtName} News: Ground Reporting & Civic Updates${pageSuffix}`,
     description: `${dossier.intro.slice(0, 155)} Verified local reporting from ${districtName}, ${districtInfo?.region || 'J&K'}.`,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
-      index: true,
+      index: page === 1,
       follow: true,
     },
     openGraph: {
-      title: `${districtName} News & Ground Dispatches | ${brandSettings.name}`,
+      title: `${districtName} News & Ground Dispatches`,
       description: dossier.intro,
       url: canonicalUrl,
       type: 'website',

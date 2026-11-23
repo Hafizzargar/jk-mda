@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { SITE_URL } from '@/lib/config';
 import { createServerAnonClient } from '@/lib/supabase-server';
 import { getBrandSettings } from '@/lib/brand';
 import { getNavbarSettings } from '@/lib/navbar';
@@ -20,12 +21,24 @@ export async function generateMetadata({ params }: TransitPageProps): Promise<Me
   const supabase = createServerAnonClient();
   const brand = await getBrandSettings(supabase);
 
+  const canonicalUrl = `${SITE_URL}/en/transit`;
+
   return {
-    title: `High Altitude Mountain Passes & Transit Diagnostic | ${brand.name}`,
+    metadataBase: new URL(SITE_URL),
+    title: 'High Altitude Mountain Passes & Transit Diagnostic',
     description: 'Real-time snow blockades, road surface telemetry, convoy dispatch slots, and sector commander advisories across 5 regional Himalayan corridors.',
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
+    },
     openGraph: {
-      title: `Mountain Pass Transit Telemetry • ${brand.full_name}`,
+      title: 'High Altitude Mountain Passes & Transit Diagnostic',
       description: 'Real-time road pass status for NH-44, Mughal Road (Peer Ki Gali), Zojila Pass, Sinthan Top, Razdan Pass, and Khardung La.',
+      url: canonicalUrl,
+      type: 'website',
     },
   };
 }

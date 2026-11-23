@@ -27,22 +27,27 @@ export async function generateMetadata({ params, searchParams }: LatestPageProps
   const resolvedSearchParams = await searchParams;
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/latest${page > 1 ? `?page=${page}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/latest`;
   const supabase = createServerAnonClient();
   const brandSettings = await getBrandSettings(supabase);
 
   return {
-    title: `Latest News${pageSuffix} | ${brandSettings.name}`,
+    metadataBase: new URL(SITE_URL),
+    title: `Latest News${pageSuffix}`,
     description: 'The latest verified news, investigations, and ground dispatches from Jammu and Kashmir.',
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
-      index: true,
+      index: page === 1,
       follow: true,
     },
     openGraph: {
-      title: `Latest News | ${brandSettings.name}`,
+      title: 'Latest News',
       description: 'The latest verified news and ground reporting from Jammu and Kashmir.',
       url: canonicalUrl,
       type: 'website',

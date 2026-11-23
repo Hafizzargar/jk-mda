@@ -23,17 +23,21 @@ export async function generateMetadata(): Promise<Metadata> {
 
   const brandName = brand.name || SITE_SHORT_NAME;
   const brandFullName = brand.full_name || SITE_NAME;
-  const pageTitle = careersSettings.page_title || `Work With Us • Careers at ${brandName}`;
+  const pageTitle = careersSettings.page_title || 'Work With Us • Careers';
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: `${pageTitle} | ${brandFullName}`,
+    title: pageTitle,
     description: careersSettings.page_subtitle || `Join the editorial, investigative, and reporting newsroom at ${brandFullName}.`,
     alternates: {
       canonical: `${SITE_URL}/en/careers`,
+      languages: {
+        en: `${SITE_URL}/en/careers`,
+        'x-default': `${SITE_URL}/en/careers`,
+      },
     },
     openGraph: {
-      title: `${pageTitle} | ${brandName}`,
+      title: pageTitle,
       description: careersSettings.page_subtitle,
       url: `${SITE_URL}/en/careers`,
       siteName: `${brandFullName} (${brandName})`,

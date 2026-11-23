@@ -28,23 +28,27 @@ export async function generateMetadata({ params, searchParams }: InternationalPa
   const resolvedSearchParams = await searchParams;
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/international${page > 1 ? `?page=${page}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/international`;
   const supabase = createServerAnonClient();
   const brandSettings = await getBrandSettings(supabase);
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: `International News${pageSuffix} | ${brandSettings.name}`,
+    title: `International News${pageSuffix}`,
     description: `Global news, multilateral diplomacy, international law, humanitarian affairs, and foreign dispatches from ${brandSettings.name}.`,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
-      index: true,
+      index: page === 1,
       follow: true,
     },
     openGraph: {
-      title: `International News | ${brandSettings.name}`,
+      title: 'International News',
       description: 'Verified reporting and dispatches on global affairs, foreign diplomacy, and international organizations.',
       url: canonicalUrl,
       type: 'website',

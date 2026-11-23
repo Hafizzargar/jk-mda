@@ -28,23 +28,27 @@ export async function generateMetadata({ params, searchParams }: IndiaPageProps)
   const resolvedSearchParams = await searchParams;
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/india${page > 1 ? `?page=${page}` : ''}`;
+  const canonicalUrl = `${SITE_URL}/en/india`;
   const supabase = createServerAnonClient();
   const brandSettings = await getBrandSettings(supabase);
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: `National News${pageSuffix} | ${brandSettings.name}`,
+    title: `National News${pageSuffix}`,
     description: 'Indian national news, union governance, Supreme Court rulings, national economy, and pan-India developments.',
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        en: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     robots: {
-      index: true,
+      index: page === 1,
       follow: true,
     },
     openGraph: {
-      title: `National News | ${brandSettings.name}`,
+      title: 'National News',
       description: 'Verified Indian national reporting, policy dispatches, and country-wide affairs.',
       url: canonicalUrl,
       type: 'website',

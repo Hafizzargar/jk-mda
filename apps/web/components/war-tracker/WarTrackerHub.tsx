@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { GlobalCrisisMap } from './GlobalCrisisMap';
+import { WarTrackerWrittenSummary } from './WarTrackerWrittenSummary';
 import { THEATER_PRESETS, type TheaterCameraPreset } from '@/lib/map/global-crisis-data';
 
 interface WarTrackerHubProps {
@@ -62,7 +63,7 @@ export function WarTrackerHub({
   }, []);
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col font-sans bg-[#f4f7fb] text-slate-800">
+    <div className="min-h-screen flex flex-col font-sans bg-[#f4f7fb] text-slate-800">
       {/* SINGLE UNIFIED MASTER HEADER BAR */}
       <header className="min-h-[50px] shrink-0 border-b border-slate-200/90 bg-white px-2.5 sm:px-6 py-1.5 sm:py-0 flex items-center justify-between gap-2 sm:gap-4 z-40 text-slate-900 shadow-xs">
         {/* Left: Brand Link & Title */}
@@ -124,7 +125,7 @@ export function WarTrackerHub({
       </header>
 
       {/* BODY: Full Viewport Continuous MapLibre GL Tile Map */}
-      <div className="flex-1 min-h-0 overflow-hidden relative">
+      <div className="h-[calc(100dvh-50px)] min-h-[550px] w-full overflow-hidden relative shrink-0">
         <GlobalCrisisMap
           lang={lang}
           brandName={brandName}
@@ -133,6 +134,9 @@ export function WarTrackerHub({
           onPresetChange={handleSelectPreset}
         />
       </div>
+
+      {/* SERVER-RENDERED WRITTEN DAILY SITUATIONAL REPORT (For Googlebot SSR indexing & comprehensive user reading) */}
+      <WarTrackerWrittenSummary lang={lang} brandName={brandName} />
     </div>
   );
 }
