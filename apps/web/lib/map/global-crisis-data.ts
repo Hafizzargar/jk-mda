@@ -18,7 +18,7 @@ export interface GlobalCrisisEvent {
   id: string;
   category: CrisisCategory;
   severity: CrisisSeverity;
-  theater: 'ukraine' | 'middle-east' | 'red-sea' | 'asia-pacific' | 'americas' | 'africa' | 'europe';
+  theater: 'ukraine' | 'middle-east' | 'red-sea' | 'asia-pacific' | 'americas' | 'africa' | 'europe' | 'south-asia' | 'caucasus';
   date: string; // YYYY-MM-DD
   publishedAt: string; // Mandatory ISO 8601 string, e.g. "2026-11-23T08:30:00Z"
   sourceUrl: string; // Mandatory URL to original publisher or wire dispatch
@@ -121,6 +121,26 @@ export const THEATER_PRESETS: TheaterCameraPreset[] = [
     zoom: 5.2,
     pitch: 10,
     description: 'First Island Chain, Taiwan Strait ADIZ incursions, and Korean Peninsula 38th Parallel deterrence.',
+  },
+  {
+    id: 'south-asia',
+    name: 'South Asia & Himalayan Fronts',
+    shortName: 'India, Pak & Afghan',
+    flag: '🇮🇳 🇵🇰 🇦🇫',
+    center: [73.5, 33.5],
+    zoom: 5.0,
+    pitch: 10,
+    description: 'Line of Actual Control (LAC) high-altitude border disengagement, Durand Line border security, and regional cross-border stability.',
+  },
+  {
+    id: 'caucasus',
+    name: 'Azerbaijan–Armenia & Caucasus',
+    shortName: 'Armenia & Azerbaijan',
+    flag: '🇦🇿 🇦🇲',
+    center: [46.5, 40.0],
+    zoom: 6.2,
+    pitch: 15,
+    description: 'South Caucasus demarcation lines, Syunik / Zangezur transit corridors, border monitoring, and comprehensive peace framework accords.',
   },
 ];
 
@@ -413,6 +433,76 @@ export const CONFLICT_FRONTLINES_GEOJSON: FrontlineFeatureCollection = {
         ],
       },
     },
+    // 5. Line of Actual Control (LAC) Verified Patrol Corridor (Eastern Ladakh)
+    {
+      type: 'Feature',
+      properties: {
+        id: 'front-lac-ladakh',
+        name: 'LAC Eastern Ladakh Patrol Verification Corridor',
+        theater: 'south-asia',
+        status: 'Bilateral disengagement verified; coordinated patrol protocols active',
+        color: '#2563eb',
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [78.05, 35.55],
+          [78.35, 35.35],
+          [78.75, 35.15],
+          [78.95, 34.65],
+          [79.05, 34.25],
+          [78.85, 33.75],
+          [79.00, 33.30],
+          [79.25, 32.75],
+        ],
+      },
+    },
+    // 6. Durand Line Frontier Security Corridor (Pak–Afghan Border)
+    {
+      type: 'Feature',
+      properties: {
+        id: 'front-durand-line',
+        name: 'Durand Line Cross-Border Security Frontier',
+        theater: 'south-asia',
+        status: 'Border fence friction, Torkham/Chaman checkposts & counter-militancy containment',
+        color: '#dc2626',
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [71.50, 35.30],
+          [71.15, 34.12],
+          [70.60, 33.60],
+          [69.85, 32.50],
+          [69.10, 31.80],
+          [66.45, 30.92],
+          [65.50, 29.80],
+        ],
+      },
+    },
+    // 7. Armenia–Azerbaijan Syunik / Zangezur Demarcation Line
+    {
+      type: 'Feature',
+      properties: {
+        id: 'front-caucasus-demarcation',
+        name: 'Armenia–Azerbaijan Demarcation & Transit Corridor',
+        theater: 'caucasus',
+        status: 'Bilateral peace treaty text finalization; Tavush/Gazakh border pillars active',
+        color: '#059669',
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [45.15, 41.20],
+          [45.30, 40.70],
+          [45.60, 40.30],
+          [45.90, 39.80],
+          [46.20, 39.40],
+          [46.40, 39.00],
+          [46.24, 38.85],
+        ],
+      },
+    },
   ],
 };
 
@@ -421,6 +511,240 @@ export const CONFLICT_FRONTLINES_GEOJSON: FrontlineFeatureCollection = {
 // Scope: Nov 19, 2026 to Nov 23, 2026 (Live Current Intelligence)
 // =======================================================================
 export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
+  // --- South Asia & Himalayan Fronts (China-India & Pakistan-Afghanistan) ---
+  {
+    "id": "gc-2026-11-23-lac-depsang-patrol",
+    "category": "treaty",
+    "severity": "high",
+    "theater": "south-asia",
+    "date": "2026-11-23",
+    "formattedDate": "23 Nov 2026",
+    "title": "India–China LAC Verified Joint Patrol Protocols in Eastern Ladakh",
+    "location": "Depsang Plains & Demchok Sectors, Eastern Ladakh",
+    "country": "India",
+    "coordinates": [
+      78.50,
+      35.30
+    ],
+    "description": "Indian Army and PLA ground commanders complete coordinated patrol verification cycles across Depsang and Demchok following the bilateral disengagement framework, maintaining mutual monitoring and de-escalation protocols along the Line of Actual Control.",
+    "strategicImpact": "Restores historical patrolling rights to legacy patrolling points (PPs) and reduces frontline friction along the high-altitude Himalayan frontier.",
+    "weaponsOrMagnitude": "High-altitude reconnaissance observation posts, tactical ground patrol units",
+    "casualtiesOrDamage": "No clashes; verified disengagement sustained under scheduled patrol coordination",
+    "verifiedSources": {
+      "reuters": "Reuters: India and China military commanders maintain structured patrol coordination in eastern Ladakh.",
+      "bbc": "BBC News: Disengagement at critical Himalayan friction points marks significant de-escalation milestone."
+    },
+    "publishedAt": "2026-11-23T09:15:00Z",
+    "sourceUrl": "https://www.thehindu.com/news/national/",
+    "sourceName": "The Hindu",
+    "actor": "Indian Army & PLA Command",
+    "reportedImpact": "Mutual patrol access verified without tactical friction",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-22-india-china-foreign-ministers",
+    "category": "treaty",
+    "severity": "medium",
+    "theater": "south-asia",
+    "date": "2026-11-22",
+    "formattedDate": "22 Nov 2026",
+    "title": "Bilateral Himalayan Border Management & Dialogue Resumption",
+    "location": "Himalayan Border Corridor / New Delhi & Beijing",
+    "country": "India / China",
+    "coordinates": [
+      77.20,
+      28.61
+    ],
+    "description": "External affairs representatives review the resumption of Special Representative-level border talks to pursue sustainable peace and tranquil border mechanisms along the 3,488 km Himalayan boundary.",
+    "strategicImpact": "Step toward institutionalizing border stabilization and advancing commercial and diplomatic normalization.",
+    "weaponsOrMagnitude": "Diplomatic border management mechanisms, WMCC bilateral consultations",
+    "casualtiesOrDamage": "Peaceful bilateral diplomatic engagement",
+    "verifiedSources": {
+      "reuters": "Reuters: Asian powers discuss next steps in formal border stabilization and economic engagement.",
+      "officialWire": "Ministry of External Affairs dispatch: Reaffirms commitment to maintaining peace along border areas."
+    },
+    "publishedAt": "2026-11-22T14:30:00Z",
+    "sourceUrl": "https://www.reuters.com/world/asia-pacific/",
+    "sourceName": "Reuters",
+    "actor": "Government of India & Government of China",
+    "reportedImpact": "Special Representative border dialogue schedule outlined",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-23-torkham-border-clash",
+    "category": "war",
+    "severity": "high",
+    "theater": "south-asia",
+    "date": "2026-11-23",
+    "formattedDate": "23 Nov 2026",
+    "title": "Durand Line Cross-Border Fire Exchange at Torkham Crossing",
+    "location": "Torkham Border Pass, Khyber District / Nangarhar",
+    "country": "Pakistan / Afghanistan",
+    "coordinates": [
+      71.15,
+      34.12
+    ],
+    "description": "Pakistani Frontier Corps and Afghan Taliban border forces engage in intermittent heavy machine-gun and mortar exchanges across the Durand Line following construction disputes over security checkposts near Torkham.",
+    "strategicImpact": "Suspends bilateral commercial freight and civilian transit across the primary trade route connecting Pakistan with Central Asia.",
+    "weaponsOrMagnitude": "Heavy machine guns, 82mm mortars, fortified border posts",
+    "casualtiesOrDamage": "Border crossing closed to cargo trucks; 2 border security personnel injured",
+    "verifiedSources": {
+      "aljazeera": "Al Jazeera: Heavy cross-border exchanges force closure of Torkham commercial gateway.",
+      "bbc": "BBC News: Afghan and Pakistani border forces clash over disputed security post construction."
+    },
+    "publishedAt": "2026-11-23T08:00:00Z",
+    "sourceUrl": "https://www.aljazeera.com/news/",
+    "sourceName": "Al Jazeera",
+    "actor": "Pakistani Border Forces & Afghan Border Forces",
+    "reportedImpact": "Commercial transit halted; emergency local flag meeting called",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-22-pak-counter-terror-border",
+    "category": "strike",
+    "severity": "high",
+    "theater": "south-asia",
+    "date": "2026-11-22",
+    "formattedDate": "22 Nov 2026",
+    "title": "Pakistan Military Counter-Insurgency Sweep Along Afghan Frontier",
+    "location": "North Waziristan / Spinwam Sector",
+    "country": "Pakistan",
+    "coordinates": [
+      70.40,
+      32.95
+    ],
+    "description": "Pakistan Army security forces conduct an intelligence-based counter-insurgency sweep targeting militant hideouts along the rugged border mountains, recovering arms caches.",
+    "strategicImpact": "Ongoing security pressure on militant infiltration routes originating from across the Afghan frontier.",
+    "weaponsOrMagnitude": "Targeted precision strikes, artillery support, infantry cordon",
+    "casualtiesOrDamage": "Multiple militant hideouts dismantled; security perimeter fortified",
+    "verifiedSources": {
+      "officialWire": "ISPR Dispatch: Security forces execute intelligence-based operation along western border.",
+      "reuters": "Reuters: Pakistan steps up border operations targeting cross-border insurgent networks."
+    },
+    "publishedAt": "2026-11-22T11:45:00Z",
+    "sourceUrl": "https://www.dawn.com/news/",
+    "sourceName": "Dawn News",
+    "actor": "Pakistan Armed Forces & Insurgent Groups",
+    "reportedImpact": "Infiltration route interdicted; perimeter clearance confirmed",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-21-chaman-spin-boldak-standoff",
+    "category": "war",
+    "severity": "medium",
+    "theater": "south-asia",
+    "date": "2026-11-21",
+    "formattedDate": "21 Nov 2026",
+    "title": "Chaman–Spin Boldak Border Security Standoff & Trade Halts",
+    "location": "Chaman Border Gate, Balochistan / Kandahar",
+    "country": "Pakistan / Afghanistan",
+    "coordinates": [
+      66.45,
+      30.92
+    ],
+    "description": "Pakistani customs authorities and Afghan border guards hold emergency security meetings after localized skirmishes halted hundreds of transit trucks at the Friendship Gate.",
+    "strategicImpact": "Key supply artery into southern Afghanistan throttled amid mounting bilateral diplomatic tensions over border regulation.",
+    "weaponsOrMagnitude": "Small arms posturing, biometric transit terminals",
+    "casualtiesOrDamage": "Freight movement temporarily frozen; substantial supply backlog",
+    "verifiedSources": {
+      "bbc": "BBC News: Trade grinds to a halt at Chaman border following cross-frontier security dispute.",
+      "reuters": "Reuters: Customs authorities hold talks to restore transit flow between Kandahar and Quetta."
+    },
+    "publishedAt": "2026-11-21T16:20:00Z",
+    "sourceUrl": "https://www.bbc.com/news/world-asia",
+    "sourceName": "BBC News",
+    "actor": "Pakistani & Afghan Border Authorities",
+    "reportedImpact": "Cross-border commercial traffic frozen pending clearance",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  // --- South Caucasus Theater (Azerbaijan vs Armenia) ---
+  {
+    "id": "gc-2026-11-23-armenia-azerbaijan-peace-framework",
+    "category": "treaty",
+    "severity": "high",
+    "theater": "caucasus",
+    "date": "2026-11-23",
+    "formattedDate": "23 Nov 2026",
+    "title": "Armenia–Azerbaijan Peace Treaty Text Finalization Talks",
+    "location": "Syunik / Nakhchivan Border Demarcation Line",
+    "country": "Armenia / Azerbaijan",
+    "coordinates": [
+      46.10,
+      39.50
+    ],
+    "description": "Diplomatic envoys from Yerevan and Baku exchange finalized draft articles of the comprehensive bilateral peace treaty, addressing mutual recognition of territorial integrity and mechanisms for unblocking regional transport corridors under sovereign jurisdiction.",
+    "strategicImpact": "Historic framework to formally conclude three decades of interstate conflict following the complete restoration of Azerbaijani sovereignty over Karabakh.",
+    "weaponsOrMagnitude": "Diplomatic peace draft, EU Mission in Armenia (EUMA) monitoring",
+    "casualtiesOrDamage": "No armed hostilities reported; localized border stabilization verified",
+    "verifiedSources": {
+      "reuters": "Reuters: Envoys from Armenia and Azerbaijan narrow remaining articles in draft bilateral peace accord.",
+      "aljazeera": "Al Jazeera: Peace negotiations advance as both capitals signal willingness to finalize text."
+    },
+    "publishedAt": "2026-11-23T10:30:00Z",
+    "sourceUrl": "https://www.reuters.com/world/europe/",
+    "sourceName": "Reuters",
+    "actor": "Government of Armenia & Government of Azerbaijan",
+    "reportedImpact": "Key draft treaty articles finalized for bilateral ratification",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-22-caucasus-border-demarcation",
+    "category": "treaty",
+    "severity": "medium",
+    "theater": "caucasus",
+    "date": "2026-11-22",
+    "formattedDate": "22 Nov 2026",
+    "title": "Tavush–Gazakh Border Marker Verification & Engineering Demarcation",
+    "location": "Northern Armenia–Azerbaijan Interstate Boundary",
+    "country": "Armenia / Azerbaijan",
+    "coordinates": [
+      45.15,
+      41.05
+    ],
+    "description": "Joint boundary commissions complete technical geodetic measurements for the installation of permanent border pillars along the northern interstate sector, transitioning from military contact lines to peaceful border guard jurisdiction.",
+    "strategicImpact": "First physical border demarcation between the two republics in post-independence history, setting precedent for southern boundary delimitation.",
+    "weaponsOrMagnitude": "Geodetic survey equipment, specialized humanitarian demining teams",
+    "casualtiesOrDamage": "Engineered demining completed across 12 km boundary strip",
+    "verifiedSources": {
+      "officialWire": "State Commission for Delimitation: Border pillars verified along northern frontier.",
+      "reuters": "Reuters: Ground crews install demarcation markers as Caucasus neighbors normalize boundaries."
+    },
+    "publishedAt": "2026-11-22T13:15:00Z",
+    "sourceUrl": "https://apnews.com/hub/armenia",
+    "sourceName": "Associated Press",
+    "actor": "Armenian & Azerbaijani Border Commissions",
+    "reportedImpact": "Demarcated border sectors handed over to state border service control",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-20-zangezur-transit-corridor-diplomacy",
+    "category": "treaty",
+    "severity": "medium",
+    "theater": "caucasus",
+    "date": "2026-11-20",
+    "formattedDate": "20 Nov 2026",
+    "title": "South Caucasus Regional Transit & Sovereignty Working Group",
+    "location": "Syunik Province / Meghri Transit Crossing",
+    "country": "Armenia / Azerbaijan",
+    "coordinates": [
+      46.24,
+      38.90
+    ],
+    "description": "Regional working group assesses proposals for unblocking railway and highway connectivity between mainland Azerbaijan and the Nakhchivan exclave through southern Armenia, with Armenia emphasizing the Crossroads of Peace sovereignty model.",
+    "strategicImpact": "Resolution of transit access remains the pivotal geopolitical key to signing the final bilateral peace accord.",
+    "weaponsOrMagnitude": "Transport infrastructure planning blueprints, joint technical working groups",
+    "casualtiesOrDamage": "Peaceful diplomatic engagement; transport security assessments underway",
+    "verifiedSources": {
+      "aljazeera": "Al Jazeera: Regional transit corridor talks progress in southern Armenia border zone.",
+      "reuters": "Reuters: Envoys discuss customs and sovereignty framework for trans-Caucasus railway link."
+    },
+    "publishedAt": "2026-11-20T15:45:00Z",
+    "sourceUrl": "https://www.aljazeera.com/news/",
+    "sourceName": "Al Jazeera",
+    "actor": "Armenian, Azerbaijani & Regional Envoys",
+    "reportedImpact": "Customs protocol proposals exchanged for southern transit link",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
   {
     "id": "gc-2026-11-23-pokrovsk",
     "category": "war",

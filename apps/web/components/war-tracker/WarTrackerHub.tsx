@@ -21,6 +21,8 @@ export function WarTrackerHub({
   const normalizeTheater = (th?: string): string => {
     if (th === 'iran') return 'middle-east';
     if (th === 'americas' || th === 'usa') return 'americas';
+    if (th === 'south-asia' || th === 'india' || th === 'pakistan' || th === 'afghanistan') return 'south-asia';
+    if (th === 'caucasus' || th === 'armenia' || th === 'azerbaijan') return 'caucasus';
     if (th === 'ukraine' || th === 'middle-east' || th === 'red-sea' || th === 'asia-pacific') {
       return th;
     }

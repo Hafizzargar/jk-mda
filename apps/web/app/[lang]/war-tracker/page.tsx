@@ -26,10 +26,14 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
       ? 'Middle East & Iran Conflict Map: Live Missile Strikes & Escalation Tracker'
       : theater === 'ukraine'
       ? 'Russia–Ukraine War Frontline Map: Real-Time Combat & Territory Tracker'
+      : theater === 'south-asia' || theater === 'india'
+      ? 'South Asia & Himalayan Fronts: India–China LAC & Pak–Afghan Border Monitor'
+      : theater === 'caucasus' || theater === 'armenia' || theater === 'azerbaijan'
+      ? 'Armenia–Azerbaijan & Caucasus Conflict Map: Border Demarcation & Peace Tracker'
       : 'Live War Tracker: Interactive World Conflict Map, Strikes & Frontlines';
 
   const description =
-    'Interactive world conflict and crisis monitor. Curated geographic tracking of active frontlines (Russia-Ukraine 1,200km line of contact, Middle East regional escalation, Red Sea shipping routes), verified strike reports, and critical maritime transit incidents compiled from published international news wires.';
+    'Interactive world conflict and crisis monitor. Curated geographic tracking of active frontlines (Russia-Ukraine, Middle East, Red Sea, India-China Line of Actual Control, Durand Line, and South Caucasus demarcation), verified strike reports, and critical transit incidents compiled from published international news wires.';
 
   const canonicalUrl = `${SITE_URL}/en/war-tracker`;
 
@@ -41,6 +45,11 @@ export async function generateMetadata({ params, searchParams }: WarTrackerPageP
     'middle east conflict tracker',
     'iran israel war map',
     'red sea shipping map',
+    'india china lac map',
+    'pakistan afghanistan border clashes',
+    'durand line border conflict',
+    'armenia azerbaijan border map',
+    'south caucasus peace treaty',
     'global crisis monitor',
     'live frontlines map',
     'interactive war map',

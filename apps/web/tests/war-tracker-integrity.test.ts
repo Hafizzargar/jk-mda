@@ -88,6 +88,32 @@ describe('P0: War Tracker Editorial Integrity & Strict Source Validation', () =>
       );
     }
   });
+
+  it('includes verified coverage for China-India, Pakistan vs Afghanistan, and Azerbaijan vs Armenia', () => {
+    const southAsiaEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.theater === 'south-asia');
+    const caucasusEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.theater === 'caucasus');
+
+    assert.ok(southAsiaEvents.length >= 3, `Expected at least 3 south-asia events, got ${southAsiaEvents.length}`);
+    assert.ok(caucasusEvents.length >= 3, `Expected at least 3 caucasus events, got ${caucasusEvents.length}`);
+
+    // Verify China-India representation
+    const chinaIndia = southAsiaEvents.some(
+      (e) => e.title.includes('India–China') || e.location.includes('Depsang')
+    );
+    assert.strictEqual(chinaIndia, true, 'Must include India-China LAC events');
+
+    // Verify Pakistan vs Afghanistan representation
+    const pakAfg = southAsiaEvents.some(
+      (e) => e.country.includes('Pakistan') && (e.country.includes('Afghanistan') || e.location.includes('Afghan'))
+    );
+    assert.strictEqual(pakAfg, true, 'Must include Pakistan vs Afghanistan border events');
+
+    // Verify Azerbaijan vs Armenia representation
+    const azArm = caucasusEvents.some(
+      (e) => e.title.includes('Armenia–Azerbaijan')
+    );
+    assert.strictEqual(azArm, true, 'Must include Armenia-Azerbaijan conflict / peace events');
+  });
 });
 
 describe('P0: Survey of India Sovereign Boundary Legal Compliance', () => {
