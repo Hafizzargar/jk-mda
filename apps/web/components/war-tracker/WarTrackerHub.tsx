@@ -38,10 +38,10 @@ export function WarTrackerHub({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#f4f7fb] text-slate-800 flex flex-col font-sans">
       {/* Global Theater Switcher Header Banner */}
-      <div className="bg-slate-900 border-b border-slate-800 px-4 py-2 text-xs">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white border-b border-slate-200 px-4 py-2 text-xs shadow-xs">
+        <div className="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">
               Global Conflict Theaters:
@@ -52,10 +52,10 @@ export function WarTrackerHub({
             <button
               type="button"
               onClick={() => switchTheater('ukraine')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
                 theater === 'ukraine'
-                  ? 'bg-cyan-500 text-slate-950 shadow-md font-extrabold'
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+                  ? 'bg-blue-600 text-white shadow-xs font-black'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
               <span>🇷🇺 🇺🇦</span>
@@ -65,10 +65,10 @@ export function WarTrackerHub({
             <button
               type="button"
               onClick={() => switchTheater('iran')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
                 theater === 'iran'
-                  ? 'bg-rose-600 text-white shadow-md font-extrabold'
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+                  ? 'bg-rose-600 text-white shadow-xs font-black'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
               <span>🇮🇷 🇺🇸 🇮🇱</span>

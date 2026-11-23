@@ -1,5 +1,21 @@
 // Comprehensive geographic coordinates and timeline dataset for Russia–Ukraine War (Feb 2022 – Nov 2026)
 
+export interface MultiSourceWires {
+  bbc: string;
+  aljazeera: string;
+  ukrainianWire: string;
+  russianWire: string;
+}
+
+export interface TacticalAsset {
+  kind: 'airplane' | 'tank' | 'tanker_ship' | 'missile';
+  label: string;
+  originName?: string;
+  targetName?: string;
+  from?: { lat: number; lng: number };
+  to?: { lat: number; lng: number };
+}
+
 export interface ConflictEvent {
   id: string;
   date: string; // YYYY-MM-DD
@@ -13,6 +29,8 @@ export interface ConflictEvent {
   strategicSignificance: string;
   weaponsUsed?: string;
   verifiedSource?: string;
+  tacticalAsset?: TacticalAsset;
+  multiSourceWires?: MultiSourceWires;
 }
 
 export interface TerritoryKeyframe {
@@ -23,14 +41,14 @@ export interface TerritoryKeyframe {
   polygonPath: string;
 }
 
-// Map bounds for Ukraine coordinate projection
-// Longitude: 22.0 to 40.5 (West to East)
-// Latitude: 44.0 to 52.5 (South to North)
+// Map bounds calibrated for broad strategic view including Moscow, Kursk, Poland, Belarus, Ukraine & Black Sea
+// Longitude: 20.0 to 42.0 (West to East)
+// Latitude: 43.5 to 56.5 (South to North)
 export const MAP_GEO_BOUNDS = {
-  minLng: 21.8,
-  maxLng: 40.8,
-  minLat: 44.0,
-  maxLat: 52.6,
+  minLng: 20.0,
+  maxLng: 42.0,
+  minLat: 43.5,
+  maxLat: 56.5,
   svgWidth: 900,
   svgHeight: 560,
 };
@@ -56,25 +74,18 @@ export interface MapCity {
 }
 
 export const MAP_CITIES: MapCity[] = [
+  { name: 'Moscow', lat: 55.7558, lng: 37.6173, country: 'Russia', isCapital: true },
+  { name: 'Kursk', lat: 51.7304, lng: 36.1927, country: 'Russia' },
   { name: 'Kyiv', lat: 50.4501, lng: 30.5234, country: 'Ukraine', isCapital: true },
   { name: 'Kharkiv', lat: 49.9935, lng: 36.2304, country: 'Ukraine' },
-  { name: 'Odesa', lat: 46.4825, lng: 30.7233, country: 'Ukraine' },
   { name: 'Dnipro', lat: 48.4647, lng: 35.0407, country: 'Ukraine' },
   { name: 'Zaporizhzhia', lat: 47.8388, lng: 35.1396, country: 'Ukraine' },
-  { name: 'Kherson', lat: 46.6354, lng: 32.6169, country: 'Ukraine' },
   { name: 'Donetsk', lat: 48.0159, lng: 37.8028, country: 'Ukraine' },
-  { name: 'Luhansk', lat: 48.5740, lng: 39.3078, country: 'Ukraine' },
   { name: 'Mariupol', lat: 47.0951, lng: 37.5494, country: 'Ukraine' },
+  { name: 'Kherson', lat: 46.6354, lng: 32.6169, country: 'Ukraine' },
+  { name: 'Odesa', lat: 46.4825, lng: 30.7233, country: 'Ukraine' },
   { name: 'Sevastopol', lat: 44.6160, lng: 33.5224, country: 'Ukraine' },
   { name: 'Lviv', lat: 49.8397, lng: 24.0297, country: 'Ukraine' },
-  { name: 'Mykolaiv', lat: 46.9750, lng: 31.9946, country: 'Ukraine' },
-  { name: 'Chernihiv', lat: 51.4982, lng: 31.2849, country: 'Ukraine' },
-  { name: 'Sumy', lat: 50.9077, lng: 34.7981, country: 'Ukraine' },
-  { name: 'Kursk', lat: 51.7304, lng: 36.1927, country: 'Russia' },
-  { name: 'Belgorod', lat: 50.5997, lng: 36.5873, country: 'Russia' },
-  { name: 'Rostov-on-Don', lat: 47.2357, lng: 39.7015, country: 'Russia' },
-  { name: 'Minsk', lat: 53.9045, lng: 27.5615, country: 'Belarus', isCapital: true },
-  { name: 'Warsaw', lat: 52.2297, lng: 21.0122, country: 'Poland', isCapital: true },
 ];
 
 // Chronological War Events from 24 Feb 2022 to Nov 2026
