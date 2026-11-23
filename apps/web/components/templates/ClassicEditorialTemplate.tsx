@@ -1141,18 +1141,33 @@ export function ClassicEditorialTemplate({
                     LIVE WIRE
                   </span>
                 </div>
-                <Link
-                  href={`${langPrefix}/war-tracker`}
-                  className="mb-2.5 p-2 rounded-lg bg-slate-950 text-white flex items-center justify-between text-left group hover:bg-slate-900 transition"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                    <span className="text-[10px] font-bold text-slate-100 group-hover:text-cyan-400 transition">
-                      Russia–Ukraine Interactive War Map
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-cyan-400 font-bold">Open ↗</span>
-                </Link>
+                <div className="space-y-1.5 mb-2.5">
+                  <Link
+                    href={`${langPrefix}/war-tracker?theater=ukraine`}
+                    className="p-2 rounded-lg bg-slate-950 text-white flex items-center justify-between text-left group hover:bg-slate-900 transition border border-slate-800/60"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                      <span className="text-[10px] font-bold text-slate-100 group-hover:text-cyan-400 transition">
+                        🇷🇺 🇺🇦 Russia–Ukraine War Map
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-cyan-400 font-bold">Open ↗</span>
+                  </Link>
+
+                  <Link
+                    href={`${langPrefix}/iran-conflict-map`}
+                    className="p-2 rounded-lg bg-slate-950 text-white flex items-center justify-between text-left group hover:bg-slate-900 transition border border-slate-800/60"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      <span className="text-[10px] font-bold text-slate-100 group-hover:text-cyan-400 transition">
+                        🇮🇷 🇺🇸 🇮🇱 Iran Strikes Map
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-amber-400 font-bold">Open ↗</span>
+                  </Link>
+                </div>
                 <div className="space-y-2.5 divide-y divide-stone-100">
                   {conflictNews.slice(0, 3).map((item) => (
                     <article key={item.id} className="pt-2 first:pt-0">
@@ -1521,25 +1536,47 @@ export function ClassicEditorialTemplate({
                     Real-time defense, conflict corridors, and UN peace operations intelligence.
                   </p>
 
-                  <Link
-                    href={`${langPrefix}/war-tracker`}
-                    className="mb-3.5 p-2.5 rounded-xl bg-slate-950 text-white flex items-center justify-between group hover:bg-slate-900 border border-slate-800 transition shadow-xs"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
-                      <div className="text-left">
-                        <div className="text-[11px] font-bold text-white group-hover:text-cyan-400 transition">
-                          Russia–Ukraine War Interactive Map
-                        </div>
-                        <div className="text-[9.5px] text-slate-400 font-mono">
-                          Territory &amp; Attack Tracker • 2022 to 2026
+                  <div className="space-y-2 mb-3.5">
+                    <Link
+                      href={`${langPrefix}/war-tracker?theater=ukraine`}
+                      className="p-2.5 rounded-xl bg-slate-950 text-white flex items-center justify-between group hover:bg-slate-900 border border-slate-800 transition shadow-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                        <div className="text-left">
+                          <div className="text-[11px] font-bold text-white group-hover:text-cyan-400 transition">
+                            🇷🇺 🇺🇦 Russia–Ukraine War Map
+                          </div>
+                          <div className="text-[9.5px] text-slate-400 font-mono">
+                            Territory &amp; Attack Tracker • 2022 to 2026
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <span className="text-xs text-cyan-400 font-bold group-hover:translate-x-0.5 transition-transform shrink-0">
-                      Explore ↗
-                    </span>
-                  </Link>
+                      <span className="text-xs text-cyan-400 font-bold group-hover:translate-x-0.5 transition-transform shrink-0">
+                        Explore ↗
+                      </span>
+                    </Link>
+
+                    <Link
+                      href={`${langPrefix}/iran-conflict-map`}
+                      className="p-2.5 rounded-xl bg-slate-950 text-white flex items-center justify-between group hover:bg-slate-900 border border-slate-800 transition shadow-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                        <div className="text-left">
+                          <div className="text-[11px] font-bold text-white group-hover:text-amber-400 transition">
+                            🇮🇷 🇺🇸 🇮🇱 Iran–US–Israel Conflict Map
+                          </div>
+                          <div className="text-[9.5px] text-slate-400 font-mono">
+                            Key Strikes &amp; Nuclear Facilities • 2024 to 2026
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-xs text-amber-400 font-bold group-hover:translate-x-0.5 transition-transform shrink-0">
+                        Explore ↗
+                      </span>
+                    </Link>
+                  </div>
 
                   <div className="space-y-3.5 divide-y divide-slate-100">
                     {conflictNews.slice(0, 5).map((item) => (

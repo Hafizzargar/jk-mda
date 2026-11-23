@@ -2,23 +2,32 @@ import { Metadata } from 'next';
 import { createServerAnonClient } from '@/lib/supabase-server';
 import { getBrandSettings } from '@/lib/brand';
 import { SITE_URL } from '@/lib/config';
-import { UkraineWarTracker } from '@/components/war-tracker/UkraineWarTracker';
+import { WarTrackerHub } from '@/components/war-tracker/WarTrackerHub';
 
 export const revalidate = 60; // 1-minute caching for fresh telemetry
 
 interface WarTrackerPageProps {
   params: Promise<{ lang: string }>;
+  searchParams?: Promise<{ theater?: string }>;
 }
 
-export async function generateMetadata({ params }: WarTrackerPageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: WarTrackerPageProps): Promise<Metadata> {
   const { lang } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : {};
+  const isIran = resolvedSearchParams?.theater === 'iran';
+
   const supabase = createServerAnonClient();
   const brand = await getBrandSettings(supabase);
 
-  const title = `Russia–Ukraine War Interactive Conflict & Territory Tracker | ${brand.name}`;
-  const description =
-    'Interactive tactical conflict map and timeline tracking the Russia-Ukraine war from February 2022 to November 2026. Explore territorial control changes, verified strikes, frontline operations, and strategic assessments.';
-  const url = `${SITE_URL}/${lang}/war-tracker`;
+  const title = isIran
+    ? `Iran–US–Israel Conflict: Key Strikes Interactive Map | ${brand.name}`
+    : `Russia–Ukraine War Interactive Conflict & Territory Tracker | ${brand.name}`;
+
+  const description = isIran
+    ? 'Interactive timeline and strikes map tracking major engagements between Iran, Israel, and the United States across Tehran, Isfahan, Tel Aviv, Beirut, and the Strait of Hormuz from April 2024 to November 2026.'
+    : 'Interactive tactical conflict map and timeline tracking the Russia-Ukraine war from February 2022 to November 2026. Explore territorial control changes, verified strikes, frontline operations, and strategic assessments.';
+
+  const url = `${SITE_URL}/${lang}/war-tracker${isIran ? '?theater=iran' : ''}`;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -37,7 +46,7 @@ export async function generateMetadata({ params }: WarTrackerPageProps): Promise
           url: '/kcpjln-wide-banner.webp',
           width: 1200,
           height: 630,
-          alt: 'Russia–Ukraine War Interactive Conflict Tracker',
+          alt: isIran ? 'Iran–US–Israel Conflict Map' : 'Russia–Ukraine War Interactive Conflict Tracker',
         },
       ],
     },
@@ -49,15 +58,19 @@ export async function generateMetadata({ params }: WarTrackerPageProps): Promise
   };
 }
 
-export default async function WarTrackerPage({ params }: WarTrackerPageProps) {
+export default async function WarTrackerPage({ params, searchParams }: WarTrackerPageProps) {
   const { lang } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : {};
+  const initialTheater = resolvedSearchParams?.theater === 'iran' ? 'iran' : 'ukraine';
+
   const supabase = createServerAnonClient();
   const brand = await getBrandSettings(supabase);
 
   return (
-    <UkraineWarTracker
+    <WarTrackerHub
       lang={lang}
       brandName={brand.name || 'KJCPL'}
+      initialTheater={initialTheater}
     />
   );
 }
