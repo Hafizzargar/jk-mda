@@ -70,6 +70,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1.0,
     },
     {
+      url: `${SITE_URL}/en/war-tracker`,
+      lastModified: new Date(),
+      changeFrequency: 'always',
+      priority: 1.0,
+    },
+    {
+      url: `${SITE_URL}/en/ukraine-russia-war`,
+      lastModified: new Date(),
+      changeFrequency: 'always',
+      priority: 0.95,
+    },
+    {
+      url: `${SITE_URL}/en/iran-conflict-map`,
+      lastModified: new Date(),
+      changeFrequency: 'always',
+      priority: 0.95,
+    },
+    {
       url: `${SITE_URL}/en/latest`,
       lastModified: new Date(),
       changeFrequency: 'always',

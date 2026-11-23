@@ -122,6 +122,10 @@ export function GlobalCrisisMap({
   const userInteractedWithSidebarRef = useRef<boolean>(false);
   const [autoHideCountdown, setAutoHideCountdown] = useState<number | null>(5);
 
+  // Top Google-Style Interactive Search Bar
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+
   // Auto-hide the sidebar after 5 seconds on initial entry so users can see the full map clearly
   useEffect(() => {
     const timer = setInterval(() => {
@@ -258,6 +262,24 @@ export function GlobalCrisisMap({
       return true;
     });
   }, [eventsList, currentDate.timestamp, activeCategory]);
+
+  // Google-Style Search: Instant conflict, country, ship or strike filtering
+  const searchResults = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase().trim();
+    return eventsList
+      .filter(
+        (ev) =>
+          ev.title.toLowerCase().includes(q) ||
+          ev.location.toLowerCase().includes(q) ||
+          ev.country.toLowerCase().includes(q) ||
+          (ev.fromCountry && ev.fromCountry.toLowerCase().includes(q)) ||
+          (ev.toCountry && ev.toCountry.toLowerCase().includes(q)) ||
+          (ev.whoFired && ev.whoFired.toLowerCase().includes(q)) ||
+          (ev.target && ev.target.toLowerCase().includes(q))
+      )
+      .slice(0, 6);
+  }, [eventsList, searchQuery]);
 
   // Automated Live Incident Radar: Auto-cycles every 4.5 seconds so user sees ship crashes, plane emergencies & strikes automatically
   const [autoSpotlightIndex, setAutoSpotlightIndex] = useState<number>(0);
@@ -1107,6 +1129,73 @@ export function GlobalCrisisMap({
               <span>📋</span>
               <span className="hidden xs:inline">Events ({visibleEvents.length})</span>
             </button>
+
+            {/* Google-Style Instant Map Search Bar */}
+            <div className="relative flex items-center shrink-0">
+              <div className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/90 px-2 py-1 rounded-lg border border-slate-200/80 transition">
+                <span className="text-slate-400 text-xs">🔍</span>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  onFocus={() => setSearchOpen(true)}
+                  placeholder="Search conflict, city, country..."
+                  className="bg-transparent border-none outline-none text-[11px] font-bold text-slate-800 placeholder:text-slate-400 w-[130px] sm:w-[180px]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSearchOpen(false);
+                    }}
+                    className="text-slate-400 hover:text-slate-700 text-xs font-bold px-0.5 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Instant Search Results Dropdown */}
+              {searchOpen && searchResults.length > 0 && (
+                <div className="absolute top-[calc(100%+6px)] left-0 w-[270px] sm:w-[320px] bg-white/95 backdrop-blur-md rounded-xl border border-slate-200 shadow-2xl overflow-hidden z-50 p-1 space-y-0.5 animate-in fade-in duration-100">
+                  <div className="px-2 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
+                    <span>Direct Matches ({searchResults.length})</span>
+                    <span className="text-[9px] text-emerald-600 font-bold">● Click to Fly</span>
+                  </div>
+                  {searchResults.map((ev) => (
+                    <div
+                      key={ev.id}
+                      onClick={() => {
+                        setSelectedEventId(ev.id);
+                        setSearchOpen(false);
+                        setSearchQuery('');
+                        mapRef.current?.flyTo({
+                          center: ev.coordinates,
+                          zoom: Math.min(Math.max(mapRef.current.getZoom(), 3.2), 4.2),
+                          speed: 1.0,
+                        });
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer flex flex-col gap-0.5 text-left border border-transparent hover:border-rose-100"
+                    >
+                      <div className="font-bold text-slate-900 text-[11px] truncate flex items-center gap-1.5">
+                        <span className="text-xs">
+                          {ev.category === 'ship' ? '🚢' : ev.category === 'plane' ? '✈️' : ev.category === 'strike' ? '💥' : '⚔️'}
+                        </span>
+                        <span className="truncate">{ev.title}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate flex items-center justify-between">
+                        <span>📍 {ev.location}, {ev.country}</span>
+                        {ev.fromCountry && <span className="font-bold text-emerald-600">{ev.fromCountry} ➔ {ev.toCountry}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* MapLibre WebGL Canvas Container */}
