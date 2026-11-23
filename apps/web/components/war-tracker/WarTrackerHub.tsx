@@ -23,6 +23,7 @@ export function WarTrackerHub({
     if (th === 'americas' || th === 'usa') return 'americas';
     if (th === 'south-asia' || th === 'india' || th === 'pakistan' || th === 'afghanistan') return 'south-asia';
     if (th === 'caucasus' || th === 'armenia' || th === 'azerbaijan') return 'caucasus';
+    if (th === 'africa' || th === 'sudan' || th === 'congo' || th === 'drc') return 'africa';
     if (th === 'ukraine' || th === 'middle-east' || th === 'red-sea' || th === 'asia-pacific') {
       return th;
     }

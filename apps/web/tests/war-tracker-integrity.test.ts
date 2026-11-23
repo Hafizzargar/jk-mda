@@ -114,6 +114,25 @@ describe('P0: War Tracker Editorial Integrity & Strict Source Validation', () =>
     );
     assert.strictEqual(azArm, true, 'Must include Armenia-Azerbaijan conflict / peace events');
   });
+
+  it('guarantees balanced worldwide multi-continent conflict distribution across all theaters', () => {
+    const africaEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.theater === 'africa');
+    const americasEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.theater === 'americas');
+    const asiaPacificEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.theater === 'asia-pacific');
+    const europeEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.theater === 'europe' || e.theater === 'ukraine');
+
+    assert.ok(africaEvents.length >= 3, `Expected at least 3 Africa events, got ${africaEvents.length}`);
+    assert.ok(americasEvents.length >= 3, `Expected at least 3 Americas events, got ${americasEvents.length}`);
+    assert.ok(asiaPacificEvents.length >= 3, `Expected at least 3 Asia-Pacific events, got ${asiaPacificEvents.length}`);
+    assert.ok(europeEvents.length >= 5, `Expected at least 5 Europe/Ukraine events, got ${europeEvents.length}`);
+
+    // Verify key world regions are populated
+    assert.ok(africaEvents.some((e) => e.country.includes('Sudan')), 'Must include Sudan');
+    assert.ok(africaEvents.some((e) => e.country.includes('Congo')), 'Must include DR Congo');
+    assert.ok(asiaPacificEvents.some((e) => e.country.includes('Myanmar')), 'Must include Myanmar');
+    assert.ok(asiaPacificEvents.some((e) => e.title.includes('South China Sea') || e.country.includes('Philippines')), 'Must include South China Sea');
+    assert.ok(americasEvents.some((e) => e.country.includes('Haiti')), 'Must include Haiti');
+  });
 });
 
 describe('P0: Survey of India Sovereign Boundary Legal Compliance', () => {

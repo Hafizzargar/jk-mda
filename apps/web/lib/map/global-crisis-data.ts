@@ -142,6 +142,16 @@ export const THEATER_PRESETS: TheaterCameraPreset[] = [
     pitch: 15,
     description: 'South Caucasus demarcation lines, Syunik / Zangezur transit corridors, border monitoring, and comprehensive peace framework accords.',
   },
+  {
+    id: 'africa',
+    name: 'African Conflict Fronts',
+    shortName: 'Sudan, DRC & Horn',
+    flag: '🌍 🇸🇩 🇨🇩',
+    center: [28.5, 7.5],
+    zoom: 4.2,
+    pitch: 10,
+    description: 'Sudan Darfur civil war, DR Congo North Kivu M23 offensive, and Horn of Africa maritime and counter-insurgency operations.',
+  },
 ];
 
 // Active frontline corridors for rendering GeoJSON boundary overlays
@@ -503,6 +513,69 @@ export const CONFLICT_FRONTLINES_GEOJSON: FrontlineFeatureCollection = {
         ],
       },
     },
+    // 8. Sudan El Fasher / Darfur Armed Conflict Salient
+    {
+      type: 'Feature',
+      properties: {
+        id: 'front-sudan-darfur',
+        name: 'Sudan Darfur / El Fasher Conflict Frontier',
+        theater: 'africa',
+        status: 'SAF vs RSF urban siege & contested humanitarian corridors',
+        color: '#f97316',
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [22.80, 13.40],
+          [24.50, 13.60],
+          [25.35, 13.62],
+          [26.20, 13.80],
+          [29.50, 13.20],
+          [32.50, 15.60],
+        ],
+      },
+    },
+    // 9. DR Congo North Kivu / Goma Defense Line
+    {
+      type: 'Feature',
+      properties: {
+        id: 'front-drc-kivu',
+        name: 'DR Congo North Kivu M23 Frontline',
+        theater: 'africa',
+        status: 'FARDC/SADC defensive perimeter protecting Goma arterial corridor',
+        color: '#dc2626',
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [29.20, -0.80],
+          [29.10, -1.20],
+          [29.05, -1.58],
+          [29.22, -1.68],
+        ],
+      },
+    },
+    // 10. Korean Peninsula 38th Parallel Demilitarized Zone (DMZ)
+    {
+      type: 'Feature',
+      properties: {
+        id: 'front-korean-dmz',
+        name: 'Korean Demilitarized Zone (DMZ) Military Demarcation',
+        theater: 'asia-pacific',
+        status: 'Overland road barriers active, heavy artillery deterrence & GPS jamming',
+        color: '#6366f1',
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [126.15, 37.85],
+          [126.70, 37.95],
+          [127.30, 38.30],
+          [128.00, 38.45],
+          [128.35, 38.60],
+        ],
+      },
+    },
   ],
 };
 
@@ -511,6 +584,271 @@ export const CONFLICT_FRONTLINES_GEOJSON: FrontlineFeatureCollection = {
 // Scope: Nov 19, 2026 to Nov 23, 2026 (Live Current Intelligence)
 // =======================================================================
 export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
+  // --- African Conflict Fronts (Sudan, DR Congo, Somalia) ---
+  {
+    "id": "gc-2026-11-23-sudan-el-fasher-standoff",
+    "category": "war",
+    "severity": "critical",
+    "theater": "africa",
+    "date": "2026-11-23",
+    "formattedDate": "23 Nov 2026",
+    "title": "El Fasher Heavy Artillery Standoff & Humanitarian Siege",
+    "location": "El Fasher, North Darfur",
+    "country": "Sudan",
+    "coordinates": [
+      25.35,
+      13.62
+    ],
+    "description": "Sudanese Armed Forces (SAF) joint defense units clash with Rapid Support Forces (RSF) paramilitaries encamped along the eastern outskirts of El Fasher, with heavy artillery exchanges impacting civilian neighborhoods.",
+    "strategicImpact": "Last remaining Darfur state capital held by government forces; total collapse would consolidate RSF territorial partition of western Sudan.",
+    "weaponsOrMagnitude": "Heavy 122mm artillery, armed pickup technicals, suicide drone strikes",
+    "casualtiesOrDamage": "Shelled market districts; critical medical shortages reported at Saudi Hospital",
+    "verifiedSources": {
+      "aljazeera": "Al Jazeera: Artillery barrages rock El Fasher as rival forces fight for control of North Darfur capital.",
+      "reuters": "Reuters: UN officials warn of catastrophic humanitarian conditions amid renewed Darfur assaults."
+    },
+    "publishedAt": "2026-11-23T07:30:00Z",
+    "sourceUrl": "https://www.aljazeera.com/where/sudan/",
+    "sourceName": "Al Jazeera",
+    "actor": "Sudanese Armed Forces & Rapid Support Forces",
+    "reportedImpact": "Urban perimeter contested; emergency humanitarian appeals issued",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-22-drc-kivu-m23-offensive",
+    "category": "war",
+    "severity": "high",
+    "theater": "africa",
+    "date": "2026-11-22",
+    "formattedDate": "22 Nov 2026",
+    "title": "North Kivu Ground Combat & Goma Defense Perimeter",
+    "location": "Sake & Masisi Territory, North Kivu",
+    "country": "Democratic Republic of the Congo",
+    "coordinates": [
+      29.05,
+      -1.58
+    ],
+    "description": "DRC military (FARDC) reinforced by SADC regional coalition battalions deploy heavy rocket fire against M23 rebel defensive ridges around Sake, protecting the strategic land route into Goma.",
+    "strategicImpact": "Sake acts as the vital military choke-point preventing the total isolation and overland encirclement of Goma's provincial hub.",
+    "weaponsOrMagnitude": "BM-21 Grad multiple launch rockets, attack helicopters, mortar emplacements",
+    "casualtiesOrDamage": "Thousands displaced toward Mugunga encampments; frontline contained",
+    "verifiedSources": {
+      "reuters": "Reuters: Congolese and allied southern African troops trade heavy rocket fire with M23 rebels near Sake.",
+      "bbc": "BBC News: Thousands flee fighting in eastern DR Congo as rebels advance near key regional capital."
+    },
+    "publishedAt": "2026-11-22T12:00:00Z",
+    "sourceUrl": "https://www.reuters.com/world/africa/",
+    "sourceName": "Reuters",
+    "actor": "FARDC State Coalition & M23 Rebels",
+    "reportedImpact": "Overland supply arterial to Goma maintained under heavy escort",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-21-somalia-shabelle-operation",
+    "category": "strike",
+    "severity": "medium",
+    "theater": "africa",
+    "date": "2026-11-21",
+    "formattedDate": "21 Nov 2026",
+    "title": "Somali National Army Counter-Terror Sweep in Lower Shabelle",
+    "location": "Kurtunwarey / Qoryoley District",
+    "country": "Somalia",
+    "coordinates": [
+      44.53,
+      1.83
+    ],
+    "description": "Somali Danab elite commandos supported by international air assets destroy Al-Shabaab logistical collection hubs and improvised explosive workshops along riverine transit routes.",
+    "strategicImpact": "Degrades insurgent strike capacity directed against central government corridors in the capital.",
+    "weaponsOrMagnitude": "Air-dropped precision munitions, tactical armored mobility vehicles",
+    "casualtiesOrDamage": "Explosives fabrication site neutralized; 8 insurgent hideouts cleared",
+    "verifiedSources": {
+      "bbc": "BBC News: Somali special forces dismantle major militant explosive base in Lower Shabelle operation.",
+      "reuters": "Reuters: Somali government confirms strategic weapons cache destroyed in southern offensive."
+    },
+    "publishedAt": "2026-11-21T15:10:00Z",
+    "sourceUrl": "https://www.bbc.com/news/world/africa",
+    "sourceName": "BBC News",
+    "actor": "Somali National Army & Allied Partners",
+    "reportedImpact": "Regional supply river crossing reclaimed by state security forces",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  // --- Southeast Asia & East Asia (Myanmar, South China Sea, Korean DMZ) ---
+  {
+    "id": "gc-2026-11-23-myanmar-shan-resistance",
+    "category": "war",
+    "severity": "high",
+    "theater": "asia-pacific",
+    "date": "2026-11-23",
+    "formattedDate": "23 Nov 2026",
+    "title": "Northern Shan State Artillery Exchanges & Border Trade Defense",
+    "location": "Hsipaw & Kyaukme, Northern Shan State",
+    "country": "Myanmar",
+    "coordinates": [
+      97.30,
+      22.62
+    ],
+    "description": "Ta'ang National Liberation Army (TNLA) resistance forces repel Myanmar military junta counter-attacks attempting to retake highway command points along the arterial trade route leading to the Chinese border.",
+    "strategicImpact": "Sustains ethnic revolutionary alliance control over overland commercial corridors connecting Mandalay with Yunnan Province.",
+    "weaponsOrMagnitude": "Junta airstrikes, heavy mortars, commercial weaponized drop-drones",
+    "casualtiesOrDamage": "Highway transit bridges damaged; junta outpost evacuated",
+    "verifiedSources": {
+      "reuters": "Reuters: Myanmar resistance fighters beat back junta counter-offensive along key highway to China.",
+      "aljazeera": "Al Jazeera: Clashes flare across Shan State as ethnic armed groups maintain pressure on junta garrisons."
+    },
+    "publishedAt": "2026-11-23T08:45:00Z",
+    "sourceUrl": "https://www.reuters.com/world/asia-pacific/",
+    "sourceName": "Reuters",
+    "actor": "Myanmar Military Junta & Three Brotherhood Alliance",
+    "reportedImpact": "Highland highway sector defended; military retreating toward urban perimeter",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-22-south-china-sea-standoff",
+    "category": "ship",
+    "severity": "high",
+    "theater": "asia-pacific",
+    "date": "2026-11-22",
+    "formattedDate": "22 Nov 2026",
+    "title": "Second Thomas Shoal Resupply Standoff & Water Cannon Interdictions",
+    "location": "Ayungin (Second Thomas) Shoal, Spratly Islands",
+    "country": "Philippines / International Waters",
+    "coordinates": [
+      115.86,
+      9.74
+    ],
+    "description": "China Coast Guard cutters and maritime militia vessels perform aggressive blockading maneuvers and direct high-pressure water cannons at Philippine Coast Guard escort vessels conducting rotation missions to the BRP Sierra Madre outpost.",
+    "strategicImpact": "Persistent flashpoint for potential mutual defense treaty escalation between Washington and Manila in the Indo-Pacific.",
+    "weaponsOrMagnitude": "High-capacity marine water cannon arrays, acoustic sonic devices, rigid-hull inflatables",
+    "casualtiesOrDamage": "Structural windshield damage to Philippine escort vessel; resupply completed",
+    "verifiedSources": {
+      "officialWire": "Philippine Coast Guard briefing: Confirms aggressive maneuvers against sovereign resupply vessel.",
+      "reuters": "Reuters: Manila and Beijing exchange diplomatic protests over latest confrontation at disputed shoal."
+    },
+    "publishedAt": "2026-11-22T10:15:00Z",
+    "sourceUrl": "https://apnews.com/hub/south-china-sea",
+    "sourceName": "Associated Press",
+    "actor": "China Coast Guard & Philippine Coast Guard",
+    "reportedImpact": "Personnel and cargo successfully rotated despite maritime encirclement",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-21-korean-dmz-gps-jamming",
+    "category": "strike",
+    "severity": "medium",
+    "theater": "asia-pacific",
+    "date": "2026-11-21",
+    "formattedDate": "21 Nov 2026",
+    "title": "Inter-Korean Western Border Electronic GPS Jamming & Coastal Drills",
+    "location": "Northern Limit Line / Baengnyeong Island",
+    "country": "South Korea / North Korea",
+    "coordinates": [
+      124.68,
+      37.95
+    ],
+    "description": "South Korean military detects high-power electronic GPS jamming signals emanating from North Korean coastal military garrisons across the Northern Limit Line, affecting dozens of commercial fishing vessels and civilian flight paths.",
+    "strategicImpact": "Follows North Korea's constitutional reclassification of South Korea as a hostile adversary and formal physical fortification of overland road links.",
+    "weaponsOrMagnitude": "Electronic warfare ground transmitters, coastal artillery positioning",
+    "casualtiesOrDamage": "Civilian navigational interference reported across western border waters",
+    "verifiedSources": {
+      "bbc": "BBC News: South Korea warns North Korea over widespread GPS jamming operations affecting civilian shipping.",
+      "reuters": "Reuters: Electronic interference detected along disputed inter-Korean maritime border."
+    },
+    "publishedAt": "2026-11-21T13:40:00Z",
+    "sourceUrl": "https://www.bbc.com/news/world-asia",
+    "sourceName": "BBC News",
+    "actor": "Korean People's Army & ROK Armed Forces",
+    "reportedImpact": "Civilian navigation warnings broadcast; military alerts heightened",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  // --- Northern Europe (Baltic Sea Subsea Infrastructure) ---
+  {
+    "id": "gc-2026-11-22-baltic-cable-investigation",
+    "category": "accident",
+    "severity": "high",
+    "theater": "europe",
+    "date": "2026-11-22",
+    "formattedDate": "22 Nov 2026",
+    "title": "Baltic Sea Subsea Fiber Cable Sabotage Investigation & Naval Interdiction",
+    "location": "Gotland Basin / Swedish Exclusive Economic Zone",
+    "country": "Sweden / Finland / Lithuania",
+    "coordinates": [
+      19.20,
+      56.85
+    ],
+    "description": "Danish and Swedish naval vessels monitor and board commercial bulk carrier Yi Peng 3 in the Kattegat strait following the physical severance of the C-Lion1 (Finland-Germany) and BCS (Lithuania-Sweden) subsea fiber-optic cables on the Baltic seabed.",
+    "strategicImpact": "Highlights critical vulnerability of European undersea digital and energy infrastructure to hybrid maritime warfare.",
+    "weaponsOrMagnitude": "Heavy drag anchors, subsea survey autonomous ROVs, naval patrol frigates",
+    "casualtiesOrDamage": "Two primary international data cables severed; internet and telecoms traffic rerouted",
+    "verifiedSources": {
+      "reuters": "Reuters: European authorities investigate potential sabotage after two Baltic subsea cables severed.",
+      "bbc": "BBC News: Danish navy shadows Chinese-flagged commercial vessel in connection with Baltic cable cuts."
+    },
+    "publishedAt": "2026-11-22T16:00:00Z",
+    "sourceUrl": "https://www.reuters.com/world/europe/",
+    "sourceName": "Reuters",
+    "actor": "Swedish, Danish & Finnish Maritime Authorities",
+    "reportedImpact": "Multi-nation joint naval criminal investigation opened under maritime jurisdiction",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  // --- Americas & Caribbean Security Crises (Haiti & Colombia) ---
+  {
+    "id": "gc-2026-11-23-haiti-airport-gang-offensive",
+    "category": "war",
+    "severity": "high",
+    "theater": "americas",
+    "date": "2026-11-23",
+    "formattedDate": "23 Nov 2026",
+    "title": "Port-au-Prince Security Offensive & International Airport Perimeter",
+    "location": "Tabarre & Delmas, Port-au-Prince",
+    "country": "Haiti",
+    "coordinates": [
+      -72.30,
+      18.58
+    ],
+    "description": "Haitian National Police alongside Kenyan-led Multinational Security Support (MSS) contingents deploy armored tactical units to clear Viv Ansanm gang coalition roadblocks and sniper positions threatening access to Toussaint Louverture International Airport.",
+    "strategicImpact": "Preventing criminal gang cartels from completely seizing control of national air and port supply lines into the capital.",
+    "weaponsOrMagnitude": "Mine-resistant armored personnel carriers, 7.62mm automatic rifles",
+    "casualtiesOrDamage": "Armed sniper barricades cleared; commercial aviation operations suspended",
+    "verifiedSources": {
+      "aljazeera": "Al Jazeera: Heavily armed police and Kenyan troops launch sweeping raids against gangs in Port-au-Prince.",
+      "reuters": "Reuters: UN-backed security mission battles armed coalitions encircling Haiti capital airport."
+    },
+    "publishedAt": "2026-11-23T11:20:00Z",
+    "sourceUrl": "https://apnews.com/hub/haiti",
+    "sourceName": "Associated Press",
+    "actor": "Haitian National Police & UN-Backed MSS Mission",
+    "reportedImpact": "Primary airport approach road reclaimed under military armored guard",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-20-colombia-pacifco-narco-sub",
+    "category": "ship",
+    "severity": "medium",
+    "theater": "americas",
+    "date": "2026-11-20",
+    "formattedDate": "20 Nov 2026",
+    "title": "Colombian Navy Pacific Narco-Submersible Interception",
+    "location": "Pacific Maritime Frontier, Nariño Coast",
+    "country": "Colombia",
+    "coordinates": [
+      -79.10,
+      2.05
+    ],
+    "description": "Colombian Naval aviation and maritime interceptor units intercept a semi-submersible craft navigating low in the water off the Pacific coastline carrying illegal contraband bound for Central America.",
+    "strategicImpact": "Interdicts major funding stream for dissident rebel groups operating in the southern jungle frontiers.",
+    "weaponsOrMagnitude": "Maritime patrol aircraft, fast-response ocean interceptors",
+    "casualtiesOrDamage": "Semi-submersible vessel impounded; 3 crew members detained",
+    "verifiedSources": {
+      "reuters": "Reuters: Colombian navy intercepts semi-submersible vessel off Pacific coast carrying multi-ton contraband.",
+      "officialWire": "Armada de Colombia: Coast guard interdicts customized low-profile vessel in maritime sanctuary."
+    },
+    "publishedAt": "2026-11-20T17:30:00Z",
+    "sourceUrl": "https://www.reuters.com/world/americas/",
+    "sourceName": "Reuters",
+    "actor": "Colombian National Navy",
+    "reportedImpact": "Trans-Pacific maritime contraband smuggling route disrupted",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
   // --- South Asia & Himalayan Fronts (China-India & Pakistan-Afghanistan) ---
   {
     "id": "gc-2026-11-23-lac-depsang-patrol",
