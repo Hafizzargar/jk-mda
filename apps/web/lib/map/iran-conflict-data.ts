@@ -24,7 +24,7 @@ export const IRAN_MAP_BOUNDS = {
   minLat: 22.0,
   maxLat: 41.0,
   svgWidth: 900,
-  svgHeight: 560,
+  svgHeight: 520,
 };
 
 export function iranGeoToSvgCoords(lng: number, lat: number): { x: number; y: number } {

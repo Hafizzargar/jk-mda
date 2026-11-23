@@ -42,15 +42,15 @@ export interface TerritoryKeyframe {
 }
 
 // Map bounds calibrated for broad strategic view including Moscow, Kursk, Poland, Belarus, Ukraine & Black Sea
-// Longitude: 20.0 to 42.0 (West to East)
-// Latitude: 43.5 to 56.5 (South to North)
+// Longitude: 21.0 to 41.0 (West to East)
+// Latitude: 43.8 to 55.8 (South to North)
 export const MAP_GEO_BOUNDS = {
-  minLng: 20.0,
-  maxLng: 42.0,
-  minLat: 43.5,
-  maxLat: 56.5,
+  minLng: 21.0,
+  maxLng: 41.0,
+  minLat: 43.8,
+  maxLat: 55.8,
   svgWidth: 900,
-  svgHeight: 560,
+  svgHeight: 520,
 };
 
 export function geoToSvgCoords(lng: number, lat: number): { x: number; y: number } {
