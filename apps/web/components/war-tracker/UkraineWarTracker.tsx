@@ -62,6 +62,7 @@ export function UkraineWarTracker({
 
   // Selected event for detail view
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [activePopupEvent, setActivePopupEvent] = useState<ConflictEvent | null>(null);
   const [hoveredEvent, setHoveredEvent] = useState<ConflictEvent | null>(null);
   const [activeWireTab, setActiveWireTab] = useState<'bbc' | 'aljazeera' | 'ukraine' | 'russia'>('bbc');
 
@@ -117,6 +118,13 @@ export function UkraineWarTracker({
     }
     return visibleEvents.length > 0 ? visibleEvents[visibleEvents.length - 1] : CONFLICT_EVENTS[0];
   }, [selectedEventId, visibleEvents]);
+
+  // Auto-dismiss popup if timeline is scrubbed before event date
+  useEffect(() => {
+    if (activePopupEvent && toTime(activePopupEvent.date) > currentDate.timestamp) {
+      setActivePopupEvent(null);
+    }
+  }, [currentDate.timestamp, activePopupEvent]);
 
   // Playback Loop
   useEffect(() => {
@@ -385,6 +393,7 @@ export function UkraineWarTracker({
                   transform: `scale(${zoomLevel}) translate(${panOffset.x / zoomLevel}px, ${panOffset.y / zoomLevel}px)`,
                   transformOrigin: 'center center',
                 }}
+                onClick={() => setActivePopupEvent(null)}
               >
                 {/* 1. Base Continental Ground (Poland, Belarus, Russia) */}
                 <rect x="0" y="0" width="900" height="520" fill="#f8fafc" />
@@ -556,6 +565,7 @@ export function UkraineWarTracker({
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedEventId(ev.id);
+                        setActivePopupEvent(ev);
                       }}
                       onMouseEnter={() => setHoveredEvent(ev)}
                       onMouseLeave={() => setHoveredEvent(null)}
@@ -584,10 +594,130 @@ export function UkraineWarTracker({
                     </g>
                   );
                 })}
+
+                {/* 10. Interactive Small Screen Popover on Dot Click */}
+                {activePopupEvent && (() => {
+                  const { x, y } = geoToSvgCoords(activePopupEvent.lng, activePopupEvent.lat);
+                  const popupW = 285;
+                  const popupH = 195;
+                  let popupX = x - popupW / 2;
+                  if (popupX < 15) popupX = 15;
+                  if (popupX + popupW > 885) popupX = 885 - popupW;
+                  const isAbove = y > 215;
+                  const popupY = isAbove ? y - popupH - 14 : y + 14;
+                  const anchorY = isAbove ? popupY + popupH : popupY;
+                  const anchorX = Math.max(popupX + 25, Math.min(popupX + popupW - 25, x));
+
+                  return (
+                    <g className="popup-overlay pointer-events-auto">
+                      {/* Connecting pointer line */}
+                      <line
+                        x1={x}
+                        y1={y}
+                        x2={anchorX}
+                        y2={anchorY}
+                        stroke="#475569"
+                        strokeWidth="1.5"
+                        strokeDasharray="3 3"
+                        opacity="0.8"
+                      />
+                      {/* Pulsing indicator ring on the clicked dot */}
+                      <circle cx={x} cy={y} r={14} fill="#2563eb" opacity="0.3" className="animate-ping" />
+                      <circle cx={x} cy={y} r={7} fill="#ffffff" stroke="#2563eb" strokeWidth="2.5" />
+
+                      {/* Small Screen Popover Window */}
+                      <foreignObject
+                        x={popupX}
+                        y={popupY}
+                        width={popupW}
+                        height={popupH}
+                        className="overflow-visible"
+                        onClick={(e) => e.stopPropagation()}
+                        onMouseDown={(e) => e.stopPropagation()}
+                      >
+                        <div
+                          className="bg-white/98 backdrop-blur-md rounded-xl border border-slate-300 shadow-2xl p-3 text-slate-800 flex flex-col justify-between h-full select-text animate-in fade-in zoom-in-95 duration-150"
+                          style={{
+                            boxShadow: '0 12px 30px -4px rgba(15, 23, 42, 0.28), 0 6px 12px -4px rgba(15, 23, 42, 0.15)',
+                          }}
+                        >
+                          {/* Header: News Date & Badges */}
+                          <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-900 text-white shadow-2xs">
+                                📅 {activePopupEvent.formattedDate}
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                                  activePopupEvent.type === 'russian_strike'
+                                    ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                                    : activePopupEvent.type === 'ground_operation'
+                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                    : activePopupEvent.type === 'ukrainian_strike'
+                                    ? 'bg-blue-100 text-blue-700 border border-blue-200'
+                                    : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                }`}
+                              >
+                                {activePopupEvent.type.replace('_', ' ').toUpperCase()}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActivePopupEvent(null);
+                              }}
+                              className="w-5 h-5 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 text-[11px] font-bold cursor-pointer transition"
+                              title="Close popup"
+                            >
+                              ✕
+                            </button>
+                          </div>
+
+                          {/* Headline, Location & News Description */}
+                          <div className="mt-1 flex-1 overflow-hidden">
+                            <h4 className="text-[12px] font-bold text-slate-900 leading-snug line-clamp-2">
+                              {activePopupEvent.title}
+                            </h4>
+                            <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-1 truncate">
+                              <span>📍 {activePopupEvent.location}</span>
+                              {activePopupEvent.weaponsUsed && (
+                                <span className="text-slate-400">• 🎯 {activePopupEvent.weaponsUsed}</span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-slate-600 leading-snug mt-1 line-clamp-2">
+                              {activePopupEvent.description}
+                            </p>
+                          </div>
+
+                          {/* Newsroom Wire Snippet & Jump Timeline Button */}
+                          <div className="pt-1.5 mt-1 border-t border-slate-100 bg-slate-50/80 -mx-3 -mb-3 px-3 py-1.5 rounded-b-xl flex items-center justify-between text-[9px]">
+                            <div className="text-slate-700 truncate mr-2">
+                              <strong className="text-rose-700">BBC News:</strong> {activePopupEvent.strategicSignificance || 'Verified tactical front report.'}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const eventMs = toTime(activePopupEvent.date);
+                                const pct = Math.max(0, Math.min(1000, ((eventMs - START_TIME) / TOTAL_DURATION_MS) * 1000));
+                                setSliderVal(pct);
+                                setSelectedEventId(activePopupEvent.id);
+                              }}
+                              className="shrink-0 px-2 py-0.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-[9px] font-bold cursor-pointer transition shadow-2xs"
+                            >
+                              Jump to Date
+                            </button>
+                          </div>
+                        </div>
+                      </foreignObject>
+                    </g>
+                  );
+                })()}
               </svg>
 
               {/* Tooltip on Hover */}
-              {hoveredEvent && (
+              {hoveredEvent && hoveredEvent.id !== activePopupEvent?.id && (
                 <div
                   className="absolute z-30 pointer-events-none bg-slate-900/95 text-white p-2 rounded-lg shadow-xl text-xs max-w-xs transition-opacity duration-150"
                   style={{
@@ -751,7 +881,10 @@ export function UkraineWarTracker({
                   return (
                     <div
                       key={ev.id}
-                      onClick={() => setSelectedEventId(ev.id)}
+                      onClick={() => {
+                        setSelectedEventId(ev.id);
+                        setActivePopupEvent(ev);
+                      }}
                       className={`p-1.5 rounded-lg transition cursor-pointer flex items-center justify-between ${
                         isSelected
                           ? 'bg-blue-50 border border-blue-200'
