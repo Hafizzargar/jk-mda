@@ -1,6 +1,7 @@
 import Parser from 'rss-parser';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '@kjin/config';
+import { sendAutoApprovedEmailAlert } from './email-notifier';
 
 export interface NewsIntelItem {
   id?: string;
@@ -458,35 +459,38 @@ Text: ${snippet || title}`;
         status: 'pending',
       };
 
-      // If Auto-Approval (Offline Mode) is enabled, publish directly to articles
+      // If Auto-Approval (Offline Mode) is enabled:
+      // Schedule auto-publication after 5-minute grace period and dispatch immediate email alert to hafezzargar987@gmail.com
       if (autoPublishEnabled) {
-        try {
-          const rawCat = parsed.category || 'Local News';
-          const cleanSlug = `${cleanEnglishHeadline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
-          const fullContent = (parsed.summary || cleanEnglishHeadline).trim();
-          const nowIso = new Date().toISOString();
+        const scheduledLiveAt = new Date(Date.now() + 5 * 60 * 1000);
+        const cleanSlug = `${cleanEnglishHeadline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
 
-          const { data: liveArticle, error: liveArtErr } = await sb.from('articles').insert({
-            title: cleanEnglishHeadline.slice(0, 250),
-            slug: cleanSlug,
-            excerpt: (parsed.summary || cleanEnglishHeadline).slice(0, 400),
-            content: fullContent,
-            category: rawCat,
-            district: parsed.district ? String(parsed.district).toLowerCase() : null,
-            status: 'published',
-            published_at: nowIso,
-            author_display_name: 'KJCPL Ground Bureau',
-            source_name: null,
-            source_url: null,
-          }).select('id').single();
+        payload.claims = {
+          auto_approved: true,
+          scheduled_live_at: scheduledLiveAt.toISOString(),
+          delay_minutes: 5,
+          original_claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+        } as any;
+        payload.status = 'pending'; // Stays in Pending Review with live countdown badge for 5 minutes!
 
-          if (!liveArtErr && liveArticle) {
-            payload.status = 'approved';
-            console.log(`  ⚡ Auto-Approved & Published Live to Website: "${cleanEnglishHeadline.slice(0, 60)}..." (Article ID: ${liveArticle.id})`);
-          }
-        } catch (autoErr: any) {
-          console.warn('  Auto-publish execution warning:', autoErr?.message);
-        }
+        // Dispatch real-time auto-approval advance alert email immediately
+        sendAutoApprovedEmailAlert({
+          articleId: cleanSlug,
+          headline: cleanEnglishHeadline,
+          summary: parsed.summary || cleanEnglishHeadline,
+          category: parsed.category || 'Local News',
+          scope: 'Regional',
+          division: 'Jammu & Kashmir',
+          district: parsed.district ? String(parsed.district).toLowerCase() : null,
+          platform: feed.name,
+          sourceName: feed.name,
+          sourceUrl: link,
+          scheduledLiveAt,
+          delayMinutes: 5,
+          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+        }).catch((err) => console.warn('[NewsIntel] Email alert dispatch error:', err));
+
+        console.log(`  ⚡ [NewsIntel] Auto-Approved & Scheduled to display on website in 5 minutes (alert emailed to editor): "${cleanEnglishHeadline.slice(0, 60)}..."`);
       }
 
       const { error: insertErr } = await sb.from('ai_drafts').insert(payload);
@@ -497,9 +501,120 @@ Text: ${snippet || title}`;
         made++;
         recentKnownTitles.push(title);
         if (parsed.headline) recentKnownTitles.push(parsed.headline);
+
+        // If auto-approved, register background timer to publish to website when 5 minutes expire
+        if (autoPublishEnabled) {
+          setTimeout(async () => {
+            try {
+              await processDueAiDrafts(sb);
+            } catch (timerErr) {
+              console.warn('[NewsIntel] Background timer auto-publish error:', timerErr);
+            }
+          }, 5 * 60 * 1000);
+        }
       }
     }
   }
 
   return { made, skipped, errors };
+}
+
+/**
+ * Autonomous Worker: Processes any pending AI drafts whose 5-minute auto-approval
+ * grace countdown has elapsed and publishes them live to the website.
+ */
+export async function processDueAiDrafts(
+  sb: SupabaseClient | any
+): Promise<{ published: number; errors: string[] }> {
+  const errors: string[] = [];
+  let published = 0;
+
+  try {
+    const { data: pendingDrafts, error: fetchErr } = await sb
+      .from('ai_drafts')
+      .select('*')
+      .eq('status', 'pending')
+      .limit(50);
+
+    if (fetchErr || !pendingDrafts || pendingDrafts.length === 0) {
+      return { published: 0, errors: fetchErr ? [fetchErr.message] : [] };
+    }
+
+    const now = new Date();
+
+    for (const d of pendingDrafts) {
+      const claims = d.claims;
+      if (!claims || typeof claims !== 'object' || Array.isArray(claims)) continue;
+      if (!claims.auto_approved || !claims.scheduled_live_at) continue;
+
+      const scheduledTime = new Date(claims.scheduled_live_at);
+      if (scheduledTime > now) {
+        // Not due yet; still within the 5-minute countdown buffer
+        continue;
+      }
+
+      // 5 minutes have elapsed! Publish live to website
+      try {
+        const headline = (d.source_title || '').trim();
+        const summary = (d.summary || headline).trim();
+        const rawCat = d.category || 'Local News';
+        const cleanSlug = `${headline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
+        const nowIso = new Date().toISOString();
+
+        const { data: liveArticle, error: liveArtErr } = await sb
+          .from('articles')
+          .insert({
+            title: headline.slice(0, 250),
+            slug: cleanSlug,
+            excerpt: summary.slice(0, 400),
+            content: summary,
+            category: rawCat,
+            district: d.district ? String(d.district).toLowerCase() : null,
+            status: 'published',
+            published_at: nowIso,
+            author_display_name: 'KJCPL Ground Bureau',
+            source_name: null,
+            source_url: null,
+          })
+          .select('id')
+          .single();
+
+        if (liveArtErr) {
+          console.error(`[processDueAiDrafts] Failed to publish live article for draft ${d.id}:`, liveArtErr.message);
+          errors.push(liveArtErr.message);
+          continue;
+        }
+
+        if (liveArticle) {
+          // Version history
+          await sb.from('article_versions').insert({
+            article_id: liveArticle.id,
+            version_number: 1,
+            title: headline.slice(0, 250),
+            excerpt: summary.slice(0, 400),
+            content: summary,
+          }).catch(() => null);
+
+          // Update AI draft status to approved
+          await sb
+            .from('ai_drafts')
+            .update({
+              status: 'approved',
+              reviewed_by: 'Autonomous Auto-Approve (5m Timer)',
+            })
+            .eq('id', d.id);
+
+          published++;
+          console.log(`⚡ [processDueAiDrafts] 5m elapsed -> Published live to website: "${headline.slice(0, 60)}" (Article ID: ${liveArticle.id})`);
+        }
+      } catch (err: any) {
+        console.error(`[processDueAiDrafts] Error publishing draft ${d.id}:`, err);
+        errors.push(err?.message || String(err));
+      }
+    }
+  } catch (err: any) {
+    errors.push(err?.message || String(err));
+  }
+
+  return { published, errors };
 }

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { runAutonomousNewsDiscovery, processPendingAutoPublishes } from '@/lib/newsroom/autonomous-discovery';
 import { runYouTubeHourlySync } from '@/lib/newsroom/youtube-monitor';
-import { runNewsIntelCycle } from '@/lib/newsroom/news-intel';
+import { runNewsIntelCycle, processDueAiDrafts } from '@/lib/newsroom/news-intel';
 
 function verifyCronAuthorization(request: Request): boolean {
   const cronSecret = process.env.CRON_SECRET;
@@ -57,6 +57,7 @@ async function handleCronExecution(request: Request) {
 
     // 4. Process any pending auto-publishes whose 5-min grace window has completed
     const autoPublishResult = await processPendingAutoPublishes(service).catch(() => ({ processed: 0, publishedIds: [] }));
+    const dueAiDraftsResult = await processDueAiDrafts(service).catch(() => ({ published: 0, errors: [] }));
 
     // Record persistent scan execution in site_settings
     try {

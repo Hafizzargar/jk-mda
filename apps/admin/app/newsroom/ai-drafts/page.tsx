@@ -20,7 +20,7 @@ interface AIDraft {
   category: string;
   district: string | null;
   tags: string[];
-  claims: string[];
+  claims: any;
   status: 'pending' | 'approved' | 'rejected';
   reviewed_by: string | null;
   created_at: string;
@@ -31,6 +31,32 @@ interface DraftCounts {
   approved: number;
   rejected: number;
   total: number;
+}
+
+function getDraftCountdown(draft: AIDraft, currentTime: number): { isAutoApproved: boolean; secondsLeft: number; scheduledTimeIST: string | null } {
+  const claims = draft.claims;
+  if (!claims || typeof claims !== 'object' || Array.isArray(claims)) {
+    return { isAutoApproved: false, secondsLeft: 0, scheduledTimeIST: null };
+  }
+  if (!claims.auto_approved || !claims.scheduled_live_at) {
+    return { isAutoApproved: false, secondsLeft: 0, scheduledTimeIST: null };
+  }
+
+  const scheduledMs = new Date(claims.scheduled_live_at).getTime();
+  const secondsLeft = Math.max(0, Math.floor((scheduledMs - currentTime) / 1000));
+  const scheduledTimeIST = new Date(claims.scheduled_live_at).toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+
+  return {
+    isAutoApproved: true,
+    secondsLeft,
+    scheduledTimeIST,
+  };
 }
 
 export default function AIDraftsApprovalPage() {
@@ -46,6 +72,10 @@ export default function AIDraftsApprovalPage() {
   const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
+
+  // Auto-Fetch & Real-time Countdown State
+  const [autoFetchEnabled, setAutoFetchEnabled] = useState<boolean>(true);
+  const [currentTime, setCurrentTime] = useState<number>(Date.now());
 
   // Rural Facebook & Ground Ingest State
   const [showRuralIngest, setShowRuralIngest] = useState(false);
@@ -63,8 +93,26 @@ export default function AIDraftsApprovalPage() {
   const [editedSummaries, setEditedSummaries] = useState<Record<string, string>>({});
   const [editedCategories, setEditedCategories] = useState<Record<string, string>>({});
   const [editedDistricts, setEditedDistricts] = useState<Record<string, string>>({});
-  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | null>>({});
+  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | 'schedule_auto' | null>>({});
   const [activeLangTab, setActiveLangTab] = useState<Record<string, 'en' | 'hi' | 'ur'>>({});
+
+  // 1-second live countdown ticker
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 5-minute background auto-fetch
+  useEffect(() => {
+    if (!autoFetchEnabled) return;
+    const interval = setInterval(() => {
+      console.log('[Auto-Fetch] Running 5-minute background wire check...');
+      handleSync(true);
+    }, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [autoFetchEnabled]);
 
   useEffect(() => {
     loadDrafts();
@@ -111,9 +159,9 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
-  async function handleSync() {
+  async function handleSync(silent: boolean = false) {
     try {
-      setSyncing(true);
+      if (!silent) setSyncing(true);
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) return;
 
@@ -128,15 +176,19 @@ export default function AIDraftsApprovalPage() {
 
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json.error || 'Failed to trigger news sync.');
+        if (!silent) toast.error(json.error || 'Failed to trigger news sync.');
       } else {
-        toast.success(json.message || 'RSS feeds checked and new drafts generated!');
-        loadDrafts();
+        if (!silent) {
+          toast.success(json.message || 'RSS feeds checked and new drafts generated!');
+        } else if (json.result?.made > 0) {
+          toast.info(`🔄 Auto-Fetch: Ingested ${json.result.made} new wire dispatches.`);
+        }
+        await loadDrafts();
       }
     } catch (err) {
-      toast.error('Sync network request failed.');
+      if (!silent) toast.error('Sync network request failed.');
     } finally {
-      setSyncing(false);
+      if (!silent) setSyncing(false);
     }
   }
 
@@ -221,6 +273,73 @@ export default function AIDraftsApprovalPage() {
       }
     } catch (err) {
       toast.error('Approval request failed.');
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: null }));
+    }
+  }
+
+  async function handlePublishNow(draft: AIDraft) {
+    try {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: 'approve' }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'publish_now',
+          draftId: draft.id,
+          editedTitle: editedTitles[draft.id] || draft.source_title,
+          editedSummary: editedSummaries[draft.id] || draft.summary,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to publish story.');
+      } else {
+        toast.success(`⚡ Published Live immediately: "${json.article?.title || 'Story'}"`);
+        setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+        setCounts((c) => ({ ...c, pending: Math.max(0, c.pending - 1), approved: c.approved + 1 }));
+      }
+    } catch (err) {
+      toast.error('Publish request failed.');
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: null }));
+    }
+  }
+
+  async function handleScheduleAutoApprove(draft: AIDraft) {
+    try {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: 'schedule_auto' }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'schedule_auto_approve',
+          draftId: draft.id,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to schedule auto-approval.');
+      } else {
+        toast.success(json.message || '⚡ Auto-approved! Goes live in 5 minutes (email alert dispatched).');
+        await loadDrafts();
+      }
+    } catch (err) {
+      toast.error('Schedule request failed.');
     } finally {
       setActionLoading((prev) => ({ ...prev, [draft.id]: null }));
     }
@@ -393,7 +512,7 @@ export default function AIDraftsApprovalPage() {
     }
 
     const ok = window.confirm(
-      `⚡ Auto-Approve and Publish all ${counts.pending} pending stories live now?\n\nThey will be immediately published to the broadsheet website with official source attributions.`
+      `⚡ Auto-Approve all ${counts.pending} pending stories?\n\nThey will be scheduled to display live on the website in 5 minutes with a live countdown timer.\nImmediate email notifications will be sent to hafezzargar987@gmail.com.`
     );
     if (!ok) return;
 
@@ -415,7 +534,7 @@ export default function AIDraftsApprovalPage() {
       if (!res.ok) {
         toast.error(json.error || 'Failed to auto-approve stories.');
       } else {
-        toast.success(json.message || `Auto-approved and published ${json.count} stories!`);
+        toast.success(json.message || `⚡ Auto-approved ${json.count} stories! They will go live in 5 minutes.`);
         await loadDrafts();
       }
     } catch (err) {
@@ -503,12 +622,32 @@ export default function AIDraftsApprovalPage() {
               disabled={actionLoading['all'] === 'approve'}
               onClick={handleAutoApproveAllNow}
               className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-              title="Approve and publish all pending verified stories live immediately with source attributions"
+              title="Schedule auto-approval for all pending stories with a 5-minute countdown and immediate email alert"
             >
               <span>⚡</span>
-              <span>{actionLoading['all'] === 'approve' ? 'Approving...' : `Auto-Approve All (${counts.pending})`}</span>
+              <span>{actionLoading['all'] === 'approve' ? 'Scheduling...' : `Auto-Approve All (${counts.pending})`}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setAutoFetchEnabled((prev) => {
+                const next = !prev;
+                toast.info(next ? '🔄 Auto-Fetch ENABLED (Checking wires every 5m)' : '⏸️ Auto-Fetch PAUSED');
+                return next;
+              });
+            }}
+            className={`rounded-xl border font-bold px-3 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs ${
+              autoFetchEnabled
+                ? 'border-cyan-500/80 bg-cyan-950/60 text-cyan-300 ring-1 ring-cyan-500/30'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+            }`}
+            title="Automatically check news wire feeds every 5 minutes in background"
+          >
+            <span className={autoFetchEnabled ? 'animate-spin inline-block text-[11px]' : 'text-[11px]'}>🔄</span>
+            <span>Auto-Fetch: {autoFetchEnabled ? 'ON (5m)' : 'OFF'}</span>
+          </button>
 
           <button
             type="button"
@@ -527,7 +666,7 @@ export default function AIDraftsApprovalPage() {
           <button
             type="button"
             disabled={syncing}
-            onClick={handleSync}
+            onClick={() => handleSync(false)}
             className="rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold px-3.5 py-2 text-xs transition cursor-pointer disabled:opacity-50 shadow-xs"
           >
             {syncing ? 'Scanning...' : 'Fetch feeds'}
@@ -554,10 +693,10 @@ export default function AIDraftsApprovalPage() {
             <span className="text-xl">⚡</span>
             <div>
               <p className="font-bold">
-                Offline Auto-Approval is ENABLED
+                Offline Auto-Approval is ENABLED (5-Minute Safety Buffer)
               </p>
               <p className="text-[11px] text-emerald-800 dark:text-emerald-400">
-                When you are away or offline, incoming regional news dispatches are automatically verified and published live to the broadsheet website.
+                Incoming news wires are auto-approved and scheduled to go live after 5 minutes. Real-time advance email alerts are dispatched immediately to hafezzargar987@gmail.com with review links.
               </p>
             </div>
           </div>
@@ -858,6 +997,8 @@ export default function AIDraftsApprovalPage() {
                   })
                 : 'Recent';
 
+              const countdown = getDraftCountdown(draft, currentTime);
+
               return (
                 <div
                   key={draft.id}
@@ -868,7 +1009,7 @@ export default function AIDraftsApprovalPage() {
                       : 'border border-slate-200/90 bg-white hover:bg-slate-50/90 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/40 dark:hover:bg-slate-900/70 dark:hover:border-slate-700/80 shadow-2xs'
                   }`}
                 >
-                  {/* Top row: Source, Topic, Date */}
+                  {/* Top row: Source, Topic, Date, Live Countdown */}
                   <div className="flex items-center gap-1.5 mb-2 text-[11px] flex-wrap">
                     <span className="rounded-md bg-purple-100 text-purple-800 border border-purple-200 dark:bg-purple-900/50 dark:text-purple-300 dark:border-purple-700/40 px-2 py-0.5 font-semibold">
                       {draft.source_name}
@@ -877,6 +1018,19 @@ export default function AIDraftsApprovalPage() {
                       <span className="rounded-md bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700/60 px-2 py-0.5 font-medium">
                         {draft.category}
                       </span>
+                    )}
+                    {countdown.isAutoApproved && draft.status === 'pending' && (
+                      countdown.secondsLeft > 0 ? (
+                        <span className="rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 font-bold flex items-center gap-1 animate-pulse text-[10px]">
+                          <span>⏳</span>
+                          <span>Live in {Math.floor(countdown.secondsLeft / 60)}m {countdown.secondsLeft % 60 < 10 ? `0${countdown.secondsLeft % 60}` : countdown.secondsLeft % 60}s</span>
+                        </span>
+                      ) : (
+                        <span className="rounded-md bg-emerald-900 text-emerald-200 border border-emerald-500 px-2 py-0.5 font-bold flex items-center gap-1 text-[10px]">
+                          <span>⚡</span>
+                          <span>Publishing live...</span>
+                        </span>
+                      )
                     )}
                     <span className="text-slate-500 dark:text-slate-400 font-mono text-[10px] ml-auto">
                       {formattedDate}
@@ -944,6 +1098,40 @@ export default function AIDraftsApprovalPage() {
                     </a>
                   )}
                 </div>
+
+                {/* 5-Minute Auto-Approval Live Countdown Banner */}
+                {(() => {
+                  const countdown = getDraftCountdown(activeDraft, currentTime);
+                  if (!countdown.isAutoApproved || activeDraft.status !== 'pending') return null;
+                  const mins = Math.floor(countdown.secondsLeft / 60);
+                  const secs = countdown.secondsLeft % 60;
+                  return (
+                    <div className="rounded-xl border border-emerald-500/50 bg-emerald-950/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-200 shadow-sm">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xl animate-pulse">⏳</span>
+                        <div>
+                          <p className="font-bold text-xs flex items-center gap-2">
+                            <span>Auto-Approved • Goes Live on Website in {mins}m {secs < 10 ? `0${secs}` : secs}s</span>
+                            {countdown.scheduledTimeIST && (
+                              <span className="text-[10px] text-emerald-400 font-mono">({countdown.scheduledTimeIST} IST)</span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-emerald-400/80 mt-0.5">
+                            Advance email alert dispatched to hafezzargar987@gmail.com. You can publish live immediately, edit, or reject before countdown expires.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={actionLoading[activeDraft.id] === 'approve'}
+                        onClick={() => handlePublishNow(activeDraft)}
+                        className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-1.5 text-xs transition cursor-pointer self-start sm:self-center shadow-xs shrink-0"
+                      >
+                        ⚡ Publish Live Now
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {/* Big Headline (Permanent / Fixed at Top) */}
                 {editingDraftId === activeDraft.id ? (
@@ -1203,14 +1391,41 @@ export default function AIDraftsApprovalPage() {
                   )}
 
                   {activeDraft.status === 'pending' && (
-                    <button
-                      type="button"
-                      disabled={!Boolean(checkedClaims[activeDraft.id]) || actionLoading[activeDraft.id] === 'approve'}
-                      onClick={() => handleApprove(activeDraft)}
-                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white dark:bg-emerald-400 dark:hover:bg-emerald-300 dark:text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-                    >
-                      {actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Approve and publish'}
-                    </button>
+                    <>
+                      {getDraftCountdown(activeDraft, currentTime).isAutoApproved ? (
+                        <button
+                          type="button"
+                          disabled={actionLoading[activeDraft.id] === 'approve'}
+                          onClick={() => handlePublishNow(activeDraft)}
+                          className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-40 shadow-xs flex items-center gap-1.5"
+                          title="Skip remaining countdown and display immediately on live website"
+                        >
+                          <span>⚡</span>
+                          <span>{actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Publish Live Now (Skip Timer)'}</span>
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            disabled={actionLoading[activeDraft.id] === 'schedule_auto'}
+                            onClick={() => handleScheduleAutoApprove(activeDraft)}
+                            className="rounded-xl border border-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 dark:border-emerald-600 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 dark:text-emerald-200 font-bold px-3.5 py-2 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1 shadow-2xs"
+                            title="Schedule auto-approval with 5-minute countdown and email alert to hafezzargar987@gmail.com"
+                          >
+                            <span>⚡</span>
+                            <span>{actionLoading[activeDraft.id] === 'schedule_auto' ? 'Scheduling...' : 'Auto-Approve (5m Delay)'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!Boolean(checkedClaims[activeDraft.id]) || actionLoading[activeDraft.id] === 'approve'}
+                            onClick={() => handleApprove(activeDraft)}
+                            className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white dark:bg-emerald-400 dark:hover:bg-emerald-300 dark:text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                          >
+                            {actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Approve and publish'}
+                          </button>
+                        </>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

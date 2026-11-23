@@ -1,7 +1,8 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { generateSlug } from '@/lib/newsroom/gemini-drafter';
 import { getCanonicalCategory } from '@/lib/taxonomy-options';
-import { runNewsIntelCycle, type NewsIntelItem } from '@/lib/newsroom/news-intel';
+import { runNewsIntelCycle, processDueAiDrafts, type NewsIntelItem } from '@/lib/newsroom/news-intel';
+import { sendAutoApprovedEmailAlert } from '@/lib/newsroom/email-notifier';
 
 const SETUP_SQL = `-- Run this in Supabase SQL Editor:
 create extension if not exists pg_trgm;
@@ -46,6 +47,12 @@ export async function GET(request: Request) {
     }
 
     const { service } = auth;
+
+    // Process any pending auto-publishes whose 5-minute buffer has expired
+    await processDueAiDrafts(service).catch((err) =>
+      console.warn('[GET ai-drafts] Error processing due drafts:', err)
+    );
+
     const url = new URL(request.url);
     const status = url.searchParams.get('status') || 'pending';
     const query = (url.searchParams.get('q') || '').trim();
@@ -194,7 +201,7 @@ export async function POST(request: Request) {
       });
     }
 
-    // Sub-action: Auto-Approve and Publish ALL Pending Drafts Immediately
+    // Sub-action: Auto-Approve Pending Drafts (with 5-minute delayed countdown & email alerts)
     if (action === 'auto_approve_all') {
       const { data: pendingDrafts, error: fetchAllErr } = await service
         .from('ai_drafts')
@@ -211,7 +218,11 @@ export async function POST(request: Request) {
         });
       }
 
-      let approvedCount = 0;
+      const immediate = body.immediate === true;
+      let scheduledCount = 0;
+      let publishedCount = 0;
+      const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
+
       for (const d of pendingDrafts) {
         try {
           let title = (d.source_title || '').trim();
@@ -231,79 +242,115 @@ export async function POST(request: Request) {
           const rawCat = d.category || 'National';
           const canonicalCat = getCanonicalCategory(rawCat);
 
-          const { data: catRecord } = await service
-            .from('categories')
-            .select('id')
-            .eq('slug', canonicalCat.slug)
-            .maybeSingle();
+          if (immediate) {
+            const { data: catRecord } = await service
+              .from('categories')
+              .select('id')
+              .eq('slug', canonicalCat.slug)
+              .maybeSingle();
 
-          const fullContent = summary.trim();
-          const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${approvedCount}`;
-          const nowIso = new Date().toISOString();
+            const fullContent = summary.trim();
+            const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${publishedCount}`;
+            const nowIso = new Date().toISOString();
 
-          const { data: newArt, error: insErr } = await service
-            .from('articles')
-            .insert({
-              title: title.slice(0, 250),
-              slug,
-              excerpt: summary.slice(0, 400),
-              content: fullContent,
-              category: canonicalCat.name,
-              category_id: catRecord?.id || null,
-              district: d.district ? String(d.district).toLowerCase() : null,
-              status: 'published',
-              published_at: nowIso,
-              published_by: user.id,
-              author_id: profile.id,
-              author_display_name: reviewerName || 'KJCPL Ground Bureau',
-              source_name: null,
-              source_url: null,
-            })
-            .select()
-            .single();
-
-          if (!insErr && newArt) {
-            await service.from('article_versions').insert({
-              article_id: newArt.id,
-              version_number: 1,
-              title: title.slice(0, 250),
-              excerpt: summary.slice(0, 400),
-              content: fullContent,
-              edited_by: profile.id,
-            });
-
-            if (d.summary_hi) {
-              await service.from('article_translations').insert({
-                article_id: newArt.id,
-                language_code: 'hi',
-                title: (origTitle || title).slice(0, 250),
-                excerpt: String(d.summary_hi).trim().slice(0, 400),
-                content: String(d.summary_hi).trim(),
-                status: 'published',
-                published_at: nowIso,
-                published_by: user.id,
-              });
-            }
-
-            if (d.summary_ur) {
-              await service.from('article_translations').insert({
-                article_id: newArt.id,
-                language_code: 'ur',
+            const { data: newArt, error: insErr } = await service
+              .from('articles')
+              .insert({
                 title: title.slice(0, 250),
-                excerpt: String(d.summary_ur).trim().slice(0, 400),
-                content: String(d.summary_ur).trim(),
+                slug,
+                excerpt: summary.slice(0, 400),
+                content: fullContent,
+                category: canonicalCat.name,
+                category_id: catRecord?.id || null,
+                district: d.district ? String(d.district).toLowerCase() : null,
                 status: 'published',
                 published_at: nowIso,
                 published_by: user.id,
+                author_id: profile.id,
+                author_display_name: reviewerName || 'KJCPL Ground Bureau',
+                source_name: null,
+                source_url: null,
+              })
+              .select()
+              .single();
+
+            if (!insErr && newArt) {
+              await service.from('article_versions').insert({
+                article_id: newArt.id,
+                version_number: 1,
+                title: title.slice(0, 250),
+                excerpt: summary.slice(0, 400),
+                content: fullContent,
+                edited_by: profile.id,
               });
+
+              if (d.summary_hi) {
+                await service.from('article_translations').insert({
+                  article_id: newArt.id,
+                  language_code: 'hi',
+                  title: (origTitle || title).slice(0, 250),
+                  excerpt: String(d.summary_hi).trim().slice(0, 400),
+                  content: String(d.summary_hi).trim(),
+                  status: 'published',
+                  published_at: nowIso,
+                  published_by: user.id,
+                });
+              }
+
+              if (d.summary_ur) {
+                await service.from('article_translations').insert({
+                  article_id: newArt.id,
+                  language_code: 'ur',
+                  title: title.slice(0, 250),
+                  excerpt: String(d.summary_ur).trim().slice(0, 400),
+                  content: String(d.summary_ur).trim(),
+                  status: 'published',
+                  published_at: nowIso,
+                  published_by: user.id,
+                });
+              }
+
+              await service
+                .from('ai_drafts')
+                .update({ status: 'approved', reviewed_by: reviewerName || 'Autonomous Auto-Approve AI' })
+                .eq('id', d.id);
+
+              publishedCount++;
             }
+          } else {
+            // 5-Minute Grace Buffer Mode:
+            // 1. Update draft claims with auto_approved and scheduled_live_at
+            const updatedClaims = {
+              ...(typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {}),
+              auto_approved: true,
+              scheduled_live_at: scheduledTime.toISOString(),
+              delay_minutes: 5,
+              original_claims: Array.isArray(d.claims) ? d.claims : [],
+            };
 
             await service
               .from('ai_drafts')
-              .update({ status: 'approved', reviewed_by: reviewerName || 'Autonomous Auto-Approve AI' })
+              .update({ claims: updatedClaims })
               .eq('id', d.id);
 
-            approvedCount++;
+            // 2. Dispatch advance email alert to hafezzargar987@gmail.com
+            sendAutoApprovedEmailAlert({
+              articleId: d.id,
+              headline: title,
+              summary: summary || title,
+              category: canonicalCat.name,
+              scope: 'Regional',
+              division: 'Jammu & Kashmir',
+              district: d.district ? String(d.district).toLowerCase() : null,
+              platform: d.source_name || 'Official Wire Surveillance',
+              sourceName: d.source_name || 'Wire Dispatch',
+              sourceUrl: d.source_url,
+              scheduledLiveAt: scheduledTime,
+              delayMinutes: 5,
+              dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+            }).catch((mailErr) => console.warn('[AutoApproveAll] Email alert error:', mailErr));
+
+            scheduledCount++;
           }
         } catch (e) {
           console.error('Failed to auto-approve draft', d.id, e);
@@ -312,17 +359,19 @@ export async function POST(request: Request) {
 
       await service.from('audit_logs').insert({
         actor_profile_id: profile.id,
-        action: 'ai_drafts.batch_auto_approved',
+        action: immediate ? 'ai_drafts.batch_auto_approved' : 'ai_drafts.batch_scheduled_auto_approve',
         target_type: 'article',
         result: 'success',
-        details: { count: approvedCount, reviewer_name: reviewerName },
+        details: { count: immediate ? publishedCount : scheduledCount, reviewer_name: reviewerName, immediate },
         ...auth.auditContext,
       });
 
       return Response.json({
         success: true,
-        count: approvedCount,
-        message: `Auto-approved and published ${approvedCount} stories live with source attributions!`,
+        count: immediate ? publishedCount : scheduledCount,
+        message: immediate
+          ? `Auto-approved and published ${publishedCount} stories live with source attributions!`
+          : `⚡ Auto-approved ${scheduledCount} stories! They will display on the website in 5 minutes (email alert dispatched to hafezzargar987@gmail.com).`,
       });
     }
 
@@ -612,10 +661,49 @@ export async function POST(request: Request) {
       return Response.json({ success: true, message: 'Draft rejected.' });
     }
 
-    // Action: Approve & Publish
-    if (action === 'approve') {
-      // Mandatory Verification Checkbox Guard
-      if (body.verifiedClaimsChecked !== true) {
+    // Action: Schedule single draft with 5-minute delayed auto-publish & email alert
+    if (action === 'schedule_auto_approve') {
+      const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
+      const updatedClaims = {
+        ...(typeof draft.claims === 'object' && !Array.isArray(draft.claims) ? draft.claims : {}),
+        auto_approved: true,
+        scheduled_live_at: scheduledTime.toISOString(),
+        delay_minutes: 5,
+        original_claims: Array.isArray(draft.claims) ? draft.claims : [],
+      };
+
+      await service
+        .from('ai_drafts')
+        .update({ claims: updatedClaims })
+        .eq('id', draft.id);
+
+      sendAutoApprovedEmailAlert({
+        articleId: draft.id,
+        headline: draft.source_title,
+        summary: draft.summary || draft.source_title,
+        category: draft.category || 'Local News',
+        scope: 'Regional',
+        division: 'Jammu & Kashmir',
+        district: draft.district ? String(draft.district).toLowerCase() : null,
+        platform: draft.source_name || 'Official Wire Surveillance',
+        sourceName: draft.source_name || 'Wire Dispatch',
+        sourceUrl: draft.source_url,
+        scheduledLiveAt: scheduledTime,
+        delayMinutes: 5,
+        dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+      }).catch((mailErr) => console.warn('[ScheduleAutoApprove] Email alert error:', mailErr));
+
+      return Response.json({
+        success: true,
+        message: '⚡ Auto-approved! Story will display on the website in 5 minutes (email alert dispatched to hafezzargar987@gmail.com).',
+        scheduled_live_at: scheduledTime.toISOString(),
+      });
+    }
+
+    // Action: Approve & Publish (or Publish Now to skip 5m timer)
+    if (action === 'approve' || action === 'publish_now') {
+      // Mandatory Verification Checkbox Guard (only required for manual approve, bypassed if clicking Publish Now)
+      if (action === 'approve' && body.verifiedClaimsChecked !== true) {
         return Response.json(
           {
             error:
