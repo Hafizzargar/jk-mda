@@ -60,6 +60,11 @@ export function UkraineWarTracker({
   const [showTerritoryOverlay, setShowTerritoryOverlay] = useState<boolean>(true);
   const [showTacticalUnits, setShowTacticalUnits] = useState<boolean>(true);
 
+  // Live Automated Ingestion State (auto-syncs from /api/war-tracker/feed)
+  const [allEvents, setAllEvents] = useState<ConflictEvent[]>(CONFLICT_EVENTS);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [lastSyncTime, setLastSyncTime] = useState<string>('Live');
+
   // Selected event for detail view
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [activePopupEvent, setActivePopupEvent] = useState<ConflictEvent | null>(null);
@@ -71,6 +76,32 @@ export function UkraineWarTracker({
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const isDraggingRef = useRef<boolean>(false);
   const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Autonomous background live wire fetching
+  const fetchLiveFeed = useCallback(async () => {
+    try {
+      setIsSyncing(true);
+      const res = await fetch('/api/war-tracker/feed?theater=ukraine', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.events && Array.isArray(data.events) && data.events.length > 0) {
+          setAllEvents(data.events);
+          setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        }
+      }
+    } catch (err) {
+      console.warn('[WarTracker] Live sync using cached telemetry:', err);
+    } finally {
+      setIsSyncing(false);
+    }
+  }, []);
+
+  // Run autonomous polling every 60s
+  useEffect(() => {
+    fetchLiveFeed();
+    const interval = setInterval(fetchLiveFeed, 60000);
+    return () => clearInterval(interval);
+  }, [fetchLiveFeed]);
 
   // Calculate current date based on slider
   const currentDate = useMemo(() => {
@@ -89,9 +120,9 @@ export function UkraineWarTracker({
     return getTerritoryForDate(currentDate.iso);
   }, [currentDate.iso]);
 
-  // Filter events up to current date
+  // Filter events up to current date (using live-synced allEvents)
   const visibleEvents = useMemo(() => {
-    return CONFLICT_EVENTS.filter((ev) => {
+    return allEvents.filter((ev) => {
       const eventTime = toTime(ev.date);
       if (eventTime > currentDate.timestamp) return false;
 
@@ -103,6 +134,7 @@ export function UkraineWarTracker({
       return true;
     });
   }, [
+    allEvents,
     currentDate.timestamp,
     showRussianStrikes,
     showGroundOps,
@@ -113,11 +145,11 @@ export function UkraineWarTracker({
   // Active selected event
   const activeEvent: ConflictEvent = useMemo(() => {
     if (selectedEventId) {
-      const found = CONFLICT_EVENTS.find((e) => e.id === selectedEventId);
+      const found = allEvents.find((e) => e.id === selectedEventId);
       if (found) return found;
     }
-    return visibleEvents.length > 0 ? visibleEvents[visibleEvents.length - 1] : CONFLICT_EVENTS[0];
-  }, [selectedEventId, visibleEvents]);
+    return visibleEvents.length > 0 ? visibleEvents[visibleEvents.length - 1] : allEvents[0];
+  }, [selectedEventId, visibleEvents, allEvents]);
 
   // Auto-dismiss popup if timeline is scrubbed before event date
   useEffect(() => {
@@ -197,8 +229,29 @@ export function UkraineWarTracker({
       <main className="flex-1 min-h-0 overflow-hidden p-2 sm:p-3 grid grid-cols-12 gap-2.5">
         {/* LEFT COLUMN: Controls, Vertical Year Scrubber, Playback, Legend */}
         <aside className="col-span-12 md:col-span-4 lg:col-span-3 bg-white rounded-xl border border-slate-200/90 p-3 flex flex-col justify-between h-full shadow-xs overflow-hidden">
-          {/* Top: Current Date */}
+          {/* Top: Autonomous Live Sync Bar & Current Date */}
           <div>
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+              <div className="flex items-center gap-1.5">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span className="text-[10px] font-bold tracking-wider uppercase text-emerald-700">
+                  Live Radar: Auto-Sync
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => fetchLiveFeed()}
+                disabled={isSyncing}
+                className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition flex items-center gap-1 cursor-pointer font-bold"
+                title="Fetch live wire dispatches now"
+              >
+                <span>{isSyncing ? 'Syncing…' : '⚡ Sync'}</span>
+              </button>
+            </div>
+
             <div className="flex items-baseline justify-between">
               <div className="text-lg sm:text-xl font-black text-blue-600 tracking-tight">
                 {currentDate.display}
