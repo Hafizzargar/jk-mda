@@ -374,6 +374,7 @@ export function GlobalCrisisMap({
 
       // 2. Add Official Sovereign International Boundary of India (Survey of India Alignment)
       // Strictly encloses Jammu, Kashmir, and Ladakh seamlessly within India with a solid international border
+      // Styled identically to basemap boundary_2 so it blends natively into OpenFreeMap cartography
       try {
         if (!map.getSource('india-sovereign-boundary')) {
           map.addSource('india-sovereign-boundary', {
@@ -381,53 +382,32 @@ export function GlobalCrisisMap({
             data: getIndiaSovereignBoundaryGeoJSON() as any,
           });
 
-          // Subtle casing for crisp visibility on any zoom
-          map.addLayer({
-            id: 'india-sovereign-border-glow',
-            type: 'line',
-            source: 'india-sovereign-boundary',
-            paint: {
-              'line-color': '#ffffff',
-              'line-width': 3.5,
-              'line-opacity': 0.75,
-            },
-          });
-
-          // Solid sovereign international border line matching other international borders
+          // Match OpenMapTiles boundary_2 styling exactly
           map.addLayer({
             id: 'india-sovereign-border',
             type: 'line',
             source: 'india-sovereign-boundary',
+            layout: {
+              'line-cap': 'round',
+              'line-join': 'round',
+            },
             paint: {
-              'line-color': 'hsl(0,0%,65%)',
+              'line-color': 'hsl(0,0%,70%)',
+              'line-opacity': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                0, 0.4,
+                4, 1.0,
+              ],
               'line-width': [
                 'interpolate',
                 ['linear'],
                 ['zoom'],
-                1, 1.2,
-                3, 1.6,
-                5, 2.2,
-                10, 3.5,
+                3, 1.0,
+                5, 1.2,
+                12, 3.0,
               ],
-              'line-opacity': 1.0,
-            },
-          });
-        }
-
-        // Sovereign Territory Polygon
-        if (!map.getSource('india-sovereign-territory')) {
-          map.addSource('india-sovereign-territory', {
-            type: 'geojson',
-            data: getIndiaSovereignJKPolygonGeoJSON() as any,
-          });
-
-          map.addLayer({
-            id: 'india-sovereign-territory-mask',
-            type: 'fill',
-            source: 'india-sovereign-territory',
-            paint: {
-              'fill-color': '#f8fafc',
-              'fill-opacity': 0.08,
             },
           });
         }

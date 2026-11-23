@@ -92,43 +92,45 @@ describe('P0: War Tracker Editorial Integrity & Strict Source Validation', () =>
 
 describe('P0: Survey of India Sovereign Boundary Legal Compliance', () => {
   it('enforces Survey of India outer sovereign boundary enclosing all of Jammu, Kashmir & Ladakh', () => {
-    const geojson = getIndiaSovereignBoundaryGeoJSON();
+    const geojson = getIndiaSovereignBoundaryGeoJSON() as any;
     assert.strictEqual(geojson.type, 'FeatureCollection');
-    assert.strictEqual(geojson.features.length, 1);
+    assert.ok(geojson.features.length >= 60, `Feature count must be >= 60, got ${geojson.features.length}`);
 
-    const feature = geojson.features[0];
-    assert.strictEqual(feature.geometry.type, 'LineString');
-    const coords = feature.geometry.coordinates;
+    let totalVertices = 0;
+    const lats: number[] = [];
+    const lngs: number[] = [];
 
-    // Must be high density (>= 40 vertices)
-    assert.ok(coords.length >= 40, `Coordinate count must be >= 40, got ${coords.length}`);
+    for (const feature of geojson.features) {
+      assert.strictEqual(feature.geometry.type, 'LineString');
+      for (const [lng, lat] of feature.geometry.coordinates) {
+        totalVertices++;
+        lats.push(lat);
+        lngs.push(lng);
+      }
+    }
 
-    // Must start near Lakhanpur/Ravi River entry (international border with Pakistan)
-    const start = coords[0];
-    assert.ok(
-      Math.abs(start[0] - 75.78) < 0.2 && Math.abs(start[1] - 32.25) < 0.2,
-      `Starting coordinate must be near Lakhanpur [75.78, 32.25], got [${start[0]}, ${start[1]}]`
-    );
+    // Must be high density (>= 500 vertices across official Survey of India boundary ways)
+    assert.ok(totalVertices >= 500, `Coordinate count must be >= 500, got ${totalVertices}`);
 
     // Must reach northern apex of Gilgit-Baltistan / Wakhan Corridor (~37.08 N)
-    const maxLat = Math.max(...coords.map((c) => c[1]));
+    const maxLat = Math.max(...lats);
     assert.ok(
-      maxLat >= 37.0,
-      `Northernmost latitude must enclose Gilgit-Baltistan / Kilik pass (>= 37.0), got ${maxLat}`
+      maxLat >= 37.05,
+      `Northernmost latitude must enclose Gilgit-Baltistan / Kilik pass (>= 37.05), got ${maxLat}`
     );
 
-    // Must reach eastern Aksai Chin rim (~79.9 E)
-    const maxLng = Math.max(...coords.map((c) => c[0]));
+    // Must reach eastern Aksai Chin rim (~80.4 E)
+    const maxLng = Math.max(...lngs);
     assert.ok(
-      maxLng >= 79.8,
-      `Easternmost longitude must enclose Aksai Chin rim (>= 79.8), got ${maxLng}`
+      maxLng >= 80.0,
+      `Easternmost longitude must enclose Aksai Chin rim (>= 80.0), got ${maxLng}`
     );
 
-    // Must end near Hanle / Chumar on the border with Tibet before connecting to Himachal Pradesh
-    const end = coords[coords.length - 1];
+    // Must extend west to cover full Gilgit-Baltistan border with Chitral/KP (<= 73.0 E)
+    const minLng = Math.min(...lngs);
     assert.ok(
-      Math.abs(end[0] - 78.45) < 0.3 && Math.abs(end[1] - 32.48) < 0.3,
-      `Ending coordinate must be near Hanle [78.45, 32.48], got [${end[0]}, ${end[1]}]`
+      minLng <= 73.0,
+      `Westernmost longitude must enclose western Gilgit-Baltistan (<= 73.0), got ${minLng}`
     );
   });
 

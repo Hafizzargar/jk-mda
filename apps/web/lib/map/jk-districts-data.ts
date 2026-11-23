@@ -1,3 +1,5 @@
+import { INDIA_SOVEREIGN_BOUNDARY_GEOJSON } from './india-sovereign-boundary-data';
+
 export interface DistrictCivicIssue {
   id: string;
   title: string;
@@ -1093,25 +1095,10 @@ export function getJKDistrictsGeoJSON(): JKDistrictGeoCollection {
   };
 }
 
-// Generates Survey of India sovereign international boundary LineString GeoJSON
+// Generates Survey of India sovereign international boundary GeoJSON
+// Incorporates authoritative high-resolution Survey of India demarcations across J&K, Ladakh & Aksai Chin
 export function getIndiaSovereignBoundaryGeoJSON() {
-  return {
-    type: 'FeatureCollection',
-    features: [
-      {
-        type: 'Feature',
-        id: 'india-sovereign-jk-boundary',
-        properties: {
-          name: 'Sovereign International Boundary of India',
-          jurisdiction: 'Republic of India — Jammu, Kashmir & Ladakh',
-        },
-        geometry: {
-          type: 'LineString',
-          coordinates: INDIA_SOVEREIGN_JK_OUTER_COORDS,
-        },
-      },
-    ],
-  };
+  return INDIA_SOVEREIGN_BOUNDARY_GEOJSON;
 }
 
 // Generates Survey of India sovereign territory polygon GeoJSON

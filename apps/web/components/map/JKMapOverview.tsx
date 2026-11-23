@@ -248,10 +248,14 @@ export function JKMapOverview({
             id: 'india-sovereign-border-casing',
             type: 'line',
             source: 'india-sovereign-boundary',
+            layout: {
+              'line-cap': 'round',
+              'line-join': 'round',
+            },
             paint: {
               'line-color': '#ffffff',
-              'line-width': 4.5,
-              'line-opacity': 0.85,
+              'line-width': 3.5,
+              'line-opacity': 0.6,
             },
           });
 
@@ -259,10 +263,14 @@ export function JKMapOverview({
             id: 'india-sovereign-outer-border',
             type: 'line',
             source: 'india-sovereign-boundary',
+            layout: {
+              'line-cap': 'round',
+              'line-join': 'round',
+            },
             paint: {
-              'line-color': '#1e293b',
-              'line-width': 2.5,
-              'line-opacity': 1.0,
+              'line-color': '#334155',
+              'line-width': 2.0,
+              'line-opacity': 0.9,
             },
           });
         }
