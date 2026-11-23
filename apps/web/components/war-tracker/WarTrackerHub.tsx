@@ -115,7 +115,13 @@ export function WarTrackerHub({
           </div>
 
           {/* Quick Metrics Badge */}
-          <div className="hidden md:flex px-2.5 py-1 rounded-xl text-xs font-mono font-bold border bg-blue-50 border-blue-200/70 text-blue-700">
+          <div
+            className={`hidden md:flex px-2.5 py-1 rounded-xl text-xs font-mono font-bold border ${
+              theater === 'ukraine'
+                ? 'bg-blue-50 border-blue-200/70 text-blue-700'
+                : 'bg-rose-50 border-rose-200/70 text-rose-700'
+            }`}
+          >
             {theater === 'ukraine' ? '33 verified events' : '17 key strikes'}
           </div>
         </div>
