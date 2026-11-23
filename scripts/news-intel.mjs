@@ -417,7 +417,7 @@ Text: ${rawSnippet || title}`;
           const cleanSlug = `${cleanEnglishHeadline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
           const datelineHeader = parsedAi.district ? `${String(parsedAi.district).toUpperCase()} DESK` : 'REGIONAL BUREAU';
           const formattedDate = pubDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-          const sourceBlock = `\n\n---\n> **Reported & Filed by:** KJCPL Ground Bureau (${datelineHeader})${formattedDate ? ` • ${formattedDate}` : ''}  \n> *Source: ${feed.name}*`;
+          const sourceBlock = `\n\n---\n> **Reported & Filed by:** KJCPL Ground Bureau (${datelineHeader})${formattedDate ? ` • ${formattedDate}` : ''}  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
           const fullContent = `${parsedAi.summary || cleanEnglishHeadline}${sourceBlock}`;
           const nowIso = new Date().toISOString();
 

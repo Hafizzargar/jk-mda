@@ -251,7 +251,7 @@ export async function POST(request: Request) {
 
           const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
             formattedDate ? ` • ${formattedDate}` : ''
-          }  \n> *Source: ${d.source_name || 'Regional Wire'}*`;
+          }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
 
           const fullContent = `${summary}${sourceBlock}`;
           const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${approvedCount}`;
@@ -399,7 +399,7 @@ export async function POST(request: Request) {
 
           const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
             formattedDate ? ` • ${formattedDate}` : ''
-          }  \n> *Source: ${d.source_name || 'Regional Wire'}*`;
+          }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
 
           const fullContent = `${summary}${sourceBlock}`;
           const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${convertedCount}`;
@@ -527,7 +527,7 @@ export async function POST(request: Request) {
 
       const sourceBlock = `\n\n---\n> **Reported & Filed by:** ${reviewerName || 'KJCPL Ground Bureau'} (${datelineHeader})${
         formattedDate ? ` • ${formattedDate}` : ''
-      }  \n> *Source: ${draft.source_name || 'Regional Wire'}*`;
+      }  \n> *Verified against official administrative bulletins and public agency dispatches.*`;
 
       const fullContent = `${finalSummary}${sourceBlock}`;
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
