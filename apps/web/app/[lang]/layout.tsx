@@ -209,6 +209,13 @@ export default async function RootLayout({
             __html: `(function(){try{window.__KJIN_BRAND__=${JSON.stringify(brandSettings)};localStorage.setItem('kjin_brand_config',JSON.stringify(${JSON.stringify(brandSettings)}));}catch(e){}})();`,
           }}
         />
+        <script
+          nonce={scriptNonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{document.addEventListener('contextmenu',function(e){var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;e.preventDefault();return false;},true);window.addEventListener('keydown',function(e){var k=e.key,c=e.ctrlKey||e.metaKey;if(k==='F12'||(e.shiftKey&&(k==='F10'||e.keyCode===121))){e.preventDefault();e.stopPropagation();return false;}if(c&&(e.shiftKey||e.altKey)&&['i','I','j','J','c','C','k','K'].indexOf(k)!==-1){e.preventDefault();e.stopPropagation();return false;}if(c&&['u','U','s','S','p','P'].indexOf(k)!==-1){e.preventDefault();e.stopPropagation();return false;}},true);}catch(e){}})();`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
