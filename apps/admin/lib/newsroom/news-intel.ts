@@ -447,8 +447,8 @@ Text: ${snippet || title}`;
             status: 'published',
             published_at: nowIso,
             author_display_name: 'KJCPL Ground Bureau',
-            source_name: feed.name,
-            source_url: link,
+            source_name: null,
+            source_url: null,
           }).select('id').single();
 
           if (!liveArtErr && liveArticle) {

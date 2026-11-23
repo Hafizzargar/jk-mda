@@ -456,21 +456,6 @@ export default function ArticleViewPage() {
                   <div className="flex items-center gap-1">
                     <span>Created: {new Date(article.created_at).toLocaleDateString()}</span>
                   </div>
-                  {(article.source_name || article.source_url) &&
-                    !['greater kashmir', 'daily excelsior', 'kashmir observer', 'kashmir life', 'rising kashmir'].some((n) =>
-                      article.source_name?.toLowerCase().includes(n)
-                    ) && (
-                    <div className="flex items-center gap-1">
-                      <span>Source:</span>
-                      {article.source_url ? (
-                        <a href={article.source_url} target="_blank" rel="noopener noreferrer" className="text-cyan-600 hover:underline dark:text-cyan-400">
-                          {article.source_name || article.source_url}
-                        </a>
-                      ) : (
-                        <span className="text-slate-700 dark:text-white">{article.source_name}</span>
-                      )}
-                    </div>
-                  )}
                 </div>
               </header>
 

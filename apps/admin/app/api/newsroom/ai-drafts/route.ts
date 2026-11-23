@@ -256,8 +256,8 @@ export async function POST(request: Request) {
               published_by: user.id,
               author_id: profile.id,
               author_display_name: reviewerName || 'KJCPL Ground Bureau',
-              source_name: d.source_name || null,
-              source_url: d.source_url || null,
+              source_name: null,
+              source_url: null,
             })
             .select()
             .single();
@@ -385,8 +385,8 @@ export async function POST(request: Request) {
               status: 'draft',
               author_id: profile.id,
               author_display_name: reviewerName || 'KJCPL Ground Bureau',
-              source_name: d.source_name || null,
-              source_url: d.source_url || null,
+              source_name: null,
+              source_url: null,
             })
             .select()
             .single();
@@ -499,8 +499,8 @@ export async function POST(request: Request) {
           status: 'draft',
           author_id: profile.id,
           author_display_name: reviewerName || 'KJCPL Ground Bureau',
-          source_name: draft.source_name || null,
-          source_url: draft.source_url || null,
+          source_name: null,
+          source_url: null,
         })
         .select()
         .single();

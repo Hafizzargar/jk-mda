@@ -119,8 +119,25 @@ async function cleanSourceFromArticles() {
     }
   }
 
+  // Also nullify source_url and source_name from articles so external links are never shown
+  const { data: artsWithSource } = await sb
+    .from('articles')
+    .select('id, title, source_name, source_url')
+    .or('source_url.not.is.null,source_name.not.is.null');
+
+  console.log(`Scanning ${artsWithSource?.length || 0} articles with external source metadata...`);
+  let sCount = 0;
+  for (const a of artsWithSource || []) {
+    await sb
+      .from('articles')
+      .update({ source_name: null, source_url: null })
+      .eq('id', a.id);
+    sCount++;
+  }
+
   console.log(`\nSuccessfully cleaned:`);
-  console.log(`  Articles: ${updatedCount}`);
+  console.log(`  Articles (footers): ${updatedCount}`);
+  console.log(`  Articles (external sources nullified): ${sCount}`);
   console.log(`  Versions: ${vCount}`);
   console.log(`  Translations: ${tCount}`);
   console.log(`  AI Drafts: ${dCount}`);

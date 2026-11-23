@@ -88,7 +88,6 @@ function ArticlesPageContent() {
     draft: 0,
     archived: 0,
     all: 0,
-    noSource: 0,
   });
   const [pendingAiDraftsCount, setPendingAiDraftsCount] = useState(0);
   const [isImportingAiDrafts, setIsImportingAiDrafts] = useState(false);
@@ -106,7 +105,6 @@ function ArticlesPageContent() {
           draft: data.filter((a) => a.status === 'draft').length,
           archived: data.filter((a) => a.status === 'archived').length,
           all: data.length,
-          noSource: pub.filter((a) => !a.source_url && (!a.source_name || !a.source_name.trim())).length,
         });
       }
 
@@ -480,10 +478,6 @@ function ArticlesPageContent() {
     return false;
   }
 
-  function hasNoSource(article: Article): boolean {
-    return !article.source_url && (!article.source_name || article.source_name.trim().length === 0);
-  }
-
   const columns: Column<Article>[] = [
     {
       key: 'article',
@@ -504,7 +498,6 @@ function ArticlesPageContent() {
       render: (article) => {
         const isSelected = selectedArticleIds.includes(article.id);
         const ai = isAiAssisted(article);
-        const noSource = hasNoSource(article);
 
         return (
           <div className="flex items-start gap-3.5">
@@ -556,11 +549,6 @@ function ArticlesPageContent() {
                 {article.district && (
                   <span className="text-xs text-slate-600 dark:text-slate-300 font-medium capitalize">
                     {article.district}
-                  </span>
-                )}
-                {noSource && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300">
-                    <span>⚠️</span> No source
                   </span>
                 )}
                 {ai && (
@@ -793,7 +781,6 @@ function ArticlesPageContent() {
       ? getCorrespondentForArticle(article)
       : author;
     const ai = isAiAssisted(article);
-    const noSource = hasNoSource(article);
 
     return (
       <div className={`space-y-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 ${
@@ -849,11 +836,6 @@ function ArticlesPageContent() {
           {article.district && (
             <span className="text-xs text-slate-600 dark:text-slate-400 font-medium capitalize">
               {article.district}
-            </span>
-          )}
-          {noSource && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300">
-              <span>⚠️</span> No source
             </span>
           )}
           {ai && (
@@ -954,7 +936,6 @@ function ArticlesPageContent() {
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-sans">
               {statusCounts.published} live, {statusCounts.review} waiting for an editor
-              {statusCounts.noSource > 0 ? `, ${statusCounts.noSource} live without a source` : ''}
             </p>
           </div>
 
