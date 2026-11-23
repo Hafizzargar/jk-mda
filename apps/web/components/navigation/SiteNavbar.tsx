@@ -348,6 +348,22 @@ export function SiteNavbar({
 
 
 
+          {/* War Conflict Tracker Radar Link */}
+          <Link
+            href={`${langPrefix}/war-tracker`}
+            className={`px-3 py-1.5 rounded-full transition-all duration-150 flex items-center gap-1.5 border text-xs font-bold uppercase tracking-wider ${
+              pathname?.includes('/war-tracker')
+                ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200/90'
+            }`}
+          >
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600" />
+            </span>
+            <span>WAR TRACKER</span>
+          </Link>
+
           {/* Map Overview Link */}
           <Link
             href={`${langPrefix}/map`}
@@ -575,26 +591,35 @@ export function SiteNavbar({
               </button>
             </form>
 
-            {/* 2. Refined Editorial Actions (Live Wire & Radar Map) */}
-            <div className="grid grid-cols-2 gap-2 font-serif">
+            {/* 2. Refined Editorial Actions (Live Wire, War Tracker & Radar Map) */}
+            <div className="grid grid-cols-3 gap-1.5 font-serif">
               {navSettings.actions.show_latest_wire_badge && (
                 <Link
                   href={`${langPrefix}/latest`}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-950 font-bold text-xs shadow-xs border border-stone-900 dark:border-stone-100 hover:opacity-95 transition"
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-stone-900 text-white font-bold text-xs shadow-xs border border-stone-900 hover:opacity-95 transition"
                 >
-                  <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
-                  <span className="uppercase tracking-wider">Field Wire</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shrink-0" />
+                  <span className="uppercase tracking-wider text-[10px] sm:text-[11px]">Field Wire</span>
                 </Link>
               )}
 
               <Link
+                href={`${langPrefix}/war-tracker`}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-rose-50 text-rose-800 font-bold text-xs shadow-xs border border-rose-200 hover:bg-rose-100 transition"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping shrink-0" />
+                <span className="uppercase tracking-wider text-[10px] sm:text-[11px]">War Tracker</span>
+              </Link>
+
+              <Link
                 href={`${langPrefix}/map`}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-200 font-bold text-xs shadow-xs border border-stone-300 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 transition"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white text-stone-800 font-bold text-xs shadow-xs border border-stone-300 hover:bg-stone-50 transition"
               >
                 <span>🗺️</span>
-                <span className="uppercase tracking-wider">Interactive Map</span>
+                <span className="uppercase tracking-wider text-[10px] sm:text-[11px]">J&amp;K Map</span>
               </Link>
             </div>
 

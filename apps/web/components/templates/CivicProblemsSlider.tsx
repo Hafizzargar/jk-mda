@@ -126,9 +126,9 @@ export function CivicProblemsSlider({ articles, langPrefix }: CivicProblemsSlide
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-red-600 via-rose-500 to-red-600" />
 
       {/* Header with Slider Controls */}
-      <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-red-100/80">
-        <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-md bg-red-600/10 text-red-700 border border-red-600/25 flex items-center gap-2 shadow-2xs">
-          <span className="relative flex h-2 w-2">
+      <div className="flex items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-red-100/80">
+        <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-md bg-red-600/10 text-red-700 border border-red-600/25 flex items-center gap-1.5 shadow-2xs shrink whitespace-nowrap">
+          <span className="relative flex h-2 w-2 shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600" />
           </span>
@@ -136,15 +136,15 @@ export function CivicProblemsSlider({ articles, langPrefix }: CivicProblemsSlide
         </span>
 
         {count > 1 ? (
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono text-red-950 font-bold bg-red-100/80 border border-red-200/80 px-2 py-0.5 rounded">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] font-mono text-red-950 font-bold bg-red-100/90 border border-red-200/80 px-2 py-0.5 rounded whitespace-nowrap leading-none inline-flex items-center justify-center h-5">
               {currentIndex + 1} / {count}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={prevSlide}
-                className="w-5 h-5 rounded flex items-center justify-center bg-red-100/90 hover:bg-red-200 text-red-900 text-xs font-bold transition cursor-pointer border border-red-200/60"
+                className="w-5 h-5 rounded flex items-center justify-center bg-red-100/90 hover:bg-red-200 text-red-900 text-xs font-bold transition cursor-pointer border border-red-200/60 leading-none shrink-0"
                 aria-label="Previous civic problem"
                 title="Previous problem"
               >
@@ -153,7 +153,7 @@ export function CivicProblemsSlider({ articles, langPrefix }: CivicProblemsSlide
               <button
                 type="button"
                 onClick={nextSlide}
-                className="w-5 h-5 rounded flex items-center justify-center bg-red-100/90 hover:bg-red-200 text-red-900 text-xs font-bold transition cursor-pointer border border-red-200/60"
+                className="w-5 h-5 rounded flex items-center justify-center bg-red-100/90 hover:bg-red-200 text-red-900 text-xs font-bold transition cursor-pointer border border-red-200/60 leading-none shrink-0"
                 aria-label="Next civic problem"
                 title="Next problem"
               >
@@ -162,7 +162,9 @@ export function CivicProblemsSlider({ articles, langPrefix }: CivicProblemsSlide
             </div>
           </div>
         ) : (
-          <span className="text-[10px] font-mono text-red-700/80 font-bold bg-red-50 px-2 py-0.5 rounded border border-red-200/50">Ground Radar</span>
+          <span className="text-[10px] font-mono text-red-700/80 font-bold bg-red-50 px-2 py-0.5 rounded border border-red-200/50 shrink-0 whitespace-nowrap">
+            Ground Radar
+          </span>
         )}
       </div>
 
@@ -217,13 +219,13 @@ export function CivicProblemsSlider({ articles, langPrefix }: CivicProblemsSlide
       )}
 
       {/* Footer link to Archive */}
-      <div className="pt-2.5 mt-2 border-t border-red-100/90 flex items-center justify-between text-[10px]">
-        <span className="text-[9px] text-red-900/80 font-mono font-semibold">
+      <div className="pt-2.5 mt-2 border-t border-red-100/90 flex items-center justify-between gap-3 text-[10px] flex-wrap">
+        <span className="text-[9.5px] text-red-900/80 font-mono font-bold shrink-0">
           {count} Active Grievance{count === 1 ? '' : 's'}
         </span>
         <Link
           href={`${langPrefix}/category/problems`}
-          className="font-bold text-red-700 hover:text-red-800 transition flex items-center gap-1 group-hover:underline"
+          className="font-bold text-red-700 hover:text-red-800 transition flex items-center gap-1 group-hover:underline text-[10px] shrink-0 ml-auto"
         >
           All J&amp;K Ground Grievances →
         </Link>
