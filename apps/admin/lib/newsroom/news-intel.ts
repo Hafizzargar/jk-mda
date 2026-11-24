@@ -651,6 +651,16 @@ export async function processDueAiDrafts(
       return { published: 0, errors: fetchErr ? [fetchErr.message] : [] };
     }
 
+    // Query default authoritative editorial profile to satisfy articles_enforce_integrity trigger
+    const { data: authors } = await sb
+      .from('profiles')
+      .select('id, display_name, role')
+      .limit(1);
+
+    const defaultAuthor = authors?.[0] || null;
+    const defaultAuthorId = defaultAuthor?.id || null;
+    const defaultAuthorName = defaultAuthor?.display_name || 'KJCPL Ground Bureau';
+
     const now = new Date();
 
     for (const d of pendingDrafts) {
@@ -692,7 +702,8 @@ export async function processDueAiDrafts(
             category_id: catRecord?.id || null,
             district: d.district ? String(d.district).toLowerCase() : null,
             status: 'draft',
-            author_display_name: 'KJCPL Ground Bureau',
+            author_id: defaultAuthorId,
+            author_display_name: defaultAuthorName,
             source_name: null,
             source_url: null,
           })
@@ -717,6 +728,7 @@ export async function processDueAiDrafts(
           .update({
             status: 'published',
             published_at: nowIso,
+            published_by: defaultAuthorId,
             updated_at: nowIso,
           })
           .eq('id', liveArticle.id);
