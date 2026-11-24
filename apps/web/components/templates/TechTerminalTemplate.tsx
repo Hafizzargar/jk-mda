@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { TemplateProps } from './types';
 
 export function TechTerminalTemplate({
@@ -85,7 +85,7 @@ export function TechTerminalTemplate({
 
               <div className={heroArticle.featured_image_url ? 'lg:col-span-7' : 'lg:col-span-12'}>
                 <div className="text-xs text-neutral-400 mb-2 uppercase">
-                  TAG: <span className="text-[#22c55e] font-bold">{heroArticle.category}</span> &bull; LOC: <span className="text-white">{heroArticle.district || 'ALL_DISTRICTS'}</span>
+                  TAG: <span className="text-[#22c55e] font-bold">{heroArticle.category}</span> &bull; LOC: <span className="text-white">{heroArticle.district ? getDistrictDisplayName(heroArticle.district) : 'ALL_DISTRICTS'}</span>
                 </div>
 
                 <Link href={`${langPrefix}/${getCategorySlug(heroArticle.category)}/${heroArticle.slug}`}>
@@ -130,7 +130,7 @@ export function TechTerminalTemplate({
                   <div key={article.id} className="p-4 hover:bg-[#064e3b]/10 transition">
                     <div className="flex items-center gap-3 text-[11px] text-neutral-400 mb-1">
                       <span className="text-[#f59e0b] font-bold">[{article.category.toUpperCase()}]</span>
-                      <span>{article.district || 'J&K'}</span>
+                      <span>{article.district ? getDistrictDisplayName(article.district) : 'J&K'}</span>
                       <span>&bull;</span>
                       <span>{new Date(article.published_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>

@@ -486,6 +486,8 @@ describe('P1: Category & District Controlled Taxonomy', () => {
     assert.strictEqual(getCategoryDisplayName('politics'), 'Politics');
     assert.strictEqual(getDistrictDisplayName('srinagar'), 'Srinagar');
     assert.strictEqual(getDistrictDisplayName('doda'), 'Doda');
+    assert.strictEqual(getDistrictDisplayName('doda District'), 'Doda');
+    assert.strictEqual(getDistrictDisplayName('DODA'), 'Doda');
     assert.strictEqual(getDistrictDisplayName('leh'), 'Leh');
     assert.strictEqual(getDistrictDisplayName('rajouri'), 'Rajouri');
     assert.strictEqual(getDistrictDisplayName('pul-doda'), 'Pul Doda');

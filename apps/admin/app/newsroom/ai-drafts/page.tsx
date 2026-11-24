@@ -95,8 +95,19 @@ export default function AIDraftsApprovalPage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
 
-  // Auto-Fetch & Real-time Countdown State
-  const [autoFetchEnabled, setAutoFetchEnabled] = useState<boolean>(true);
+  // Auto-Fetch Interval (in minutes: 5, 15, 30, 45, 60, 120, or 0 for manual/off)
+  const [autoFetchInterval, setAutoFetchInterval] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('kjin_auto_fetch_interval');
+        if (saved !== null) {
+          const parsed = parseInt(saved, 10);
+          if (!isNaN(parsed)) return parsed;
+        }
+      } catch (e) {}
+    }
+    return 5;
+  });
   const [currentTime, setCurrentTime] = useState<number>(Date.now());
 
   // Rural Facebook & Ground Ingest State
@@ -126,15 +137,16 @@ export default function AIDraftsApprovalPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 5-minute background auto-fetch
+  // Configurable background auto-fetch (5m, 15m, 30m, 45m, 1h, 2h, or Off)
   useEffect(() => {
-    if (!autoFetchEnabled) return;
+    if (autoFetchInterval <= 0) return;
+    const ms = autoFetchInterval * 60 * 1000;
     const interval = setInterval(() => {
-      console.log('[Auto-Fetch] Running 5-minute background wire check...');
+      console.log(`[Auto-Fetch] Running ${autoFetchInterval}m background wire check...`);
       handleSync(true);
-    }, 5 * 60 * 1000);
+    }, ms);
     return () => clearInterval(interval);
-  }, [autoFetchEnabled]);
+  }, [autoFetchInterval]);
 
   useEffect(() => {
     loadDrafts();
@@ -800,19 +812,34 @@ export default function AIDraftsApprovalPage() {
                 >
                   <span>📥</span> Move All to Pending Drafts
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMoreMenu(false);
-                    setAutoFetchEnabled((prev) => !prev);
-                  }}
-                  className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center justify-between cursor-pointer"
-                >
-                  <span>⏱️ Auto-Fetch (5m)</span>
-                  <span className={`font-mono font-bold ${autoFetchEnabled ? 'text-emerald-400' : 'text-slate-500'}`}>
-                    {autoFetchEnabled ? 'ON' : 'OFF'}
-                  </span>
-                </button>
+                <div className="px-3.5 py-2.5 border-t border-slate-800/80 space-y-1.5">
+                  <div className="flex items-center justify-between text-slate-300 text-xs font-medium">
+                    <span className="flex items-center gap-1.5">⏱️ Auto-Fetch Wire</span>
+                    <span className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded ${autoFetchInterval > 0 ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/50' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}>
+                      {autoFetchInterval === 0 ? 'OFF' : autoFetchInterval >= 60 ? `${autoFetchInterval / 60}h` : `${autoFetchInterval}m`}
+                    </span>
+                  </div>
+                  <select
+                    value={autoFetchInterval}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      setAutoFetchInterval(val);
+                      try {
+                        localStorage.setItem('kjin_auto_fetch_interval', String(val));
+                      } catch (err) {}
+                      toast.info(val === 0 ? 'Auto-Fetch turned Off (Manual wire sync only).' : `Auto-Fetch set to every ${val >= 60 ? `${val / 60} hour(s)` : `${val} minutes`}.`);
+                    }}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer font-medium"
+                  >
+                    <option value={5}>Every 5 minutes (Default / Fast)</option>
+                    <option value={15}>Every 15 minutes</option>
+                    <option value={30}>Every 30 minutes</option>
+                    <option value={45}>Every 45 minutes</option>
+                    <option value={60}>Every 1 hour (Reduced Load)</option>
+                    <option value={120}>Every 2 hours (Quiet Mode)</option>
+                    <option value={0}>Manual / Off (No Auto-Fetch)</option>
+                  </select>
+                </div>
                 {counts.pending > 0 && (
                   <button
                     type="button"

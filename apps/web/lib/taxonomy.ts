@@ -191,13 +191,13 @@ export function getCategoryDisplayName(slug: string): string {
 
 export function getDistrictDisplayName(slug: string): string {
   if (!slug) return '';
-  const normalized = slug.toLowerCase().trim();
+  const normalized = slug.toLowerCase().trim().replace(/\s+district$/i, '');
   if (JK_DISTRICTS[normalized]?.name) {
     return JK_DISTRICTS[normalized].name;
   }
   return normalized
     .split(/[\s-]+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
 }
 
