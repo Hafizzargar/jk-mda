@@ -55,6 +55,7 @@ STEP 1: COMPREHEND & UNDERSTAND THE NEWS:
 STEP 2: REWRITE ENTIRELY IN YOUR OWN FRESH, SIMPLE WORDS (ZERO VERBATIM COPYING):
 - Write in your own fresh, natural, highly engaging editorial voice.
 - DO NOT copy sentences verbatim from the input.
+- SEMANTIC RE-IMAGINING (SAME MEANING, DIFFERENT WORDS): Grasp the underlying factual meaning deeply, then express the same fact with completely new sentence structures and natural journalistic wording. For example, if the wire says "He is going to Jammu", comprehend the meaning and write: "They may have to travel to Jammu" or "Arrangements are underway for transit to Jammu".
 - Keep the language crystal-clear, simple, and direct ("do simple") so everyday citizens and mobile readers can easily grasp it without stumbling on confusing bureaucratic jargon.
 - Rewrite all aspects:
   1. "title": An original, magnetic, active headline in your own words (50 to 95 characters). Engaging, modern, and 100% faithful to the facts.

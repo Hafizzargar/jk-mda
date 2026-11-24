@@ -402,7 +402,11 @@ CRITICAL EDITORIAL RULES:
    - Write from our own newsroom perspective ("KJCPL Ground Bureau" / "Special Correspondent").
    - NEVER mention the name of another newspaper, wire service, or portal (NEVER write "According to Greater Kashmir", "Daily Excelsior reported", "in a report by GK", "wire reports state", etc.).
    - Attribute all facts directly to real-world primary sources, official authorities, or ground observations: e.g. "Police officials confirmed in an official statement", "District Administration authorities announced", "The Meteorological Centre stated", "Eyewitnesses on the ground reported", "Official inquiry orders revealed", etc.
-2. MAGNETIC, ORIGINAL HEADLINE:
+2. SEMANTIC RE-IMAGINING (SAME MEANING, DIFFERENT WORDS):
+   - Grasp the underlying factual meaning deeply, then express the same fact with completely new sentence structures and natural journalistic wording.
+   - Example: If the wire says "He is going to Jammu", comprehend the meaning and write: "They may have to travel to Jammu" or "Arrangements are underway for transit to Jammu."
+   - Never mirror the grammatical syntax of the input wire. Shift clause order, expand context, and write in clear, simple language so everyday readers understand easily.
+3. MAGNETIC, ORIGINAL HEADLINE:
    - Formulate a 100% original, active, compelling headline written by KJCPL desk.
    - Do NOT just copy the source headline verbatim. Rewrite it using active voice, strong power verbs, and human significance.
 3. IN-DEPTH, READER-FRIENDLY JOURNALISTIC REPORT:

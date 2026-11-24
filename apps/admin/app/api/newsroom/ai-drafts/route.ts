@@ -298,7 +298,11 @@ Convert and rewrite the following news report into an IN-DEPTH, ORIGINAL, captiv
 STRICT EDITORIAL RULES:
 1. HEADLINE: Create a fresh, compelling, 100% original English headline in active voice. Never copy verbatim.
 2. ZERO COMPETITOR & ZERO BYLINE INTEGRITY: Look 100% like KJCPL Ground Bureau wrote it. NEVER mention external newspapers or wires (e.g. Greater Kashmir, Daily Excelsior, Tribune, PTI, ANI, BBC) or external journalist bylines (e.g. "writes Frank Gardner"). Attribute directly to primary officials, authorities, or on-ground observers.
-3. IN-DEPTH 3-TO-4 PARAGRAPH ARTICLE BODY (MINIMUM 250 TO 400 WORDS):
+3. SEMANTIC RE-IMAGINING & DEEP PARAPHRASING (SAME MEANING, DIFFERENT WORDS):
+   - Comprehend the core factual meaning deeply, then express the same facts using completely new sentence structures, fresh vocabulary, and natural journalistic phrasing.
+   - Example: If the source wire says "He is going to Jammu", understand the meaning and write: "They may have to travel to Jammu" or "Arrangements are underway for transit to Jammu."
+   - Never mirror the grammatical syntax of the input wire. Shift clause order, expand context, and write in clear, simple language so everyday readers understand easily.
+4. IN-DEPTH 3-TO-4 PARAGRAPH ARTICLE BODY (MINIMUM 250 TO 400 WORDS):
    - You MUST write a rich, multi-paragraph news article (NOT just 1 or 2 lines!).
    - Even if the input wire text is very short (1-2 sentences), expand it thoroughly with the full military, political, or administrative context, background history, statements, and future outlook.
    - Paragraph 1: Start immediately with an ALL-CAPS dateline ("GLOBAL DESK — ...", "NEW DELHI — ...", "SRINAGAR — ...", "JAMMU — ...", "DODA — ..."). State the breaking core event clearly.
