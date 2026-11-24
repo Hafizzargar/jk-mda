@@ -32,6 +32,7 @@ export default function NewArticlePage() {
   const [contentValue, setContentValue] = useState('');
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [isEnhancingBody, setIsEnhancingBody] = useState(false);
+  const [isRewritingAll, setIsRewritingAll] = useState(false);
   const [enhancedSuggestions, setEnhancedSuggestions] = useState<Array<{ style: string; title: string; excerpt: string }>>([]);
   const [showEnhanceModal, setShowEnhanceModal] = useState(false);
 
@@ -255,6 +256,62 @@ export default function NewArticlePage() {
     }
   };
 
+  const handleRewriteAllWithAI = async () => {
+    if (!titleValue && !contentValue && !excerptValue) {
+      toast.error('Please enter a headline, excerpt, notes, or raw news text first');
+      return;
+    }
+    setIsRewritingAll(true);
+    const toastId = toast.loading('Gemini AI is comprehending the news and rewriting in its own simple words...');
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      const res = await fetch('/api/newsroom/rewrite-all', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: titleValue,
+          excerpt: excerptValue,
+          content: contentValue,
+          category: selectedCategory,
+          district: selectedDistrict,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to rewrite story', { id: toastId });
+        return;
+      }
+
+      if (data.title) {
+        setTitleValue(data.title);
+        const newSlug = data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+        setSlugValue(newSlug);
+      }
+      if (data.excerpt) {
+        setExcerptValue(data.excerpt);
+      }
+      if (data.content) {
+        setContentValue(data.content);
+      }
+      if (data.suggestedCategory && (!selectedCategory || selectedCategory === 'General' || selectedCategory === 'Local News')) {
+        setSelectedCategory(data.suggestedCategory);
+      }
+      if (data.suggestedDistrict && !selectedDistrict) {
+        setSelectedDistrict(data.suggestedDistrict);
+      }
+      toast.success('✨ News fully understood and rewritten in simple, original words!', { id: toastId });
+    } catch (err: any) {
+      toast.error(err.message || 'Error connecting to AI service', { id: toastId });
+    } finally {
+      setIsRewritingAll(false);
+    }
+  };
+
   const applySuggestion = (s: { title: string; excerpt: string }) => {
     setTitleValue(s.title);
     setExcerptValue(s.excerpt);
@@ -372,15 +429,26 @@ export default function NewArticlePage() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleEnhanceBodyWithAI}
-                disabled={isEnhancingBody}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
-                title="AI transforms rough notes or brief into a full, captivating 500-750 word news story"
-              >
-                <span>{isEnhancingBody ? '⏳ Writing Story...' : '✨ AI Write Full Story Body'}</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleRewriteAllWithAI}
+                  disabled={isRewritingAll}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+                  title="AI reads raw news, deeply understands it, and rewrites headline, excerpt, and full story in simple, 100% original language"
+                >
+                  <span>{isRewritingAll ? '⏳ AI Comprehending & Rewriting...' : '✨ AI Rewrite All (In Simple Words)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleEnhanceBodyWithAI}
+                  disabled={isEnhancingBody}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+                  title="AI transforms rough notes or brief into a full, captivating 500-750 word news story"
+                >
+                  <span>{isEnhancingBody ? '⏳ Writing Story...' : '✨ AI Write Body'}</span>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-5">

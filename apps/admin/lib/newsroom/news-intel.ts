@@ -2,6 +2,7 @@ import Parser from 'rss-parser';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '@kjin/config';
 import { sendAutoApprovedEmailAlert } from './email-notifier';
+import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from './gemini-keys';
 import {
   sanitizeHeadline,
   stripExternalSourcesFromText,
@@ -142,22 +143,14 @@ export async function askOpenRouter(
   apiKey?: string,
   models: string[] = FALLBACK_FREE_MODELS
 ): Promise<string | null> {
-  // 1. First attempt Google Gemini cascade if keys are present
-  const geminiKeys = [
-    process.env.GEMINI_API_KEY,
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-    process.env.GEMINI_API_KEY_2,
-  ]
-    .filter(Boolean)
-    .flatMap((k) => String(k).split(','))
-    .map((k) => k.trim())
-    .filter(Boolean);
-
-  const geminiModels = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+  // 1. First attempt Google Gemini cascade using managed key cascade
+  const geminiKeys = getOrderedKeyCascade();
+  const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
   for (const model of geminiModels) {
     for (const key of geminiKeys) {
       try {
+        const isJsonPrompt = prompt.toLowerCase().includes('json');
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
           {
@@ -166,11 +159,12 @@ export async function askOpenRouter(
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: 0.2,
+                temperature: 0.25,
                 maxOutputTokens: 8192,
+                ...(isJsonPrompt ? { responseMimeType: 'application/json' } : {}),
               },
             }),
-            signal: AbortSignal.timeout(25000),
+            signal: AbortSignal.timeout(30000),
           }
         );
 
@@ -178,8 +172,11 @@ export async function askOpenRouter(
           const json = await res.json();
           const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
           if (text) {
+            markKeySuccess(key);
             return text.replace(/```json|```/g, '').trim();
           }
+        } else if (res.status === 429 || res.status === 503) {
+          markKeyCooldown(key);
         }
       } catch (geminiErr) {
         // Continue to next key or fallback
@@ -454,7 +451,16 @@ Text: ${snippet || title}`;
 
       if (aiText) {
         try {
-          parsed = JSON.parse(aiText);
+          let cleanJson = aiText.trim();
+          if (cleanJson.includes('```')) {
+            cleanJson = cleanJson.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+          }
+          const firstBrace = cleanJson.indexOf('{');
+          const lastBrace = cleanJson.lastIndexOf('}');
+          if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+            cleanJson = cleanJson.substring(firstBrace, lastBrace + 1);
+          }
+          parsed = JSON.parse(cleanJson);
         } catch {
           parsed = null;
         }
@@ -473,7 +479,9 @@ Text: ${snippet || title}`;
           : 'SRINAGAR — ';
 
         const cleanSnippet = (snippet || '').replace(/<[^>]+>/g, '').trim();
-        const fallbackSummary = `${dateline}${title}. ${cleanSnippet ? `${cleanSnippet}. ` : ''}Official dispatches confirm ongoing developments as administrative authorities and ground observers monitor the situation closely.`;
+        const fallbackSummary = cleanSnippet
+          ? `${dateline}${cleanSnippet}`
+          : `${dateline}${title}. Administrative authorities and local bureaus are reviewing the latest developments.`;
 
         parsed = {
           headline: title,

@@ -422,6 +422,58 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
+  async function handleRewriteDraftWithAI(draft: AIDraft) {
+    try {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: 'rewrite_ai' as any }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast.error('Session expired. Please log in.');
+        return;
+      }
+
+      const toastId = toast.loading('Gemini AI is comprehending the story and rewriting in simple words...');
+      const res = await fetch('/api/newsroom/rewrite-all', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          title: editedTitles[draft.id] !== undefined ? editedTitles[draft.id] : draft.source_title,
+          excerpt: editedSummaries[draft.id] !== undefined ? editedSummaries[draft.id] : draft.summary,
+          content: draft.summary,
+          category: editedCategories[draft.id] || draft.category,
+          district: editedDistricts[draft.id] !== undefined ? editedDistricts[draft.id] : draft.district,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to rewrite draft', { id: toastId });
+        return;
+      }
+
+      if (data.title) {
+        setEditedTitles((prev) => ({ ...prev, [draft.id]: data.title }));
+      }
+      if (data.excerpt) {
+        setEditedSummaries((prev) => ({ ...prev, [draft.id]: data.excerpt }));
+      }
+      if (data.suggestedCategory) {
+        setEditedCategories((prev) => ({ ...prev, [draft.id]: data.suggestedCategory }));
+      }
+      if (data.suggestedDistrict) {
+        setEditedDistricts((prev) => ({ ...prev, [draft.id]: data.suggestedDistrict }));
+      }
+      setEditingDraftId(draft.id);
+      toast.success('✨ News understood and rewritten in simple, original words!', { id: toastId });
+    } catch (err) {
+      toast.error('Network error while rewriting draft.');
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [draft.id]: null }));
+    }
+  }
+
   async function handleConvertAllToDraftArticles() {
     if (counts.pending === 0) {
       toast.warning('No pending drafts to convert.');
@@ -1370,6 +1422,19 @@ export default function AIDraftsApprovalPage() {
                       className="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
                     >
                       {editingDraftId === activeDraft.id ? 'Cancel edit' : 'Edit preview'}
+                    </button>
+                  )}
+
+                  {activeDraft.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={actionLoading[activeDraft.id] === 'rewrite_ai'}
+                      onClick={() => handleRewriteDraftWithAI(activeDraft)}
+                      className="rounded-xl border border-indigo-400 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 dark:border-indigo-600 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-200 font-bold px-3.5 py-2 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1 shadow-2xs"
+                      title="AI deeply understands this news and rewrites the headline and summary in simple, 100% original language"
+                    >
+                      <span>✨</span>
+                      <span>{actionLoading[activeDraft.id] === 'rewrite_ai' ? 'Rewriting in Simple Words...' : 'AI Rewrite in Simple Words'}</span>
                     </button>
                   )}
 
