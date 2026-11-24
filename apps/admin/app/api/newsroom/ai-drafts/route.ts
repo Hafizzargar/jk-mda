@@ -65,7 +65,9 @@ export async function GET(request: Request) {
     const status = url.searchParams.get('status') || 'pending';
     const query = (url.searchParams.get('q') || '').trim();
     const category = url.searchParams.get('category');
-    const limit = Math.min(parseInt(url.searchParams.get('limit') || '50', 10), 100);
+    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
+    const limit = Math.min(Math.max(1, parseInt(url.searchParams.get('limit') || '10', 10)), 100);
+    const offset = (page - 1) * limit;
 
     // Test table existence
     let dbQuery = service.from('ai_drafts').select('*', { count: 'exact' });
@@ -88,7 +90,7 @@ export async function GET(request: Request) {
 
     const { data: drafts, count, error } = await dbQuery
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit - 1);
 
     if (error) {
       if (error.code === 'PGRST205') {
@@ -142,6 +144,10 @@ export async function GET(request: Request) {
       tableReady: true,
       autoApprovalEnabled,
       drafts: (drafts || []).map((d) => sanitizeDraftItem(d)),
+      total: count || 0,
+      page,
+      limit,
+      totalPages: Math.ceil((count || 0) / limit),
       counts: {
         pending: pendingCount || 0,
         auto_approving: autoApprovingCount || 0,

@@ -92,6 +92,10 @@ export default function AIDraftsApprovalPage() {
   // Filters & Search (Work-Order Tabs: Pending -> Approving in 5m -> Ready -> Approved -> Rejected)
   const [activeTab, setActiveTab] = useState<'pending' | 'auto_approving' | 'ready' | 'approved' | 'rejected'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [syncing, setSyncing] = useState(false);
   const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -152,8 +156,12 @@ export default function AIDraftsApprovalPage() {
   }, [autoFetchInterval]);
 
   useEffect(() => {
+    setPage(1);
+  }, [activeTab, searchQuery]);
+
+  useEffect(() => {
     loadDrafts();
-  }, [activeTab]);
+  }, [activeTab, page, pageSize]);
 
   async function loadDrafts() {
     try {
@@ -166,6 +174,8 @@ export default function AIDraftsApprovalPage() {
 
       const params = new URLSearchParams();
       params.set('status', activeTab);
+      params.set('page', String(page));
+      params.set('limit', String(pageSize));
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
 
       const res = await fetch(`/api/newsroom/ai-drafts?${params.toString()}`, {
@@ -182,6 +192,12 @@ export default function AIDraftsApprovalPage() {
 
       setTableReady(true);
       setDrafts(data.drafts || []);
+      if (typeof data.total === 'number') {
+        setTotalCount(data.total);
+      }
+      if (typeof data.totalPages === 'number') {
+        setTotalPages(data.totalPages);
+      }
       if (data.counts) {
         setCounts(data.counts);
       }
@@ -1246,7 +1262,86 @@ export default function AIDraftsApprovalPage() {
         </div>
       )}
 
-      {/* 5. Slide-Over Detail Drawer (Inspector) */}
+      {/* 5. Pagination Footer (Matching Articles & Stories Pattern) */}
+      {!loading && filteredDrafts.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-800 text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <span>Show</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none cursor-pointer"
+            >
+              {[10, 20, 30, 50].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            <span>stories per page</span>
+            <span className="text-slate-500 ml-2">
+              (Showing {Math.min((page - 1) * pageSize + 1, totalCount || filteredDrafts.length)}–
+              {Math.min(page * pageSize, totalCount || filteredDrafts.length)} of {totalCount || filteredDrafts.length})
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              Previous
+            </button>
+
+            <div className="flex items-center gap-1">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, idx) => {
+                let pageNum = idx + 1;
+                if (totalPages > 5) {
+                  if (page > 3) {
+                    pageNum = page - 2 + idx;
+                  }
+                  if (pageNum > totalPages) {
+                    pageNum = totalPages - 4 + idx;
+                  }
+                }
+                if (pageNum < 1 || pageNum > totalPages) return null;
+
+                const isCurrent = pageNum === page;
+                return (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => setPage(pageNum)}
+                    className={`min-w-[32px] h-8 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      isCurrent
+                        ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
+                        : 'border border-slate-800 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 6. Slide-Over Detail Drawer (Inspector) */}
       {isDrawerOpen && activeDraft && (
         <div className="fixed inset-0 z-50 flex justify-end">
           {/* Backdrop */}
