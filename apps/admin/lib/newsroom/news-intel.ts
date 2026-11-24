@@ -2,6 +2,11 @@ import Parser from 'rss-parser';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '@kjin/config';
 import { sendAutoApprovedEmailAlert } from './email-notifier';
+import {
+  sanitizeHeadline,
+  stripExternalSourcesFromText,
+  normalizeSourceName,
+} from './source-sanitizer';
 
 export interface NewsIntelItem {
   id?: string;
@@ -94,6 +99,42 @@ export function areNewsTitlesDuplicate(titleA: string, titleB: string): boolean 
   const overlapMin = intersection / Math.min(tokensA.size, tokensB.size);
 
   return intersection >= 4 || (intersection >= 3 && overlapMin >= 0.5) || jaccard >= 0.4;
+}
+
+/**
+ * Fetch recent headlines and post titles published on KJCPL's Facebook pages (@kjcplnews / @kjinnews).
+ * Used for cross-platform deduplication so news already on our Facebook is never re-drafted or duplicated.
+ */
+export async function fetchRecentFacebookPosts(): Promise<string[]> {
+  const parser = new Parser({
+    timeout: 8000,
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) KJCPL-FacebookSync/1.0',
+      Accept: 'application/rss+xml, application/xml, text/xml; q=0.9, */*; q=0.8',
+    },
+  });
+
+  const fbFeeds = [
+    'https://news.google.com/rss/search?q=(site:facebook.com/kjcplnews+OR+site:facebook.com/kjinnews)&hl=en-IN&gl=IN&ceid=IN:en',
+    'https://news.google.com/rss/search?q=%22kjcplnews%22+OR+%22kjinnews%22&hl=en-IN&gl=IN&ceid=IN:en',
+  ];
+
+  const fbTitles: string[] = [];
+  for (const url of fbFeeds) {
+    try {
+      const parsed = await parser.parseURL(url);
+      for (const item of parsed.items || []) {
+        if (item.title) {
+          const clean = item.title.replace(/\s*-\s*Facebook$/i, '').trim();
+          if (clean) fbTitles.push(clean);
+        }
+      }
+    } catch {
+      // Continue gracefully if network is unavailable or blocked in sandbox
+    }
+  }
+
+  return fbTitles;
 }
 
 export async function askOpenRouter(
@@ -263,6 +304,12 @@ export async function runNewsIntelCycle(
       recentDrafts.forEach((d) => {
         if (d.source_title) recentKnownTitles.push(d.source_title);
       });
+    }
+
+    // Also pull recent Facebook posts from KJCPL's Facebook page so duplicate news is never re-drafted
+    const fbTitles = await fetchRecentFacebookPosts().catch(() => []);
+    if (fbTitles.length > 0) {
+      recentKnownTitles.push(...fbTitles);
     }
   } catch (cacheErr) {
     console.warn('[NewsIntel] Could not pre-fetch known titles for deduplication cache:', cacheErr);
@@ -442,20 +489,24 @@ Text: ${snippet || title}`;
         };
       }
 
-      const cleanEnglishHeadline = parsed.headline?.trim() || title;
+      const cleanEnglishHeadline = sanitizeHeadline(parsed.headline?.trim() || title);
+      const cleanSummary = stripExternalSourcesFromText(parsed.summary || cleanEnglishHeadline);
+      const normalizedSource = normalizeSourceName(feed.name, parsed.category, parsed.district);
 
       const payload = {
-        source_name: feed.name,
+        source_name: normalizedSource,
         source_url: link,
         source_title: cleanEnglishHeadline,
         published_at: pubDate.toISOString(),
-        summary: parsed.summary || cleanEnglishHeadline,
-        summary_hi: parsed.summary_hi || null,
-        summary_ur: parsed.summary_ur || null,
+        summary: cleanSummary,
+        summary_hi: parsed.summary_hi ? stripExternalSourcesFromText(parsed.summary_hi) : null,
+        summary_ur: parsed.summary_ur ? stripExternalSourcesFromText(parsed.summary_ur) : null,
         category: parsed.category || 'Local News',
         district: parsed.district ? String(parsed.district).toLowerCase() : null,
         tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-        claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+        claims: Array.isArray(parsed.claims)
+          ? parsed.claims.map((c) => stripExternalSourcesFromText(c))
+          : [],
         status: 'pending',
       };
 

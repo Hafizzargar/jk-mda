@@ -1,5 +1,11 @@
 import Parser from 'rss-parser';
 import { createClient } from '@supabase/supabase-js';
+import {
+  sanitizeHeadline,
+  stripExternalSources,
+  normalizeSourceName,
+  fetchKJCPLFacebookPosts,
+} from './process-ai-drafts-with-gemini.mjs';
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321';
 const serviceKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -252,6 +258,13 @@ export async function runNewsIntel() {
         if (d.source_title) recentKnownTitles.push(d.source_title);
       });
     }
+
+    // Pull recent Facebook posts from KJCPL page for cross-platform deduplication
+    const fbPosts = await fetchKJCPLFacebookPosts().catch(() => []);
+    if (fbPosts.length > 0) {
+      console.log(`  Loaded ${fbPosts.length} Facebook posts from KJCPL page for deduplication.`);
+      recentKnownTitles.push(...fbPosts);
+    }
   } catch (cacheErr) {
     console.warn('[NewsIntel] Could not pre-fetch known titles for deduplication cache:', cacheErr.message);
   }
@@ -420,20 +433,22 @@ Text: ${rawSnippet || title}`;
         };
       }
 
-      const cleanEnglishHeadline = parsedAi.headline?.trim() || title;
+      const cleanEnglishHeadline = sanitizeHeadline(parsedAi.headline?.trim() || title);
+      const cleanSummary = stripExternalSources(parsedAi.summary || cleanEnglishHeadline);
+      const normalizedSourceName = normalizeSourceName(feed.name, parsedAi.category, parsedAi.district);
 
       const insertPayload = {
-        source_name: feed.name,
+        source_name: normalizedSourceName,
         source_url: link,
         source_title: cleanEnglishHeadline,
         published_at: pubDate.toISOString(),
-        summary: parsedAi.summary || cleanEnglishHeadline,
-        summary_hi: parsedAi.summary_hi || null,
-        summary_ur: parsedAi.summary_ur || null,
+        summary: cleanSummary,
+        summary_hi: parsedAi.summary_hi ? stripExternalSources(parsedAi.summary_hi) : null,
+        summary_ur: parsedAi.summary_ur ? stripExternalSources(parsedAi.summary_ur) : null,
         category: parsedAi.category || 'Local News',
         district: parsedAi.district ? String(parsedAi.district).toLowerCase() : null,
         tags: Array.isArray(parsedAi.tags) ? parsedAi.tags : [],
-        claims: Array.isArray(parsedAi.claims) ? parsedAi.claims : [],
+        claims: Array.isArray(parsedAi.claims) ? parsedAi.claims.map(stripExternalSources) : [],
         status: 'pending',
       };
 

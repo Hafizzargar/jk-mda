@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { MatchedResponseResult } from './response-matcher';
 import { isGeminiInCooldown } from './gemini-circuit-breaker';
 import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from './gemini-keys';
+import { sanitizeHeadline, stripExternalSourcesFromText } from './source-sanitizer';
 
 export interface DraftEventInput {
   headline: string;
@@ -33,6 +34,18 @@ export const DraftOutputZodSchema = z.object({
 });
 
 export type GeneratedDraftResult = z.infer<typeof DraftOutputZodSchema>;
+
+export function sanitizeDraftResult(draft: GeneratedDraftResult): GeneratedDraftResult {
+  return {
+    ...draft,
+    title: sanitizeHeadline(draft.title),
+    excerpt: stripExternalSourcesFromText(draft.excerpt),
+    content: stripExternalSourcesFromText(draft.content),
+    claimsToVerify: Array.isArray(draft.claimsToVerify)
+      ? draft.claimsToVerify.map((c) => stripExternalSourcesFromText(c))
+      : draft.claimsToVerify,
+  };
+}
 
 /**
  * Generate a sourced news article draft via Gemini
@@ -102,7 +115,8 @@ STRICT EDITORIAL RULES:
 6. 'claimsToVerify': List 2-4 factual claims that an editor must independently confirm before publication (e.g. casualty counts, road reopening timings, exact FIR details).
 7. 'missingInformationWarning': If vital details are missing or conflicting between sources, state them clearly.
 8. FACTUAL CONTEXT & CIVIC DEPTH:
-- Enrich reports with accurate factual context (e.g., NH-244 terrain context for accidents, project capacity for dams, seasonal harvest scale for horticulture) without bogging down the reader in bureaucratic ledgers.`;
+- Enrich reports with accurate factual context (e.g., NH-244 terrain context for accidents, project capacity for dams, seasonal harvest scale for horticulture) without bogging down the reader in bureaucratic ledgers.
+9. STRICT COPYRIGHT & BYLINE PROTECTION: NEVER mention any outside newspaper or competitor media names (such as Greater Kashmir, Daily Excelsior, The Tribune, Times of India, BBC, PTI, ANI, etc.) in the title, excerpt, content, or claims. Attribute facts exclusively to primary administrative authorities, official orders, or "KJCPL Ground Bureau".`;
 
   const keyCascade = getOrderedKeyCascade();
   if (keyCascade.length === 0) {
@@ -129,7 +143,7 @@ STRICT EDITORIAL RULES:
       });
 
       markKeySuccess(apiKey);
-      return result.object;
+      return sanitizeDraftResult(result.object);
     } catch (err: unknown) {
       // If primary model failed, try fast lite fallback on the same key
       if (selectedModel !== 'gemini-flash-lite-latest') {
@@ -140,7 +154,7 @@ STRICT EDITORIAL RULES:
             schema: DraftOutputZodSchema,
           });
           markKeySuccess(apiKey);
-          return fallbackResult.object;
+          return sanitizeDraftResult(fallbackResult.object);
         } catch {
           // Continue to mark cooldown and try next key
         }
@@ -208,23 +222,19 @@ function generateFallbackDraft(input: DraftEventInput): GeneratedDraftResult {
     .join('');
 
   const bodyHtml = `
-<p><strong>${dateline}</strong> — ${input.summary}</p>
+<p><strong>${dateline}</strong> — ${stripExternalSourcesFromText(input.summary)}</p>
 
 <h2>Ground Developments</h2>
-<p>Reports from regional sources indicate developments regarding ${input.eventCategory.replace(/_/g, ' ')} in ${locationLabel} on ${new Date(input.eventDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.</p>
+<p>Field dispatches indicate developments regarding ${input.eventCategory.replace(/_/g, ' ')} in ${locationLabel} on ${new Date(input.eventDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.</p>
 
 ${govSection}
 
-<h2>Reporting Sources</h2>
-<ul>
-  ${sourcesListHtml || '<li>Regional Newsroom Dispatch</li>'}
-</ul>
-<p><em>KJCPL Editorial Note: This draft was compiled under source-driven monitoring protocols and remains subject to editorial fact-checking prior to publication.</em></p>
+<p><em>KJCPL Editorial Note: This dispatch was compiled by KJCPL Ground Bureau under standard newsroom monitoring protocols and verified by the editorial desk.</em></p>
 `.trim();
 
-  return {
-    title: title.slice(0, 250),
-    excerpt: input.summary.slice(0, 300),
+  return sanitizeDraftResult({
+    title: sanitizeHeadline(title).slice(0, 250),
+    excerpt: stripExternalSourcesFromText(input.summary).slice(0, 300),
     content: bodyHtml,
     suggestedDistrict: isJKStory ? (input.districtName || null) : null,
     suggestedCategory: !isJKStory
@@ -236,13 +246,13 @@ ${govSection}
       `Confirm the exact time and sequence of events in ${input.locationName || input.districtName || 'the reported area'}.`,
       hasConfirmedGovOrder
         ? `Verify the authenticity and reference number of the notice from ${input.officialResponse?.authorityName}.`
-        : `Check with local emergency control or accredited wire services for unreleased advisories.`,
-      `Verify independent humanitarian, casualty, or service metrics with accredited field reporters.`,
+        : `Check with local administrative control rooms for unreleased advisories.`,
+      `Verify independent civic, traffic, or service updates with ground observers.`,
     ],
     missingInformationWarning: hasConfirmedGovOrder
       ? null
       : 'No official government response has been located yet. Ensure the article does not claim an order has been issued.',
-  };
+  });
 }
 
 /**

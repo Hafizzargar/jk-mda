@@ -3,6 +3,11 @@ import { generateSlug } from '@/lib/newsroom/gemini-drafter';
 import { getCanonicalCategory } from '@/lib/taxonomy-options';
 import { runNewsIntelCycle, processDueAiDrafts, type NewsIntelItem } from '@/lib/newsroom/news-intel';
 import { sendAutoApprovedEmailAlert } from '@/lib/newsroom/email-notifier';
+import {
+  sanitizeHeadline,
+  stripExternalSourcesFromText,
+  sanitizeDraftItem,
+} from '@/lib/newsroom/source-sanitizer';
 
 const SETUP_SQL = `-- Run this in Supabase SQL Editor:
 create extension if not exists pg_trgm;
@@ -116,7 +121,7 @@ export async function GET(request: Request) {
     return Response.json({
       tableReady: true,
       autoApprovalEnabled,
-      drafts: drafts || [],
+      drafts: (drafts || []).map((d) => sanitizeDraftItem(d)),
       counts: {
         pending: pendingCount || 0,
         approved: approvedCount || 0,
@@ -225,20 +230,20 @@ export async function POST(request: Request) {
 
       for (const d of pendingDrafts) {
         try {
-          let title = (d.source_title || '').trim();
+          let title = sanitizeHeadline((d.source_title || '').trim());
           const hasNonLatin = /[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(title);
           let origTitle: string | null = null;
           if (hasNonLatin) {
             origTitle = title;
             if (d.summary && !/[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(d.summary)) {
               const firstSent = d.summary.split(/[.?!]\s+/)[0]?.trim();
-              title = firstSent && firstSent.length >= 15 ? firstSent : 'National News Dispatch';
+              title = firstSent && firstSent.length >= 15 ? sanitizeHeadline(firstSent) : 'National News Dispatch';
             } else {
               title = 'National News Bureau Dispatch';
             }
           }
 
-          const summary = (d.summary || '').trim();
+          const summary = stripExternalSourcesFromText((d.summary || '').trim());
           const rawCat = d.category || 'National';
           const canonicalCat = getCanonicalCategory(rawCat);
 
@@ -395,20 +400,20 @@ export async function POST(request: Request) {
       let convertedCount = 0;
       for (const d of pendingDrafts) {
         try {
-          let title = (d.source_title || '').trim();
+          let title = sanitizeHeadline((d.source_title || '').trim());
           const hasNonLatin = /[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(title);
           let origTitle: string | null = null;
           if (hasNonLatin) {
             origTitle = title;
             if (d.summary && !/[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(d.summary)) {
               const firstSent = d.summary.split(/[.?!]\s+/)[0]?.trim();
-              title = firstSent && firstSent.length >= 15 ? firstSent : 'National News Dispatch';
+              title = firstSent && firstSent.length >= 15 ? sanitizeHeadline(firstSent) : 'National News Dispatch';
             } else {
               title = 'National News Bureau Dispatch';
             }
           }
 
-          const summary = (d.summary || '').trim();
+          const summary = stripExternalSourcesFromText((d.summary || '').trim());
           const rawCat = d.category || 'National';
           const canonicalCat = getCanonicalCategory(rawCat);
 
@@ -496,7 +501,7 @@ export async function POST(request: Request) {
 
     // Action: Convert Single AI Draft to Article Draft (Save as Draft & Open in Article Editor)
     if (action === 'convert_to_draft') {
-      let finalTitle = (body.editedTitle || draft.source_title || '').trim();
+      let finalTitle = sanitizeHeadline((body.editedTitle || draft.source_title || '').trim());
       let originalNonLatinTitle: string | null = null;
 
       // Ensure English headline for the main articles record
@@ -519,7 +524,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const finalSummary = (body.editedSummary || draft.summary || '').trim();
+      const finalSummary = stripExternalSourcesFromText((body.editedSummary || draft.summary || '').trim());
       const rawCategory = body.category || draft.category || 'National';
       const canonicalCat = getCanonicalCategory(rawCategory);
 
@@ -713,7 +718,7 @@ export async function POST(request: Request) {
         );
       }
 
-      let finalTitle = (body.editedTitle || draft.source_title || '').trim();
+      let finalTitle = sanitizeHeadline((body.editedTitle || draft.source_title || '').trim());
       let originalNonLatinTitle: string | null = null;
 
       // Ensure English headline for the main articles record
@@ -736,7 +741,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const finalSummary = (body.editedSummary || draft.summary || '').trim();
+      const finalSummary = stripExternalSourcesFromText((body.editedSummary || draft.summary || '').trim());
       const rawCategory = body.category || draft.category || 'National';
       const canonicalCat = getCanonicalCategory(rawCategory);
 
