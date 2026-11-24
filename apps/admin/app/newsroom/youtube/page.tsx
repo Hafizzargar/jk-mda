@@ -417,6 +417,7 @@ export default function YouTubeMonitorPage() {
   });
   const isSyncingRef = useRef(false);
   const isDiscoveringRef = useRef(false);
+  const discoveryAbortControllerRef = useRef<AbortController | null>(null);
   const nextScanTimestampRef = useRef<number>(
     typeof window !== 'undefined' && localStorage.getItem('kjin_autopilot_next_scan_timestamp')
       ? Number(localStorage.getItem('kjin_autopilot_next_scan_timestamp')) || 0
@@ -684,6 +685,24 @@ export default function YouTubeMonitorPage() {
     } catch (err) {
       console.error('Failed to save auto-pilot settings:', err);
     }
+  }
+
+  function handleStopScanning() {
+    if (discoveryAbortControllerRef.current) {
+      discoveryAbortControllerRef.current.abort();
+      discoveryAbortControllerRef.current = null;
+    }
+    setIsDiscovering(false);
+    isDiscoveringRef.current = false;
+    setFeedback({
+      text: '🛑 Discovery scan stopped.',
+      type: 'success',
+    });
+  }
+
+  async function handleStopRadar() {
+    handleStopScanning();
+    await handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, false);
   }
 
   function formatFreshnessBadgeText(hours: number): string {
@@ -1395,12 +1414,15 @@ export default function YouTubeMonitorPage() {
       setIsDiscovering(true);
       setFeedback(null);
     }
+    const abortController = new AbortController();
+    discoveryAbortControllerRef.current = abortController;
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) return;
 
       const res = await fetch('/api/newsroom/discovery/run', {
         method: 'POST',
+        signal: abortController.signal,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${sessionData.session.access_token}`,
@@ -1439,12 +1461,16 @@ export default function YouTubeMonitorPage() {
         await loadData();
       }
     } catch (err: any) {
+      if (err.name === 'AbortError') {
+        return;
+      }
       if (!isSilent) {
         setFeedback({ text: err.message || 'Discovery network error.', type: 'error' });
       }
     } finally {
       setIsDiscovering(false);
       isDiscoveringRef.current = false;
+      discoveryAbortControllerRef.current = null;
     }
   }
 
@@ -1985,8 +2011,8 @@ export default function YouTubeMonitorPage() {
           </div>
         </div>
 
-        {/* Global Live Status Badge */}
-        <div className="flex items-center gap-2 self-start md:self-auto">
+        {/* Global Live Status Badge & Stop/Start Trigger */}
+        <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
           <div
             className={`px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-2 shadow-2xs ${
               autoPilot
@@ -2001,6 +2027,28 @@ export default function YouTubeMonitorPage() {
                 : 'Autonomous Radar Paused'}
             </span>
           </div>
+
+          {autoPilot ? (
+            <button
+              type="button"
+              onClick={handleStopRadar}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition cursor-pointer active:scale-95"
+              title="Stop background autonomous radar"
+            >
+              <span>⏹️</span>
+              <span>Stop Radar</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition cursor-pointer active:scale-95"
+              title="Start background autonomous radar"
+            >
+              <span>▶️</span>
+              <span>Start Radar</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -2090,25 +2138,46 @@ export default function YouTubeMonitorPage() {
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             {/* Left Controls Strip */}
             <div className="flex items-center gap-2 flex-wrap text-xs">
-              {/* Scanner Status Toggle */}
-              <button
-                type="button"
-                onClick={() => handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, !autoPilot)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
-                  autoPilot
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                    : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                }`}
-                title="Toggle automated background news scanning"
-              >
-                <span className={`w-2 h-2 rounded-full ${autoPilot ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-                <span>{autoPilot ? 'Radar Active' : 'Radar Paused'}</span>
-                {autoPilot && (
-                  <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
-                    ({formatCountdownTime(countdown)})
-                  </span>
+              {/* Scanner Status & Stop/Start Button */}
+              <div className="inline-flex items-center gap-1.5">
+                <div
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold border ${
+                    autoPilot
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                      : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                  }`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${autoPilot ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                  <span>{autoPilot ? 'Radar Active' : 'Radar Paused'}</span>
+                  {autoPilot && (
+                    <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                      ({formatCountdownTime(countdown)})
+                    </span>
+                  )}
+                </div>
+
+                {autoPilot ? (
+                  <button
+                    type="button"
+                    onClick={handleStopRadar}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer shadow-xs active:scale-95"
+                    title="Stop autonomous background scanning"
+                  >
+                    <span>⏹️</span>
+                    <span>Stop</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer shadow-xs active:scale-95"
+                    title="Start autonomous background scanning"
+                  >
+                    <span>▶️</span>
+                    <span>Start</span>
+                  </button>
                 )}
-              </button>
+              </div>
 
               {/* Scan Cadence */}
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300">
@@ -2217,24 +2286,32 @@ export default function YouTubeMonitorPage() {
                 </span>
               </button>
 
-              <button
-                type="button"
-                disabled={isDiscovering}
-                onClick={() => handleDiscoverNow(false)}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer shadow-xs disabled:opacity-50"
-              >
-                {isDiscovering ? (
-                  <>
+              {isDiscovering ? (
+                <div className="inline-flex items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-cyan-500/80 text-slate-950">
                     <span className="animate-spin">⏳</span>
                     <span>Scanning...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>⚡</span>
-                    <span>Scan News Now</span>
-                  </>
-                )}
-              </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStopScanning}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer shadow-xs active:scale-95"
+                    title="Stop active scan immediately"
+                  >
+                    <span>⏹️</span>
+                    <span>Stop</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleDiscoverNow(false)}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer shadow-xs"
+                >
+                  <span>⚡</span>
+                  <span>Scan News Now</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
