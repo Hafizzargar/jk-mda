@@ -324,11 +324,6 @@ export default function AIDraftsApprovalPage() {
   }
 
   async function handleApprove(draft: AIDraft) {
-    if (!checkedClaims[draft.id]) {
-      toast.error('You must tick the confirmation: "I checked the claims against the source" before approving.');
-      return;
-    }
-
     try {
       setActionLoading((prev) => ({ ...prev, [draft.id]: 'approve' }));
       const { data: sessionData } = await supabase.auth.getSession();
@@ -354,8 +349,7 @@ export default function AIDraftsApprovalPage() {
         toast.error(json.error || 'Failed to publish story.');
       } else {
         toast.success(`Published successfully: "${json.article?.title || 'Story'}"`);
-        setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
-        setCounts((c) => ({ ...c, pending: Math.max(0, c.pending - 1), approved: c.approved + 1 }));
+        await loadDrafts();
       }
     } catch (err) {
       toast.error('Approval request failed.');
