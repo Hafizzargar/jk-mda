@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatArticleDate } from '@/lib/date';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { TemplateProps } from './types';
 
 export function HyperlocalCommunityTemplate({
@@ -94,7 +94,7 @@ export function HyperlocalCommunityTemplate({
                   className="object-cover"
                 />
                 <div className="absolute top-3 left-3 bg-emerald-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
-                  {heroArticle.district || 'Spotlight'}
+                  {heroArticle.district ? getDistrictDisplayName(heroArticle.district) : 'Spotlight'}
                 </div>
               </div>
             )}
@@ -162,7 +162,7 @@ export function HyperlocalCommunityTemplate({
                   <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-700 uppercase mb-1">
                     <span>{article.category}</span>
                     <span>&bull;</span>
-                    <span className="text-slate-400">{article.district || 'Statewide'}</span>
+                    <span className="text-slate-400">{article.district ? getDistrictDisplayName(article.district) : 'Statewide'}</span>
                   </div>
 
                   <Link href={`${langPrefix}/${getCategorySlug(article.category)}/${article.slug}`}>
@@ -210,7 +210,7 @@ export function HyperlocalCommunityTemplate({
                           {article.title}
                         </h4>
                         <span className="text-[10px] text-slate-400 uppercase mt-0.5 block">
-                          {article.district || article.category}
+                          {article.district ? getDistrictDisplayName(article.district) : article.category}
                         </span>
                       </div>
                     </div>

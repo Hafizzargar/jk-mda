@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { NewsletterForm } from '@/components/NewsletterForm';
 import { SITE_SHORT_NAME } from '@/lib/config';
 import { formatArticleDate } from '@/lib/date';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { TemplateProps } from './types';
 import { RegionalCoverageWidget } from './RegionalCoverageWidget';
 
@@ -77,7 +77,7 @@ export function ModernMagazineTemplate({
                     </span>
                     {heroArticle.district && (
                       <span className="rounded-full bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-300">
-                        {heroArticle.district}
+                        {getDistrictDisplayName(heroArticle.district)}
                       </span>
                     )}
                     <span className="text-xs text-slate-400" suppressHydrationWarning>
@@ -155,7 +155,7 @@ export function ModernMagazineTemplate({
                     </Link>
 
                     <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
-                      <span>{article.district ? `District: ${article.district}` : 'Jammu & Kashmir'}</span>
+                      <span>{article.district ? `District: ${getDistrictDisplayName(article.district)}` : 'Jammu & Kashmir'}</span>
                       <span suppressHydrationWarning>{formatArticleDate(article.published_at)}</span>
                     </div>
                   </article>
@@ -270,7 +270,7 @@ export function ModernMagazineTemplate({
                   </Link>
 
                   <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
-                    <span>{article.district ? `District: ${article.district}` : 'Jammu & Kashmir'}</span>
+                    <span>{article.district ? `District: ${getDistrictDisplayName(article.district)}` : 'Jammu & Kashmir'}</span>
                     <span suppressHydrationWarning>{formatArticleDate(article.published_at)}</span>
                   </div>
                 </article>

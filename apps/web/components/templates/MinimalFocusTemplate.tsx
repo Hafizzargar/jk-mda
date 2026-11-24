@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { NewsletterForm } from '@/components/NewsletterForm';
 import { SITE_SHORT_NAME } from '@/lib/config';
 import { formatArticleDate } from '@/lib/date';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { TemplateProps } from './types';
 
 export function MinimalFocusTemplate({
@@ -45,7 +45,7 @@ export function MinimalFocusTemplate({
               <div className="flex items-center gap-2 text-xs font-medium text-stone-500 uppercase tracking-widest">
                 <span className="font-semibold text-stone-800">{heroArticle.category}</span>
                 <span>/</span>
-                <span>{heroArticle.district || 'Jammu & Kashmir'}</span>
+                <span>{heroArticle.district ? getDistrictDisplayName(heroArticle.district) : 'Jammu & Kashmir'}</span>
                 <span>/</span>
                 <span>4 min read</span>
               </div>
@@ -94,7 +94,7 @@ export function MinimalFocusTemplate({
                   <div className="flex items-center gap-2 text-xs text-stone-400">
                     <span className="font-semibold text-stone-700 uppercase tracking-wider">{article.category}</span>
                     <span>&bull;</span>
-                    <span>{article.district ? `District ${article.district}` : 'Jammu & Kashmir'}</span>
+                    <span>{article.district ? `District ${getDistrictDisplayName(article.district)}` : 'Jammu & Kashmir'}</span>
                   </div>
 
                   <h3 className="text-2xl font-serif font-bold text-stone-900 group-hover:text-stone-600 transition leading-snug">

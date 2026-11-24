@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatArticleDate } from '@/lib/date';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { TemplateProps } from './types';
 
 export function CleanNordicWhiteTemplate({
@@ -55,7 +55,7 @@ export function CleanNordicWhiteTemplate({
               <div className="flex items-center gap-3 text-xs tracking-widest uppercase font-semibold text-neutral-500 mb-4">
                 <span className="text-neutral-950 font-bold">{heroArticle.category}</span>
                 <span>/</span>
-                <span>{heroArticle.district || 'Regional'}</span>
+                <span>{heroArticle.district ? getDistrictDisplayName(heroArticle.district) : 'Regional'}</span>
                 <span>/</span>
                 <time suppressHydrationWarning>{formatArticleDate(heroArticle.published_at)}</time>
               </div>
@@ -117,7 +117,7 @@ export function CleanNordicWhiteTemplate({
                   <div className="flex items-center gap-3 text-[11px] tracking-widest uppercase font-medium text-neutral-400 mb-2">
                     <span className="text-neutral-900 font-semibold">{article.category}</span>
                     <span>&bull;</span>
-                    <span>{article.district || 'J&K'}</span>
+                    <span>{article.district ? getDistrictDisplayName(article.district) : 'J&K'}</span>
                     <span>&bull;</span>
                     <span suppressHydrationWarning>{formatArticleDate(article.published_at)}</span>
                   </div>

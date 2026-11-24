@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { Metadata } from 'next';
 import { createServerAnonClient } from '@/lib/supabase-server';
 import { getJournalistBySlug, KJIN_JOURNALISTS } from '@/lib/journalists';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { parsePageParam, parseLimitParam, getPaginationRange, calculatePaginationMeta } from '@/lib/pagination';
 import { applyTranslations } from '@/lib/i18n';
 import { SITE_URL, SITE_NAME, SITE_SHORT_NAME } from '@/lib/config';
@@ -247,7 +247,7 @@ export default async function AuthorProfilePage({ params, searchParams }: Author
                       </p>
                     )}
                     <div className="mt-auto text-[11px] font-semibold text-stone-500 pt-2 border-t border-stone-100 flex items-center justify-between">
-                      <span>📍 {article.district ? `${article.district} District` : 'J&K Bureau'}</span>
+                      <span>📍 {article.district ? `${getDistrictDisplayName(article.district)} District` : 'J&K Bureau'}</span>
                       <span className="text-cyan-700 group-hover:underline">Read Story →</span>
                     </div>
                   </Link>

@@ -190,8 +190,15 @@ export function getCategoryDisplayName(slug: string): string {
 }
 
 export function getDistrictDisplayName(slug: string): string {
+  if (!slug) return '';
   const normalized = slug.toLowerCase().trim();
-  return JK_DISTRICTS[normalized]?.name || slug.charAt(0).toUpperCase() + slug.slice(1);
+  if (JK_DISTRICTS[normalized]?.name) {
+    return JK_DISTRICTS[normalized].name;
+  }
+  return normalized
+    .split(/[\s-]+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 }
 
 export function getRegion(slug: string): RegionalDivision | null {

@@ -485,8 +485,11 @@ describe('P1: Category & District Controlled Taxonomy', () => {
   it('provides formatted display names', () => {
     assert.strictEqual(getCategoryDisplayName('politics'), 'Politics');
     assert.strictEqual(getDistrictDisplayName('srinagar'), 'Srinagar');
+    assert.strictEqual(getDistrictDisplayName('doda'), 'Doda');
     assert.strictEqual(getDistrictDisplayName('leh'), 'Leh');
     assert.strictEqual(getDistrictDisplayName('rajouri'), 'Rajouri');
+    assert.strictEqual(getDistrictDisplayName('pul-doda'), 'Pul Doda');
+    assert.strictEqual(getDistrictDisplayName(''), '');
   });
 });
 

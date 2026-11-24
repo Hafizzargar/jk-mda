@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatArticleDate } from '@/lib/date';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { TemplateProps } from './types';
 
 export function VisualStoriesTemplate({
@@ -86,7 +86,7 @@ export function VisualStoriesTemplate({
                 ★ FEATURED STORY
               </span>
               <span className="px-3 py-1 bg-black/60 backdrop-blur-md text-stone-300 text-xs font-mono rounded-full border border-stone-700">
-                {heroArticle.district || 'Statewide'}
+                {heroArticle.district ? getDistrictDisplayName(heroArticle.district) : 'Statewide'}
               </span>
             </div>
 
@@ -159,7 +159,7 @@ export function VisualStoriesTemplate({
                     {article.category}
                   </span>
                   <span className="text-[10px] font-mono text-stone-400 bg-black/50 px-1.5 py-0.5 rounded">
-                    {article.district || 'J&K'}
+                    {article.district ? getDistrictDisplayName(article.district) : 'J&K'}
                   </span>
                 </div>
 

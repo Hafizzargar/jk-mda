@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatArticleDate } from '@/lib/date';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { TemplateProps } from './types';
 
 export function GenZNeoBrutalistTemplate({
@@ -90,7 +90,7 @@ export function GenZNeoBrutalistTemplate({
                         ⚡ MAIN EVENT
                       </span>
                       <span className="bg-white text-black font-mono font-bold text-xs uppercase px-2.5 py-1 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                        {heroArticle.district || 'Statewide'}
+                        {heroArticle.district ? getDistrictDisplayName(heroArticle.district) : 'Statewide'}
                       </span>
                     </div>
                   </div>
@@ -237,7 +237,7 @@ export function GenZNeoBrutalistTemplate({
                     />
                     <div className="absolute top-2.5 left-2.5">
                       <span className="bg-white font-mono font-black text-[10px] uppercase px-2 py-0.5 border-2 border-black shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
-                        {article.district || 'J&K'}
+                        {article.district ? getDistrictDisplayName(article.district) : 'J&K'}
                       </span>
                     </div>
                   </div>

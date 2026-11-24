@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { type TelemetrySettings, DEFAULT_TELEMETRY_SETTINGS } from '@/lib/telemetry';
 import { formatArticleDate } from '@/lib/date';
 import { getOptimizedMediaUrl } from '@/lib/media';
-import { getCategorySlug } from '@/lib/taxonomy';
+import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { hasNonLatinScript, ensureEnglishTitle, ensureEnglishText } from '@/lib/sanitize';
 import { resolveAuthorForArticle, getJournalistByName } from '@/lib/journalists';
 
@@ -516,7 +516,7 @@ export function ArticleReadingDesk({
                       </span>
                       <div className="flex-1 min-w-0">
                         <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-stone-100 text-stone-700 mb-1 group-hover:bg-amber-100 group-hover:text-amber-900 transition">
-                          {item.district || item.category}
+                          {item.district ? getDistrictDisplayName(item.district) : item.category}
                         </span>
                         <h3 className="text-xs font-bold text-[#0F172A] leading-snug group-hover:text-[#0891B2] transition line-clamp-2">
                           {item.title}
@@ -738,7 +738,7 @@ export function ArticleReadingDesk({
                   <div className="p-5 space-y-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="px-2 py-0.5 rounded font-bold text-[10px] uppercase bg-emerald-100 text-emerald-800">
-                        {item.category} • {item.district ? item.district.toUpperCase() : 'CORRIDOR'}
+                        {item.category} • {item.district ? getDistrictDisplayName(item.district).toUpperCase() : 'CORRIDOR'}
                       </span>
                       <span className="text-slate-400 text-[11px]" suppressHydrationWarning>
                         {formatArticleDate(item.published_at)}

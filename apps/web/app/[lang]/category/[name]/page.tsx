@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Metadata } from 'next';
 import { createServerAnonClient } from '@/lib/supabase-server';
-import { isValidCategory, getCategoryDisplayName, NEWS_CATEGORIES, getCategorySlug } from '@/lib/taxonomy';
+import { isValidCategory, getCategoryDisplayName, NEWS_CATEGORIES, getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { getCleanSlug } from '@/lib/slug-aliases';
 import { parsePageParam, parseLimitParam, getPaginationRange, calculatePaginationMeta } from '@/lib/pagination';
 import { applyTranslations } from '@/lib/i18n';
@@ -353,7 +353,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                             Verified Ground Investigation
                           </span>
                           <span className="text-[11px] text-slate-500 font-mono mt-1">
-                            {heroArticle.district || 'J&K Bureau'}
+                            {heroArticle.district ? getDistrictDisplayName(heroArticle.district) : 'J&K Bureau'}
                           </span>
                         </div>
                       )}
@@ -362,7 +362,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       {/* District Pill Badge */}
                       <div className="absolute top-4 left-4 z-10 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-black/75 backdrop-blur-xs text-white border border-white/20 shadow-xs">
                         <span>📍</span>
-                        <span>{heroArticle.district ? `${heroArticle.district} District` : 'J&K Bureau'}</span>
+                        <span>{heroArticle.district ? `${getDistrictDisplayName(heroArticle.district)} District` : 'J&K Bureau'}</span>
                       </div>
 
                       {/* Lead Badge */}
@@ -446,14 +446,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                                 Ground Report
                               </span>
                               <span className="text-[9px] text-slate-500 font-mono">
-                                {article.district || 'J&K'}
+                                {article.district ? getDistrictDisplayName(article.district) : 'J&K'}
                               </span>
                             </div>
                           )}
 
                           {article.district && (
                             <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/75 backdrop-blur-xs text-white border border-white/20">
-                              📍 {article.district}
+                              📍 {getDistrictDisplayName(article.district)}
                             </div>
                           )}
                         </div>
