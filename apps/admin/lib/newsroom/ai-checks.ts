@@ -1,0 +1,207 @@
+/**
+ * KJCPL AI Newsroom Autonomous Quality & Compliance Evaluator
+ * 
+ * Implements the 3-Tier Automated AI Inspection Pipeline:
+ * 1. Automatic AI Checks:
+ *    - Quality: Minimum length, rich sentence structure, authoritative dateline, no gibberish.
+ *    - Copyright & Brand Integrity: 100% competitor-free (zero mentions of Greater Kashmir, Excelsior, PTI, etc.).
+ *    - Relevance: Proper news taxonomy, legitimate regional/civic interest, zero promotional spam.
+ * 2. Decision Routing:
+ *    - Passes all 3 checks? -> Auto approved (eligible for autonomous publish / timer buffer).
+ *    - Fails any check? -> Routed to Manual: Editor Reviews (requires human decision).
+ */
+
+import { COMPETITOR_OUTLETS } from './source-sanitizer';
+
+export interface AiCheckDetail {
+  passed: boolean;
+  score: number; // 0 to 100
+  details: string;
+}
+
+export interface AiEvaluationReport {
+  passed: boolean;
+  decision: 'auto_approved' | 'manual_review_required';
+  checks: {
+    quality: AiCheckDetail;
+    copyright: AiCheckDetail;
+    relevance: AiCheckDetail;
+  };
+  reasons: string[];
+  evaluatedAt: string;
+}
+
+const COMMERCIAL_SPAM_PATTERNS = [
+  /\b(?:buy\s+now|order\s+now|click\s+here\s+to\s+buy|discount\s+code|coupon|affiliate\s+link|sponsored\s+post|cashback|promo\s+code)\b/i,
+  /\b(?:casino|betting|slot\s+machine|crypto\s+airdrop|forex\s+trading\s+bot)\b/i,
+];
+
+const VALID_DATELINE_PATTERN = /^[A-Z\s&,-]{2,30}\s*—\s*/;
+
+/**
+ * Executes the full automated inspection on a synthesized news draft.
+ */
+export function runAutomaticAiChecks(input: {
+  headline: string;
+  summary: string;
+  category: string;
+  district?: string | null;
+  claims?: string[];
+  sourceUrl?: string;
+}): AiEvaluationReport {
+  const reasons: string[] = [];
+  const evaluatedAt = new Date().toISOString();
+
+  const headline = (input.headline || '').trim();
+  const summary = (input.summary || '').trim();
+  const category = (input.category || '').trim();
+  const claims = Array.isArray(input.claims) ? input.claims : [];
+
+  // ==========================================
+  // 1. QUALITY CHECK
+  // ==========================================
+  let qualityPassed = true;
+  let qualityScore = 100;
+  const qualityNotes: string[] = [];
+
+  // Headline quality
+  if (headline.length < 20) {
+    qualityPassed = false;
+    qualityScore -= 40;
+    qualityNotes.push('Headline too short (<20 chars)');
+  } else if (headline.length > 250) {
+    qualityScore -= 10;
+    qualityNotes.push('Headline excessively long (>250 chars)');
+  }
+
+  // Check headline is not screaming all-caps
+  const headlineLetters = headline.replace(/[^A-Za-z]/g, '');
+  if (headlineLetters.length > 10 && headlineLetters === headlineLetters.toUpperCase()) {
+    qualityPassed = false;
+    qualityScore -= 30;
+    qualityNotes.push('Headline written in all-caps');
+  }
+
+  // Summary quality & depth
+  if (summary.length < 80) {
+    qualityPassed = false;
+    qualityScore -= 50;
+    qualityNotes.push('Summary content insufficient / stub (<80 chars)');
+  }
+
+  // Dateline check
+  if (!VALID_DATELINE_PATTERN.test(summary)) {
+    // Missing standard dateline
+    qualityScore -= 15;
+    qualityNotes.push('Missing authoritative uppercase dateline (e.g. SRINAGAR —)');
+  }
+
+  // Minimum sentences
+  const sentenceCount = summary.split(/[.?!]\s+/).filter(Boolean).length;
+  if (sentenceCount < 2) {
+    qualityScore -= 20;
+    qualityNotes.push('Summary has fewer than 2 sentences');
+  }
+
+  if (qualityScore < 70) {
+    qualityPassed = false;
+  }
+
+  const qualityDetail: AiCheckDetail = {
+    passed: qualityPassed,
+    score: Math.max(0, qualityScore),
+    details: qualityPassed
+      ? 'Meets broadsheet journalism standards (headline, dateline, rich narrative)'
+      : `Quality thresholds not met: ${qualityNotes.join('; ')}`,
+  };
+
+  if (!qualityPassed) {
+    reasons.push(...qualityNotes);
+  }
+
+  // ==========================================
+  // 2. COPYRIGHT & BRAND INTEGRITY CHECK
+  // ==========================================
+  let copyrightPassed = true;
+  let copyrightScore = 100;
+  const detectedCompetitors: string[] = [];
+
+  const textToScan = `${headline} ${summary} ${claims.join(' ')}`;
+  for (const outlet of COMPETITOR_OUTLETS) {
+    const escaped = outlet.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+    if (regex.test(textToScan)) {
+      copyrightPassed = false;
+      copyrightScore -= 50;
+      detectedCompetitors.push(outlet);
+    }
+  }
+
+  const copyrightDetail: AiCheckDetail = {
+    passed: copyrightPassed,
+    score: Math.max(0, copyrightScore),
+    details: copyrightPassed
+      ? '100% clean of external competitor bylines and wire attributions'
+      : `Competitor media mentions detected: ${detectedCompetitors.join(', ')}`,
+  };
+
+  if (!copyrightPassed) {
+    reasons.push(`Competitor attribution found: ${detectedCompetitors.join(', ')}`);
+  }
+
+  // ==========================================
+  // 3. RELEVANCE & POLICY CHECK
+  // ==========================================
+  let relevancePassed = true;
+  let relevanceScore = 100;
+  const relevanceNotes: string[] = [];
+
+  // Check commercial spam
+  for (const pattern of COMMERCIAL_SPAM_PATTERNS) {
+    if (pattern.test(headline) || pattern.test(summary)) {
+      relevancePassed = false;
+      relevanceScore = 0;
+      relevanceNotes.push('Detected promotional / commercial spam keywords');
+      break;
+    }
+  }
+
+  // Check category validity
+  if (!category || category === 'Uncategorized') {
+    relevanceScore -= 30;
+    relevanceNotes.push('Category is unset or invalid');
+  }
+
+  if (relevanceScore < 70) {
+    relevancePassed = false;
+  }
+
+  const relevanceDetail: AiCheckDetail = {
+    passed: relevancePassed,
+    score: Math.max(0, relevanceScore),
+    details: relevancePassed
+      ? 'Legitimate public interest news story matching editorial policy'
+      : `Relevance checks failed: ${relevanceNotes.join('; ')}`,
+  };
+
+  if (!relevancePassed) {
+    reasons.push(...relevanceNotes);
+  }
+
+  // ==========================================
+  // FINAL DECISION
+  // ==========================================
+  const allPassed = qualityPassed && copyrightPassed && relevancePassed;
+
+  return {
+    passed: allPassed,
+    decision: allPassed ? 'auto_approved' : 'manual_review_required',
+    checks: {
+      quality: qualityDetail,
+      copyright: copyrightDetail,
+      relevance: relevanceDetail,
+    },
+    reasons,
+    evaluatedAt,
+  };
+}

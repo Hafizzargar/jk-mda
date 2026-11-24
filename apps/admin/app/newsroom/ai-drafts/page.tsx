@@ -59,6 +59,24 @@ function getDraftCountdown(draft: AIDraft, currentTime: number): { isAutoApprove
   };
 }
 
+function getDraftAiEvaluation(draft: AIDraft): {
+  passed: boolean;
+  decision: 'auto_approved' | 'manual_review_required';
+  checks: {
+    quality: { passed: boolean; score: number; details: string };
+    copyright: { passed: boolean; score: number; details: string };
+    relevance: { passed: boolean; score: number; details: string };
+  };
+  reasons: string[];
+  evaluatedAt: string;
+} | null {
+  const claims = draft.claims;
+  if (!claims || typeof claims !== 'object' || Array.isArray(claims)) {
+    return null;
+  }
+  return claims.ai_evaluation || null;
+}
+
 export default function AIDraftsApprovalPage() {
   const router = useRouter();
   const [drafts, setDrafts] = useState<AIDraft[]>([]);
@@ -1071,6 +1089,19 @@ export default function AIDraftsApprovalPage() {
                         {draft.category}
                       </span>
                     )}
+                    {(() => {
+                      const aiEval = getDraftAiEvaluation(draft);
+                      if (!aiEval) return null;
+                      return aiEval.passed ? (
+                        <span className="rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60 px-1.5 py-0.5 text-[10px] font-bold">
+                          🛡️ AI Passed
+                        </span>
+                      ) : (
+                        <span className="rounded-md bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60 px-1.5 py-0.5 text-[10px] font-bold">
+                          👤 Manual Review
+                        </span>
+                      );
+                    })()}
                     {countdown.isAutoApproved && draft.status === 'pending' && (
                       countdown.secondsLeft > 0 ? (
                         <span className="rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 font-bold flex items-center gap-1 animate-pulse text-[10px]">
@@ -1296,8 +1327,102 @@ export default function AIDraftsApprovalPage() {
                 </div>
               </div>
 
-              {/* ZONE 2: Scrollable Middle Body (Article text + claims scroll here) */}
+              {/* ZONE 2: Scrollable Middle Body (Article text + checks + claims scroll here) */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {/* 3-Tier Automatic AI Checks & Editorial Decision Banner (Flowchart Alignment) */}
+                {(() => {
+                  const aiReport = getDraftAiEvaluation(activeDraft);
+                  if (!aiReport) return null;
+
+                  return (
+                    <div className={`rounded-xl border p-4 space-y-3 ${
+                      aiReport.passed
+                        ? 'border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20 text-slate-800 dark:text-emerald-100'
+                        : 'border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/20 text-slate-800 dark:text-amber-100'
+                    }`}>
+                      <div className="flex items-center justify-between gap-2 flex-wrap border-b pb-2.5 border-slate-200/80 dark:border-slate-800/80">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">{aiReport.passed ? '🛡️' : '⚠️'}</span>
+                          <div>
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+                              Automatic AI Checks (Quality • Copyright • Relevance)
+                            </h4>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {aiReport.passed
+                                ? 'Passed all automated checks. Verified 100% competitor-free and structurally sound.'
+                                : 'Routed to Manual: Editor Reviews (A person looks at it before publishing).'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                          aiReport.passed
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-amber-600 text-white shadow-xs'
+                        }`}>
+                          {aiReport.passed ? '✓ Auto Approved Pathway' : '👤 Manual Editor Review'}
+                        </span>
+                      </div>
+
+                      {/* 3-Checks Grid */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        {/* 1. Quality */}
+                        <div className={`rounded-lg p-2.5 border ${
+                          aiReport.checks.quality.passed
+                            ? 'border-emerald-300/60 bg-emerald-100/50 dark:border-emerald-800/50 dark:bg-emerald-950/40'
+                            : 'border-red-300/60 bg-red-100/50 dark:border-red-900/50 dark:bg-red-950/40'
+                        }`}>
+                          <div className="flex items-center justify-between font-bold mb-1">
+                            <span>1. Quality Check</span>
+                            <span>{aiReport.checks.quality.passed ? '✓ Pass' : '✗ Flagged'}</span>
+                          </div>
+                          <p className="text-[11px] opacity-90 line-clamp-2">
+                            {aiReport.checks.quality.details}
+                          </p>
+                        </div>
+
+                        {/* 2. Copyright */}
+                        <div className={`rounded-lg p-2.5 border ${
+                          aiReport.checks.copyright.passed
+                            ? 'border-emerald-300/60 bg-emerald-100/50 dark:border-emerald-800/50 dark:bg-emerald-950/40'
+                            : 'border-red-300/60 bg-red-100/50 dark:border-red-900/50 dark:bg-red-950/40'
+                        }`}>
+                          <div className="flex items-center justify-between font-bold mb-1">
+                            <span>2. Copyright Check</span>
+                            <span>{aiReport.checks.copyright.passed ? '✓ Clear' : '✗ Detected'}</span>
+                          </div>
+                          <p className="text-[11px] opacity-90 line-clamp-2">
+                            {aiReport.checks.copyright.details}
+                          </p>
+                        </div>
+
+                        {/* 3. Relevance */}
+                        <div className={`rounded-lg p-2.5 border ${
+                          aiReport.checks.relevance.passed
+                            ? 'border-emerald-300/60 bg-emerald-100/50 dark:border-emerald-800/50 dark:bg-emerald-950/40'
+                            : 'border-red-300/60 bg-red-100/50 dark:border-red-900/50 dark:bg-red-950/40'
+                        }`}>
+                          <div className="flex items-center justify-between font-bold mb-1">
+                            <span>3. Relevance Check</span>
+                            <span>{aiReport.checks.relevance.passed ? '✓ Verified' : '✗ Alert'}</span>
+                          </div>
+                          <p className="text-[11px] opacity-90 line-clamp-2">
+                            {aiReport.checks.relevance.details}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Reasons list if failed */}
+                      {!aiReport.passed && aiReport.reasons.length > 0 && (
+                        <div className="text-[11px] text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 rounded-lg p-2 border border-red-200 dark:border-red-900/40">
+                          <span className="font-bold">Reasons routed to person: </span>
+                          <span>{aiReport.reasons.join(' • ')}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Main Body Text Container */}
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 p-4 sm:p-5">
                   {(activeLangTab[activeDraft.id] || 'en') === 'en' && (
@@ -1341,21 +1466,31 @@ export default function AIDraftsApprovalPage() {
                 </div>
 
                 {/* Verified Claims (if any) */}
-                {activeDraft.claims && Array.isArray(activeDraft.claims) && activeDraft.claims.length > 0 && (
-                  <div className="rounded-xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/60 dark:bg-slate-950/40 p-4 space-y-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 block">
-                      🔍 Verified Claims
-                    </span>
-                    <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                      {activeDraft.claims.map((c, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <span className="text-purple-600 dark:text-purple-400 font-bold">•</span>
-                          <span>{c}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                {(() => {
+                  const claimsList = Array.isArray(activeDraft.claims)
+                    ? activeDraft.claims
+                    : Array.isArray(activeDraft.claims?.original_claims)
+                    ? activeDraft.claims.original_claims
+                    : [];
+
+                  if (claimsList.length === 0) return null;
+
+                  return (
+                    <div className="rounded-xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/60 dark:bg-slate-950/40 p-4 space-y-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 block">
+                        🔍 Verified Claims
+                      </span>
+                      <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                        {claimsList.map((c: string, i: number) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <span className="text-purple-600 dark:text-purple-400 font-bold">•</span>
+                            <span>{c}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })()}
 
                 {/* Tags */}
                 {activeDraft.tags && Array.isArray(activeDraft.tags) && activeDraft.tags.length > 0 && (

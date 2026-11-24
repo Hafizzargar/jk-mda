@@ -4,6 +4,7 @@ import { google } from '@ai-sdk/google';
 import { getCanonicalCategory } from '@/lib/taxonomy-options';
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { sendNewsApprovalAlert } from '@/lib/newsroom/email-notifier';
+import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
 
 export async function POST(request: Request) {
   try {
@@ -197,6 +198,24 @@ Output strictly valid JSON with keys:
     let insertedDraftId = `social-${Date.now()}`;
     try {
       const sourceUrlToSave = url?.trim() || `manual-social-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      
+      // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance)
+      const aiEvaluation = runAutomaticAiChecks({
+        headline: finalHeadline,
+        summary: finalSummary,
+        category: canonical.name,
+        district: parsed.district ? String(parsed.district).toLowerCase() : null,
+        claims: claimsList,
+        sourceUrl: sourceUrlToSave,
+      });
+
+      const claimsPayload = {
+        auto_approved: false, // Social wires always route to manual editor review for human sign-off
+        manual_review_required: true,
+        ai_evaluation: aiEvaluation,
+        original_claims: claimsList,
+      };
+
       const { data: insertedDraft, error: insErr } = await auth.service
         .from('ai_drafts')
         .insert({
@@ -210,7 +229,7 @@ Output strictly valid JSON with keys:
           category: canonical.name,
           district: parsed.district ? String(parsed.district).toLowerCase() : null,
           tags: tagsList,
-          claims: claimsList,
+          claims: claimsPayload,
           status: 'pending',
         })
         .select('id')

@@ -8,6 +8,7 @@ import {
   stripExternalSourcesFromText,
   normalizeSourceName,
 } from './source-sanitizer';
+import { runAutomaticAiChecks } from './ai-checks';
 
 export interface NewsIntelItem {
   id?: string;
@@ -518,9 +519,20 @@ Text: ${snippet || title}`;
         status: 'pending',
       };
 
-      // If Auto-Approval (Offline Mode) is enabled:
-      // Schedule auto-publication after 5-minute grace period and dispatch immediate email alert to hafezzargar987@gmail.com
-      if (autoPublishEnabled) {
+      // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance)
+      const aiEvaluation = runAutomaticAiChecks({
+        headline: cleanEnglishHeadline,
+        summary: cleanSummary,
+        category: parsed.category || 'Local News',
+        district: parsed.district ? String(parsed.district).toLowerCase() : null,
+        claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+        sourceUrl: link,
+      });
+
+      // Dual-Track Decision Engine:
+      // Track 1: Passes all checks + auto-publish enabled -> Auto approved (5-minute buffer)
+      // Track 2: Fails any check OR auto-publish disabled -> Routes to Manual: editor reviews
+      if (aiEvaluation.passed && autoPublishEnabled) {
         const scheduledLiveAt = new Date(Date.now() + 5 * 60 * 1000);
         const cleanSlug = `${cleanEnglishHeadline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
 
@@ -528,6 +540,7 @@ Text: ${snippet || title}`;
           auto_approved: true,
           scheduled_live_at: scheduledLiveAt.toISOString(),
           delay_minutes: 5,
+          ai_evaluation: aiEvaluation,
           original_claims: Array.isArray(parsed.claims) ? parsed.claims : [],
         } as any;
         payload.status = 'pending'; // Stays in Pending Review with live countdown badge for 5 minutes!
@@ -549,7 +562,17 @@ Text: ${snippet || title}`;
           dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
         }).catch((err) => console.warn('[NewsIntel] Email alert dispatch error:', err));
 
-        console.log(`  ⚡ [NewsIntel] Auto-Approved & Scheduled to display on website in 5 minutes (alert emailed to editor): "${cleanEnglishHeadline.slice(0, 60)}..."`);
+        console.log(`  ⚡ [NewsIntel] Passed All Automatic AI Checks (Quality, Copyright, Relevance) -> Auto-Approved: "${cleanEnglishHeadline.slice(0, 60)}..."`);
+      } else {
+        // Routed to Manual: Editor Reviews (either failed automatic check or auto-publish disabled)
+        payload.claims = {
+          auto_approved: false,
+          manual_review_required: true,
+          ai_evaluation: aiEvaluation,
+          original_claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+        } as any;
+        payload.status = 'pending';
+        console.log(`  👤 [NewsIntel] Routed to Manual Editor Review (${aiEvaluation.passed ? 'Auto-pilot disabled' : aiEvaluation.reasons.join('; ')}): "${cleanEnglishHeadline.slice(0, 60)}..."`);
       }
 
       const { error: insertErr } = await sb.from('ai_drafts').insert(payload);
@@ -562,7 +585,7 @@ Text: ${snippet || title}`;
         if (parsed.headline) recentKnownTitles.push(parsed.headline);
 
         // If auto-approved, register background timer to publish to website when 5 minutes expire
-        if (autoPublishEnabled) {
+        if (autoPublishEnabled && aiEvaluation.passed) {
           setTimeout(async () => {
             try {
               await processDueAiDrafts(sb);
