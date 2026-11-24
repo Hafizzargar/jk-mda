@@ -31,6 +31,11 @@ export interface AutoApprovedAlertParams {
   dashboardUrl?: string;
 }
 
+export interface BatchAutoApprovedDigestParams {
+  articles: AutoApprovedAlertParams[];
+  dashboardUrl?: string;
+}
+
 let cachedTransporter: Transporter | null = null;
 
 function getEmailTransporter(): Transporter | null {
@@ -376,6 +381,147 @@ export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams
     } else {
       console.error('[EmailNotifier] Failed to send auto-approval alert email:', err);
     }
+    return false;
+  }
+}
+
+/**
+ * Sends a single consolidated batch digest email alert to the editor/owner
+ * when multiple stories (e.g. 2, 4, 5, or more) are auto-approved together.
+ * Guarantees the editor receives ONLY 1 email even when 5+ stories are published.
+ */
+export async function sendBatchAutoApprovedDigestEmail(params: BatchAutoApprovedDigestParams): Promise<boolean> {
+  if (!params.articles || params.articles.length === 0) return false;
+  if (params.articles.length === 1) {
+    return sendAutoApprovedEmailAlert(params.articles[0]);
+  }
+
+  const transporter = getEmailTransporter();
+  if (!transporter) return false;
+
+  const editorEmail =
+    process.env.NEWSROOM_EDITOR_EMAIL?.trim() ||
+    process.env.TEST_EMAIL_RECIPIENT?.trim() ||
+    process.env.SMTP_USER?.trim() ||
+    'hafezzargar987@gmail.com';
+
+  let sender = process.env.SMTP_FROM?.trim();
+  if (!sender || !sender.includes('@')) {
+    sender = `"KJCPL Editorial Intelligence" <${process.env.SMTP_USER || 'hafezzargar987@gmail.com'}>`;
+  }
+
+  const defaultDashboardUrl =
+    process.env.ADMIN_URL ||
+    process.env.NEXT_PUBLIC_ADMIN_URL ||
+    'https://admin.kjcpl.site/newsroom/ai-drafts';
+  const actionUrl = params.dashboardUrl || defaultDashboardUrl;
+
+  const now = new Date();
+  const timeIST = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const count = params.articles.length;
+
+  const articlesHtml = params.articles
+    .map((item, idx) => {
+      const scheduledTime = new Date(item.scheduledLiveAt);
+      const scheduledTimeIST = scheduledTime.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+      const beat = `${item.division || 'J&K'}${item.district ? ` • ${item.district}` : ''}`;
+      return `
+      <div style="background-color: #0b1324; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="display: inline-block; padding: 2px 8px; background: rgba(16, 185, 129, 0.2); color: #34d399; border-radius: 6px; font-size: 11px; font-weight: 800; font-family: monospace;">STORY #${idx + 1}</span>
+          <span style="font-size: 11px; color: #38bdf8; font-weight: 600;">Broadcast: ${scheduledTimeIST} IST</span>
+        </div>
+        <h3 style="font-size: 15px; font-weight: 700; color: #ffffff; margin: 4px 0 8px 0; line-height: 1.4;">
+          ${escapeHtml(item.headline)}
+        </h3>
+        <p style="font-size: 12.5px; color: #94a3b8; line-height: 1.5; margin: 0 0 10px 0; font-style: italic;">
+          “${escapeHtml(item.summary.slice(0, 220))}${item.summary.length > 220 ? '...' : ''}”
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 10.5px; font-family: monospace;">
+          <span style="background: #1e293b; color: #cbd5e1; padding: 2px 6px; border-radius: 4px;">CATEGORY: ${escapeHtml(item.category)}</span>
+          <span style="background: #1e293b; color: #cbd5e1; padding: 2px 6px; border-radius: 4px;">BEAT: ${escapeHtml(beat)}</span>
+          <span style="background: #1e293b; color: #cbd5e1; padding: 2px 6px; border-radius: 4px;">SOURCE: ${escapeHtml(item.sourceName)}</span>
+        </div>
+      </div>
+      `;
+    })
+    .join('');
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #060a12; color: #f8fafc; margin: 0; padding: 24px; }
+    .container { max-width: 640px; margin: 0 auto; background-color: #020617; border: 1px solid #1e293b; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); }
+    .header { background: linear-gradient(135deg, #022c22 0%, #064e3b 50%, #0f172a 100%); padding: 24px 28px; border-bottom: 1px solid #065f46; }
+    .badge { display: inline-block; padding: 4px 10px; background: rgba(16, 185, 129, 0.25); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.5); border-radius: 9999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .title-h1 { font-size: 20px; font-weight: 800; color: #ffffff; line-height: 1.35; margin: 8px 0; }
+    .content { padding: 24px; }
+    .digest-info { background: rgba(15, 23, 42, 0.8); border: 1px solid #1e293b; border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; font-size: 12.5px; color: #cbd5e1; line-height: 1.5; }
+    .cta-wrap { text-align: center; margin: 24px 0 16px 0; }
+    .cta-button { display: inline-block; padding: 13px 26px; background: linear-gradient(135deg, #059669 0%, #047857 100%); color: #ffffff !important; text-decoration: none; border-radius: 10px; font-size: 13.5px; font-weight: 700; letter-spacing: 0.025em; box-shadow: 0 4px 14px rgba(5, 150, 105, 0.4); }
+    .footer { padding: 18px; background-color: #020617; border-top: 1px solid #1e293b; text-align: center; font-size: 11px; color: #64748b; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <span class="badge">⚡ Consolidated Digest • ${count} Stories Auto-Approved</span>
+      <div style="font-size: 12px; font-family: monospace; color: #94a3b8;">KJCPL AUTONOMOUS EDITORIAL RADAR</div>
+      <h1 class="title-h1">${count} News Stories Verified & Scheduled Live</h1>
+    </div>
+
+    <div class="content">
+      <div class="digest-info">
+        <strong>Batch Notification Summary:</strong> The autonomous newsroom machine processed and verified <strong>${count} stories</strong> in this cycle. To keep your inbox quiet and organized, all ${count} articles have been grouped into this <strong>single digest email</strong>.
+        <br><br>
+        • <strong>Automatic AI Checks:</strong> 100% Passed (Quality, Copyright, Relevance)<br>
+        • <strong>Buffer:</strong> Stories broadcast to website following their 5-minute safety delay.<br>
+        • <strong>Time:</strong> ${timeIST} IST
+      </div>
+
+      <div style="margin-bottom: 12px; font-size: 12px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em;">
+        Batch Articles (${count})
+      </div>
+
+      ${articlesHtml}
+
+      <div class="cta-wrap">
+        <a href="${actionUrl}" class="cta-button" target="_blank">
+          Open Newsroom Dashboard (Review / Manage) →
+        </a>
+      </div>
+    </div>
+
+    <div class="footer">
+      KJCPL News Network • Autonomous Editorial Radar<br>
+      Batch digest dispatch to ${editorEmail}
+    </div>
+  </div>
+</body>
+</html>
+  `;
+
+  try {
+    const info = await transporter.sendMail({
+      from: sender,
+      to: editorEmail,
+      subject: `⚡ [Batch Digest • ${count} Stories Auto-Approved] KJCPL Newsroom Dispatch`,
+      text: `KJCPL Autonomous Newsroom — Batch Digest Notification\n\n${count} stories were automatically approved and scheduled for broadcast.\n\n${params.articles.map((a, i) => `#${i + 1}: ${a.headline}\nCategory: ${a.category} | Source: ${a.sourceName}\nSummary: ${a.summary}\n`).join('\n')}\nInspect or cancel in your dashboard:\n${actionUrl}\n\nTime: ${timeIST} IST`,
+      html: htmlContent,
+    });
+
+    console.log(`[EmailNotifier] Batch digest alert (${count} stories) sent to ${editorEmail} (MessageId: ${info.messageId})`);
+    return true;
+  } catch (err: any) {
+    console.error('[EmailNotifier] Failed to send batch digest alert email:', err);
     return false;
   }
 }

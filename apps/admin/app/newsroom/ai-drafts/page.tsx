@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/Button';
 import { toast } from '@/components/Toast';
 import { CATEGORY_OPTIONS, DISTRICT_GROUPS } from '@/lib/taxonomy-options';
+import { MachineInspectorModal } from '@/components/newsroom/MachineInspectorModal';
 
 interface AIDraft {
   id: string;
@@ -94,6 +95,7 @@ export default function AIDraftsApprovalPage() {
   const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showMachineInspector, setShowMachineInspector] = useState(false);
 
   // Auto-Fetch Interval (in minutes: 5, 15, 30, 45, 60, 120, or 0 for manual/off)
   const [autoFetchInterval, setAutoFetchInterval] = useState<number>(() => {
@@ -765,6 +767,21 @@ export default function AIDraftsApprovalPage() {
             </button>
           </div>
 
+          {/* Inside the Machine Pipeline Inspector Trigger */}
+          <button
+            type="button"
+            onClick={() => setShowMachineInspector(true)}
+            className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-900/40 hover:border-emerald-500/60 transition cursor-pointer shadow-sm shadow-emerald-950/50"
+            title="Inspect what is happening inside the machine (visual graph, live activity, and backend telemetry)"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span className="hidden sm:inline">Inside the Machine</span>
+            <span className="sm:hidden">Engine</span>
+          </button>
+
           {/* More Actions Dropdown */}
           <div className="relative">
             <button
@@ -780,6 +797,16 @@ export default function AIDraftsApprovalPage() {
                 className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-slate-900/95 backdrop-blur-md shadow-2xl py-1 z-30 text-xs"
                 onMouseLeave={() => setShowMoreMenu(false)}
               >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowMachineInspector(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-emerald-400 hover:bg-emerald-950/40 hover:text-emerald-300 flex items-center gap-2 cursor-pointer font-medium"
+                >
+                  <span>⚙️</span> Inside the Machine (Graph & Logs)
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1588,6 +1615,19 @@ export default function AIDraftsApprovalPage() {
           </div>
         </div>
       )}
+      {/* 7. Inside the Machine Pipeline & Telemetry Inspector Modal */}
+      <MachineInspectorModal
+        isOpen={showMachineInspector}
+        onClose={() => setShowMachineInspector(false)}
+        autoApprovalEnabled={autoApprovalEnabled}
+        autoFetchInterval={autoFetchInterval}
+        drafts={drafts}
+        counts={counts}
+        onSyncNow={async () => {
+          await handleSync(false);
+        }}
+        syncing={syncing}
+      />
     </div>
   );
 }

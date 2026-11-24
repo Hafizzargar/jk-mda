@@ -2,7 +2,7 @@ import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employe
 import { generateSlug } from '@/lib/newsroom/gemini-drafter';
 import { getCanonicalCategory } from '@/lib/taxonomy-options';
 import { runNewsIntelCycle, processDueAiDrafts, areNewsTitlesDuplicate, type NewsIntelItem } from '@/lib/newsroom/news-intel';
-import { sendAutoApprovedEmailAlert } from '@/lib/newsroom/email-notifier';
+import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from '@/lib/newsroom/email-notifier';
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { getOrderedKeyCascade, markKeySuccess, markKeyCooldown } from '@/lib/newsroom/gemini-keys';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
@@ -572,6 +572,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       let scheduledCount = 0;
       let publishedCount = 0;
       const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
+      const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
 
       for (const d of pendingDrafts) {
         try {
@@ -683,8 +684,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               .update({ claims: updatedClaims })
               .eq('id', d.id);
 
-            // 2. Dispatch advance email alert to hafezzargar987@gmail.com
-            sendAutoApprovedEmailAlert({
+            // 2. Queue for single consolidated batch digest email alert to editor
+            batchAlertItems.push({
               articleId: d.id,
               headline: title,
               summary: summary || title,
@@ -698,13 +699,21 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               scheduledLiveAt: scheduledTime,
               delayMinutes: 5,
               dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
-            }).catch((mailErr) => console.warn('[AutoApproveAll] Email alert error:', mailErr));
+            });
 
             scheduledCount++;
           }
         } catch (e) {
           console.error('Failed to auto-approve draft', d.id, e);
         }
+      }
+
+      // Dispatch single consolidated digest email if stories were scheduled
+      if (batchAlertItems.length > 0) {
+        sendBatchAutoApprovedDigestEmail({
+          articles: batchAlertItems,
+          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+        }).catch((mailErr) => console.warn('[AutoApproveAll] Batch digest email error:', mailErr));
       }
 
       await service.from('audit_logs').insert({

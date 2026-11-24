@@ -1,7 +1,7 @@
 import Parser from 'rss-parser';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '@kjin/config';
-import { sendAutoApprovedEmailAlert } from './email-notifier';
+import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from './email-notifier';
 import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from './gemini-keys';
 import {
   sanitizeHeadline,
@@ -313,6 +313,8 @@ export async function runNewsIntelCycle(
     console.warn('[NewsIntel] Could not pre-fetch known titles for deduplication cache:', cacheErr);
   }
 
+  const autoApprovedCycleBatch: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
+
   for (const feed of OFFICIAL_NEWS_FEEDS) {
     if (made >= maxStories) break;
 
@@ -557,8 +559,8 @@ Text: ${snippet || title}`;
         } as any;
         payload.status = 'pending'; // Stays in Pending Review with live countdown badge for 5 minutes!
 
-        // Dispatch real-time auto-approval advance alert email immediately
-        sendAutoApprovedEmailAlert({
+        // Queue for consolidated batch digest email alert to editor (1 email per cycle)
+        autoApprovedCycleBatch.push({
           articleId: cleanSlug,
           headline: cleanEnglishHeadline,
           summary: parsed.summary || cleanEnglishHeadline,
@@ -572,7 +574,7 @@ Text: ${snippet || title}`;
           scheduledLiveAt,
           delayMinutes: 5,
           dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
-        }).catch((err) => console.warn('[NewsIntel] Email alert dispatch error:', err));
+        });
 
         console.log(`  ⚡ [NewsIntel] Passed All Automatic AI Checks (Quality, Copyright, Relevance) -> Auto-Approved: "${cleanEnglishHeadline.slice(0, 60)}..."`);
       } else {
@@ -608,6 +610,14 @@ Text: ${snippet || title}`;
         }
       }
     }
+  }
+
+  // Send single consolidated batch digest email alert to editor if stories were auto-approved
+  if (autoApprovedCycleBatch.length > 0) {
+    sendBatchAutoApprovedDigestEmail({
+      articles: autoApprovedCycleBatch,
+      dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+    }).catch((err) => console.warn('[NewsIntel] Batch digest email error:', err));
   }
 
   return { made, skipped, errors };
