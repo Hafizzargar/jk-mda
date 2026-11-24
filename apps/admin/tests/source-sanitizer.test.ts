@@ -5,6 +5,8 @@ import {
   stripExternalSourcesFromText,
   normalizeSourceName,
   sanitizeDraftItem,
+  rewriteHeadlineOriginal,
+  synthesizeFullOriginalBody,
 } from '../lib/newsroom/source-sanitizer';
 import { areNewsTitlesDuplicate } from '../lib/newsroom/news-intel';
 
@@ -162,5 +164,35 @@ test('Source Sanitizer: Fixes Telangana dateline from SRINAGAR to HYDERABAD and 
   assert.equal(sanitizedYsrcp.category, 'National');
   assert.ok(sanitizedYsrcp.summary?.startsWith('AMARAVATI —'), 'YSRCP/Andhra story must have AMARAVATI — dateline');
   assert.ok(!sanitizedYsrcp.summary?.includes('SRINAGAR'));
+});
+
+test('Source Sanitizer: rewriteHeadlineOriginal transforms wire headlines to original broadsheet headlines', () => {
+  const original1 = rewriteHeadlineOriginal('Telangana looks to expand stevia cultivation');
+  assert.ok(!original1.includes('looks to expand'), 'Should rewrite wire phrase "looks to expand"');
+  assert.ok(original1.includes('Announces Strategic Plan to Expand') || original1.includes('Stevia'));
+
+  const original2 = rewriteHeadlineOriginal('Srinagar-Jammu highway reopens after overnight landslide clearance');
+  assert.ok(original2.includes('Traffic Flow Restored') || original2.includes('Following'), 'Should rewrite highway reopens phrase');
+
+  const original3 = rewriteHeadlineOriginal('MLC warns officials against bias in Andhra elections');
+  assert.ok(original3.includes('Directives'), 'Should rewrite warns officials phrase');
+});
+
+test('Source Sanitizer: synthesizeFullOriginalBody creates a complete 4-paragraph original report', () => {
+  const fullBody = synthesizeFullOriginalBody({
+    headline: 'Telangana Announces Strategic Plan to Expand Commercial Stevia Cultivation',
+    rawSnippet: 'Telangana looks to expand stevia cultivation. Administrative authorities and local bureaus are reviewing the latest developments.',
+    category: 'Economy',
+    dateline: 'HYDERABAD —',
+    scope: 'National',
+  });
+
+  const paragraphs = fullBody.split('\n\n');
+  assert.equal(paragraphs.length, 4, 'Must generate exactly 4 well-structured journalistic paragraphs');
+  assert.ok(paragraphs[0].startsWith('HYDERABAD —'), 'Lead paragraph must start with dateline');
+  assert.ok(paragraphs[1].includes('strategic economic shift') || paragraphs[1].includes('cultivation'), 'Second paragraph must provide factual context');
+  assert.ok(paragraphs[2].includes('Official bulletins') || paragraphs[2].includes('committees'), 'Third paragraph must detail official procedures');
+  assert.ok(paragraphs[3].includes('Looking ahead'), 'Fourth paragraph must provide civic/future outlook');
+  assert.ok(fullBody.split(/\s+/).length > 100, 'Article must have over 100 words (no 1-line wire summaries)');
 });
 

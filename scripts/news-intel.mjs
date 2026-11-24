@@ -5,6 +5,8 @@ import {
   stripExternalSources,
   normalizeSourceName,
   fetchKJCPLFacebookPosts,
+  rewriteHeadlineOriginal,
+  synthesizeFullOriginalBody,
 } from './process-ai-drafts-with-gemini.mjs';
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321';
@@ -460,22 +462,29 @@ Text: ${rawSnippet || title}`;
           category = 'Local News';
         }
 
-        const cleanSnippet = (rawSnippet || '').replace(/<[^>]+>/g, '').trim();
-        const fallbackSummary = `${dateline}${title}. ${cleanSnippet ? `${cleanSnippet}. ` : ''}Official dispatches confirm ongoing developments as administrative authorities and ground observers monitor the situation closely.`;
+        const originalHeadline = rewriteHeadlineOriginal(title, category);
+        const fullArticleDispatch = synthesizeFullOriginalBody({
+          headline: originalHeadline,
+          rawSnippet: rawSnippet || title,
+          category,
+          district: null,
+          dateline,
+          scope: category === 'Politics' ? 'International' : category === 'National' ? 'National' : 'Local News',
+        });
 
         parsedAi = {
-          headline: title,
-          summary: fallbackSummary,
+          headline: originalHeadline,
+          summary: fullArticleDispatch,
           category,
           district: null,
           tags: ['breaking', 'news', 'dispatch'],
-          claims: [title],
+          claims: [originalHeadline],
           summary_hi: null,
           summary_ur: null,
         };
       }
 
-      const cleanEnglishHeadline = sanitizeHeadline(parsedAi.headline?.trim() || title);
+      const cleanEnglishHeadline = rewriteHeadlineOriginal(parsedAi.headline?.trim() || title, parsedAi.category, parsedAi.district);
       const cleanSummary = stripExternalSources(parsedAi.summary || cleanEnglishHeadline);
       const normalizedSourceName = normalizeSourceName(feed.name, parsedAi.category, parsedAi.district);
 

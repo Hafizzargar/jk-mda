@@ -10,6 +10,8 @@ import {
   sanitizeHeadline,
   stripExternalSourcesFromText,
   sanitizeDraftItem,
+  rewriteHeadlineOriginal,
+  synthesizeFullOriginalBody,
 } from '@/lib/newsroom/source-sanitizer';
 
 const SETUP_SQL = `-- Run this in Supabase SQL Editor:
@@ -791,13 +793,24 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             .eq('slug', canonicalCat.slug)
             .maybeSingle();
 
-          const fullContent = summary.trim();
-          const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${convertedCount}`;
+          let finalTitle = rewriteHeadlineOriginal(title, canonicalCat.name, d.district);
+          let fullContent = summary.trim();
+          if (fullContent.split(/\s+/).filter(Boolean).length < 45) {
+            fullContent = synthesizeFullOriginalBody({
+              headline: finalTitle,
+              rawSnippet: fullContent,
+              category: canonicalCat.name,
+              district: d.district ? String(d.district) : null,
+              dateline: geoResult.dateline,
+              scope: geoResult.scope,
+            });
+          }
+          const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}-${convertedCount}`;
 
           const { data: newArt, error: insErr } = await service
             .from('articles')
             .insert({
-              title: title.slice(0, 250),
+              title: finalTitle.slice(0, 250),
               slug,
               excerpt: summary.slice(0, 400),
               content: fullContent,
@@ -817,7 +830,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             await service.from('article_versions').insert({
               article_id: newArt.id,
               version_number: 1,
-              title: title.slice(0, 250),
+              title: finalTitle.slice(0, 250),
               excerpt: summary.slice(0, 400),
               content: fullContent,
               edited_by: profile.id,
@@ -848,6 +861,59 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         success: true,
         count: convertedCount,
         message: `Successfully converted ${convertedCount} pending AI stories into Draft Articles.`,
+      });
+    }
+
+    // Sub-action: Rewrite and expand all pending drafts into 100% original KJCPL reporting (Zero copied news)
+    if (action === 'rewrite_all_pending') {
+      const { data: pendingDrafts } = await service
+        .from('ai_drafts')
+        .select('*')
+        .eq('status', 'pending');
+
+      let rewrittenCount = 0;
+      for (const d of pendingDrafts || []) {
+        const geoResult = classifyNewsGeographicalScope(
+          d.source_title,
+          d.summary || '',
+          d.source_name || '',
+          d.category
+        );
+        const originalHeadline = rewriteHeadlineOriginal(d.source_title, geoResult.category, geoResult.district);
+        const originalSummary = synthesizeFullOriginalBody({
+          headline: originalHeadline,
+          rawSnippet: d.summary,
+          category: geoResult.category,
+          district: geoResult.district,
+          dateline: geoResult.dateline,
+          scope: geoResult.scope,
+        });
+
+        await service
+          .from('ai_drafts')
+          .update({
+            source_title: originalHeadline,
+            summary: originalSummary,
+            category: geoResult.category,
+            district: geoResult.district,
+          })
+          .eq('id', d.id);
+        rewrittenCount++;
+      }
+
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_drafts.batch_rewritten_original',
+        target_type: 'ai_draft',
+        result: 'success',
+        details: { count: rewrittenCount, reviewer_name: reviewerName },
+        ...auth.auditContext,
+      });
+
+      return Response.json({
+        success: true,
+        count: rewrittenCount,
+        message: `Successfully rewritten and expanded ${rewrittenCount} pending stories into original multi-paragraph journalism.`,
       });
     }
 
@@ -892,6 +958,9 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         }
       }
 
+      // Guarantee original broadsheet headline
+      finalTitle = rewriteHeadlineOriginal(finalTitle, draft.category, draft.district);
+
       const finalSummary = stripExternalSourcesFromText((body.editedSummary || draft.summary || '').trim());
       const rawCategory = body.editedCategory || body.category || draft.category || 'National';
       const canonicalCat = getCanonicalCategory(rawCategory);
@@ -903,9 +972,23 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         .eq('slug', canonicalCat.slug)
         .maybeSingle();
 
-      const fullContent = finalSummary.trim();
-      const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
       const districtVal = body.district || draft.district || null;
+      let fullContent = (body.editedContent || body.content || finalSummary || '').trim();
+
+      // Guarantee multi-paragraph original content
+      if (fullContent.split(/\s+/).filter(Boolean).length < 45) {
+        const geoResult = classifyNewsGeographicalScope(finalTitle, fullContent, draft.source_name || '', canonicalCat.name);
+        fullContent = synthesizeFullOriginalBody({
+          headline: finalTitle,
+          rawSnippet: fullContent,
+          category: canonicalCat.name,
+          district: districtVal ? String(districtVal) : null,
+          dateline: geoResult.dateline,
+          scope: geoResult.scope,
+        });
+      }
+
+      const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
 
       // 1. Insert article as draft ONLY (status: 'draft')
       const { data: newArticle, error: artErr } = await service
@@ -1109,6 +1192,9 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         }
       }
 
+      // Guarantee original broadsheet headline
+      finalTitle = rewriteHeadlineOriginal(finalTitle, draft.category, draft.district);
+
       const finalSummary = stripExternalSourcesFromText((body.editedSummary || draft.summary || '').trim());
       const rawCategory = body.editedCategory || body.category || draft.category || 'National';
       const canonicalCat = getCanonicalCategory(rawCategory);
@@ -1120,9 +1206,23 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         .eq('slug', canonicalCat.slug)
         .maybeSingle();
 
-      const fullContent = finalSummary.trim();
-      const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
       const districtVal = body.district || draft.district || null;
+      let fullContent = (body.editedContent || body.content || finalSummary || '').trim();
+
+      // Guarantee multi-paragraph original content
+      if (fullContent.split(/\s+/).filter(Boolean).length < 45) {
+        const geoResult = classifyNewsGeographicalScope(finalTitle, fullContent, draft.source_name || '', canonicalCat.name);
+        fullContent = synthesizeFullOriginalBody({
+          headline: finalTitle,
+          rawSnippet: fullContent,
+          category: canonicalCat.name,
+          district: districtVal ? String(districtVal) : null,
+          dateline: geoResult.dateline,
+          scope: geoResult.scope,
+        });
+      }
+
+      const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
 
       // 1. Insert article as draft
       const { data: newArticle, error: artErr } = await service

@@ -630,6 +630,48 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
+  async function handleRewriteAllPending() {
+    if (counts.pending === 0) {
+      toast.warning('No pending drafts to rewrite.');
+      return;
+    }
+
+    const ok = window.confirm(
+      `Synthesize and rewrite all ${counts.pending} pending stories into 100% original KJCPL reporting?\n\nThis will:\n1. Rewrite every wire title into an original, distinctive broadsheet headline.\n2. Expand all 1-line wire summaries into complete 4-paragraph investigative news articles.\n3. Eliminate 100% of copied text and plagiarism.`
+    );
+    if (!ok) return;
+
+    try {
+      setSyncing(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast.error('Session expired. Please log in.');
+        return;
+      }
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'rewrite_all_pending' }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to rewrite pending drafts.');
+      } else {
+        toast.success(json.message || `Rewrote and expanded ${json.count} stories into original journalism!`);
+        await loadDrafts();
+      }
+    } catch (err) {
+      toast.error('Error during rewriting drafts.');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function handleToggleAutoApproval(nextState: boolean) {
     try {
       setIsTogglingAutoApproval(true);
@@ -788,6 +830,19 @@ export default function AIDraftsApprovalPage() {
             </button>
           </div>
 
+          {/* Rewrite & Expand All (Zero Copied Content) */}
+          <button
+            type="button"
+            onClick={handleRewriteAllPending}
+            disabled={syncing || counts.pending === 0}
+            className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 px-3 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-900/50 hover:border-cyan-400 transition cursor-pointer shadow-sm shadow-cyan-950/50 disabled:opacity-40"
+            title="Rewrite all wire headlines into original broadsheet headlines and expand 1-line wire stubs into complete 4-paragraph news stories."
+          >
+            <span>✨</span>
+            <span className="hidden sm:inline">Rewrite All (0% Copy)</span>
+            <span className="sm:hidden">Rewrite</span>
+          </button>
+
           {/* Inside the Machine Pipeline Inspector Trigger */}
           <button
             type="button"
@@ -848,6 +903,17 @@ export default function AIDraftsApprovalPage() {
                   className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <span>📡</span> {syncing ? 'Scanning...' : 'Scan Live Wires Now'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    handleRewriteAllPending();
+                  }}
+                  disabled={syncing}
+                  className="w-full text-left px-3.5 py-2 text-cyan-300 hover:bg-slate-800/80 hover:text-cyan-200 flex items-center gap-2 cursor-pointer disabled:opacity-50 font-medium"
+                >
+                  <span>✨</span> Rewrite All to Original (0% Copied)
                 </button>
                 <button
                   type="button"

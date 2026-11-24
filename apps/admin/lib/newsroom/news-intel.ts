@@ -7,6 +7,8 @@ import {
   sanitizeHeadline,
   stripExternalSourcesFromText,
   normalizeSourceName,
+  rewriteHeadlineOriginal,
+  synthesizeFullOriginalBody,
 } from './source-sanitizer';
 import { runAutomaticAiChecks } from './ai-checks';
 import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy-options';
@@ -496,26 +498,31 @@ Text: ${snippet || title}`;
       }
 
       if (!parsed) {
-        // Fallback journalistic formulation when AI is rate-limited so verified stories are never dropped
+        // Fallback journalistic formulation: transform headline & synthesize full multi-paragraph article
         const rawFeedScope = classifyNewsGeographicalScope(title, snippet || '', feed.name);
         const dateline = rawFeedScope.scope === 'International'
           ? (feed.name.includes('Iran') ? 'TEHRAN — ' : feed.name.includes('China') || feed.name.includes('SCMP') ? 'BEIJING — ' : 'GLOBAL DESK — ')
           : rawFeedScope.scope === 'National'
-          ? 'NEW DELHI — '
+          ? (rawFeedScope.dateline || 'NEW DELHI — ')
           : rawFeedScope.dateline;
 
-        const cleanSnippet = (snippet || '').replace(/<[^>]+>/g, '').trim();
-        const fallbackSummary = cleanSnippet
-          ? `${dateline} ${cleanSnippet.replace(/^(?:SRINAGAR|NEW DELHI|GLOBAL DESK|JAMMU|DODA)[—–\-:]\s*/i, '')}`
-          : `${dateline} ${title}. Administrative authorities and local bureaus are reviewing the latest developments.`;
+        const originalHeadline = rewriteHeadlineOriginal(title, rawFeedScope.category, rawFeedScope.district);
+        const fullArticleDispatch = synthesizeFullOriginalBody({
+          headline: originalHeadline,
+          rawSnippet: snippet || title,
+          category: rawFeedScope.category,
+          district: rawFeedScope.district,
+          dateline,
+          scope: rawFeedScope.scope,
+        });
 
         parsed = {
-          headline: title,
-          summary: fallbackSummary,
+          headline: originalHeadline,
+          summary: fullArticleDispatch,
           category: rawFeedScope.category,
           district: rawFeedScope.district,
           tags: ['breaking', 'news', 'dispatch'],
-          claims: [title],
+          claims: [originalHeadline],
           summary_hi: undefined,
           summary_ur: undefined,
         };
@@ -696,14 +703,28 @@ export async function processDueAiDrafts(
 
       // 5 minutes have elapsed! Publish live to website
       try {
-        const headline = (d.source_title || '').trim();
-        const summary = (d.summary || headline).trim();
         const rawCat = d.category || 'Local News';
+        const canonicalCat = getCanonicalCategory(rawCat);
+        let headline = rewriteHeadlineOriginal((d.source_title || '').trim(), canonicalCat.name, d.district);
+        let summary = stripExternalSourcesFromText((d.summary || headline).trim());
+
+        // Guarantee an in-depth multi-paragraph article body before publishing live
+        if (summary.split(/\s+/).filter(Boolean).length < 45) {
+          const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name);
+          summary = synthesizeFullOriginalBody({
+            headline,
+            rawSnippet: summary,
+            category: canonicalCat.name,
+            district: d.district ? String(d.district) : null,
+            dateline: geoResult.dateline,
+            scope: geoResult.scope,
+          });
+        }
+
         const cleanSlug = `${headline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
         const nowIso = new Date().toISOString();
 
-        // Resolve canonical category and optional category_id
-        const canonicalCat = getCanonicalCategory(rawCat);
+        // Resolve optional category_id
         const { data: catRecord } = await sb
           .from('categories')
           .select('id')
