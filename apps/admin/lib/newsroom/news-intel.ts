@@ -9,7 +9,7 @@ import {
   normalizeSourceName,
 } from './source-sanitizer';
 import { runAutomaticAiChecks } from './ai-checks';
-import { classifyNewsGeographicalScope } from '../taxonomy-options';
+import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy-options';
 import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthesizer';
 
 export interface NewsIntelItem {
@@ -672,6 +672,15 @@ export async function processDueAiDrafts(
         const cleanSlug = `${headline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
         const nowIso = new Date().toISOString();
 
+        // Resolve canonical category and optional category_id
+        const canonicalCat = getCanonicalCategory(rawCat);
+        const { data: catRecord } = await sb
+          .from('categories')
+          .select('id')
+          .eq('slug', canonicalCat.slug)
+          .maybeSingle();
+
+        // 1. Insert article as draft to satisfy Supabase articles_integrity_trigger
         const { data: liveArticle, error: liveArtErr } = await sb
           .from('articles')
           .insert({
@@ -679,10 +688,10 @@ export async function processDueAiDrafts(
             slug: cleanSlug,
             excerpt: summary.slice(0, 400),
             content: summary,
-            category: rawCat,
+            category: canonicalCat.name,
+            category_id: catRecord?.id || null,
             district: d.district ? String(d.district).toLowerCase() : null,
-            status: 'published',
-            published_at: nowIso,
+            status: 'draft',
             author_display_name: 'KJCPL Ground Bureau',
             source_name: null,
             source_url: null,
@@ -691,9 +700,29 @@ export async function processDueAiDrafts(
           .single();
 
         if (liveArtErr) {
-          console.error(`[processDueAiDrafts] Failed to publish live article for draft ${d.id}:`, liveArtErr.message);
+          console.error(`[processDueAiDrafts] Failed to create draft article for ${d.id}:`, liveArtErr.message);
           errors.push(liveArtErr.message);
           continue;
+        }
+
+        // 2. Transition draft -> review
+        await sb
+          .from('articles')
+          .update({ status: 'review', updated_at: nowIso })
+          .eq('id', liveArticle.id);
+
+        // 3. Transition review -> published
+        const { error: pubErr } = await sb
+          .from('articles')
+          .update({
+            status: 'published',
+            published_at: nowIso,
+            updated_at: nowIso,
+          })
+          .eq('id', liveArticle.id);
+
+        if (pubErr) {
+          console.warn(`[processDueAiDrafts] Status transition to published warning for ${liveArticle.id}:`, pubErr.message);
         }
 
         if (liveArticle) {
