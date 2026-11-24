@@ -232,8 +232,8 @@ export function UkraineWarTracker({
         weaponsUsed: 'Patriot / NASAMS / IRIS-T air defense umbrella & radar telemetry',
         verifiedSource: 'General Staff Situational Briefing / Open-source intelligence',
         multiSourceWires: {
-          bbc: `BBC Monitoring: Active territorial surveillance and civil status in ${city.name}.`,
-          aljazeera: `Al Jazeera: Field teams monitor humanitarian logistics and power stability in ${city.name}.`,
+          bbc: `International Wire: Active territorial surveillance and civil status in ${city.name}.`,
+          aljazeera: `Regional Wire: Field teams monitor humanitarian logistics and power stability in ${city.name}.`,
           ukrainianWire: `Ukrinform: Defense forces maintain intercept readiness around ${city.name}.`,
           russianWire: `TASS: Strategic reconnaissance monitoring transit routes in ${city.name}.`,
         },
@@ -258,8 +258,8 @@ export function UkraineWarTracker({
       weaponsUsed: 'Kh-101 Cruise Missiles, Kh-47M2 Kinzhal, Tu-95MS Bombers',
       verifiedSource: 'AFU Air Force Command / Satellite Telemetry',
       multiSourceWires: {
-        bbc: 'BBC News: Air raid sirens sounded across central Ukraine as strategic bombers launched from Engels.',
-        aljazeera: 'Al Jazeera: Ukrainian Air Force confirms cruise missile trajectories heading toward Kyiv and Dnipro.',
+        bbc: 'International Wire: Air raid sirens sounded across central Ukraine as strategic bombers launched from Engels.',
+        aljazeera: 'Regional Wire: Ukrainian Air Force confirms cruise missile trajectories heading toward Kyiv and Dnipro.',
         ukrainianWire: 'Ukrinform: Air defense batteries active; multiple incoming aerial targets intercepted.',
         russianWire: 'TASS: High-precision long-range strikes launched against military command and energy grid.',
       },
@@ -1181,7 +1181,7 @@ export function UkraineWarTracker({
                           {/* Newsroom Wire Snippet & Jump Timeline Button */}
                           <div className="pt-1.5 mt-1 border-t border-slate-100 bg-slate-50/80 -mx-3 -mb-3 px-3 py-1.5 rounded-b-xl flex items-center justify-between text-[9px]">
                             <div className="text-slate-700 truncate mr-2">
-                              <strong className="text-rose-700">BBC News:</strong> {activePopupEvent.strategicSignificance || 'Verified tactical front report.'}
+                              <strong className="text-rose-700">International Wire:</strong> {activePopupEvent.strategicSignificance || 'Verified tactical front report.'}
                             </div>
                             <button
                               type="button"
@@ -1360,7 +1360,7 @@ export function UkraineWarTracker({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
                     >
-                      BBC News
+                      International Wire
                     </button>
                     <button
                       type="button"
@@ -1371,7 +1371,7 @@ export function UkraineWarTracker({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
                     >
-                      Al Jazeera
+                      Regional Wire
                     </button>
                     <button
                       type="button"
@@ -1401,12 +1401,12 @@ export function UkraineWarTracker({
                 <div className="text-[10.5px] text-slate-700 truncate">
                   {activeWireTab === 'bbc' && (
                     <span>
-                      <strong className="text-rose-700">BBC News:</strong> UK MoD assesses verified tactical maneuvers around {activeEvent.location}.
+                      <strong className="text-rose-700">International Wire:</strong> UK MoD assesses verified tactical maneuvers around {activeEvent.location}.
                     </span>
                   )}
                   {activeWireTab === 'aljazeera' && (
                     <span>
-                      <strong className="text-emerald-700">Al Jazeera:</strong> Reports civilian infrastructure impacts and diplomatic responses in {activeEvent.location}.
+                      <strong className="text-emerald-700">Regional Wire:</strong> Reports civilian infrastructure impacts and diplomatic responses in {activeEvent.location}.
                     </span>
                   )}
                   {activeWireTab === 'ukraine' && (
@@ -1861,7 +1861,7 @@ export function UkraineWarTracker({
                           activeWireTab === 'bbc' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        BBC News
+                        International Wire
                       </button>
                       <button
                         type="button"
@@ -1870,7 +1870,7 @@ export function UkraineWarTracker({
                           activeWireTab === 'aljazeera' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        Al Jazeera
+                        Regional Wire
                       </button>
                       <button
                         type="button"
@@ -1893,8 +1893,8 @@ export function UkraineWarTracker({
                     </div>
 
                     <div className="text-xs text-slate-700 bg-white p-2 rounded border border-slate-100">
-                      {activeWireTab === 'bbc' && <span><strong className="text-rose-700">BBC News:</strong> UK MoD assesses verified tactical maneuvers around {activeEvent.location}.</span>}
-                      {activeWireTab === 'aljazeera' && <span><strong className="text-emerald-700">Al Jazeera:</strong> Reports civilian infrastructure impacts and diplomatic responses in {activeEvent.location}.</span>}
+                      {activeWireTab === 'bbc' && <span><strong className="text-rose-700">International Wire:</strong> UK MoD assesses verified tactical maneuvers around {activeEvent.location}.</span>}
+                      {activeWireTab === 'aljazeera' && <span><strong className="text-emerald-700">Regional Wire:</strong> Reports civilian infrastructure impacts and diplomatic responses in {activeEvent.location}.</span>}
                       {activeWireTab === 'ukraine' && <span><strong className="text-blue-700">Ukrinform:</strong> General Staff confirms defensive operations and air-defense interceptions near {activeEvent.location}.</span>}
                       {activeWireTab === 'russia' && <span><strong className="text-slate-800">TASS Wire:</strong> Russian Defense Ministry briefing reports targeted positional actions near {activeEvent.location}.</span>}
                     </div>

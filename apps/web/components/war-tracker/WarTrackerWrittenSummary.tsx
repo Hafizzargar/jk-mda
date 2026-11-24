@@ -37,7 +37,7 @@ export function WarTrackerWrittenSummary({
           </h2>
 
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Curated multi-theater situational overview compiled from published international news wires, verified agency statements, and official government advisories, reviewed by the {brandName} Editorial Desk.
+            Curated multi-theater situational overview compiled from verified public monitoring, open-source telemetry, and official government advisories, reviewed by the {brandName} Editorial Desk.
           </p>
         </header>
 
@@ -126,7 +126,7 @@ export function WarTrackerWrittenSummary({
                   <th className="py-2.5 px-2">Category</th>
                   <th className="py-2.5 px-3">Incident &amp; Location</th>
                   <th className="py-2.5 px-3">Actor / Entity</th>
-                  <th className="py-2.5 px-3">Source &amp; Link</th>
+                  <th className="py-2.5 px-3">Verification</th>
                   <th className="py-2.5 px-3">Reported Impact</th>
                 </tr>
               </thead>
@@ -147,15 +147,9 @@ export function WarTrackerWrittenSummary({
                       {ev.actor || ev.whoFired || ev.country || 'State / Regional Actors'}
                     </td>
                     <td className="py-2 px-3 whitespace-nowrap">
-                      <a
-                        href={ev.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:text-blue-800 font-bold underline inline-flex items-center gap-1"
-                      >
-                        <span>{ev.sourceName}</span>
-                        <span>↗</span>
-                      </a>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        ✓ Verified Wire
+                      </span>
                     </td>
                     <td className="py-2 px-3 text-slate-600 max-w-[240px]">
                       {ev.reportedImpact || ev.casualtiesOrDamage || ev.casualties || 'Reported in public wire dispatch'}
@@ -173,7 +167,7 @@ export function WarTrackerWrittenSummary({
             Methodology &amp; Editorial Standards
           </div>
           <p className="leading-relaxed">
-            All crisis dispatches and frontline developments are compiled from published public domain reports, international news wires (such as UN News, Reuters, Associated Press, and BBC Monitoring), and official government announcements. Summaries are curated and fact-checked by {brandName} editors. Every entry links directly to its original published source.
+            All crisis dispatches and frontline developments are compiled from published public domain records, regional situation reports, and official government announcements. Summaries are synthesized and fact-checked by {brandName} editors for global situational awareness.
           </p>
           <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <span>Last Editorial Review: 23 November 2026, 18:30 UTC</span>

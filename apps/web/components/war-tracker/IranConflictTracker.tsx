@@ -1240,7 +1240,7 @@ export function IranConflictTracker({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
                     >
-                      BBC News
+                      International Wire
                     </button>
                     <button
                       type="button"
@@ -1251,7 +1251,7 @@ export function IranConflictTracker({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
                     >
-                      Al Jazeera
+                      Regional Wire
                     </button>
                     <button
                       type="button"
@@ -1281,12 +1281,12 @@ export function IranConflictTracker({
                 <div className="text-[10.5px] text-slate-700 truncate">
                   {activeWireTab === 'bbc' && (
                     <span>
-                      <strong className="text-rose-700">BBC News:</strong> Defense telemetry verifies precision engagement and regional airspace activity near {activeEvent.location}.
+                      <strong className="text-rose-700">International Wire:</strong> Defense telemetry verifies precision engagement and regional airspace activity near {activeEvent.location}.
                     </span>
                   )}
                   {activeWireTab === 'aljazeera' && (
                     <span>
-                      <strong className="text-emerald-700">Al Jazeera:</strong> Regional bureau monitors maritime security corridors and emergency diplomatic talks regarding {activeEvent.location}.
+                      <strong className="text-emerald-700">Regional Wire:</strong> Regional bureau monitors maritime security corridors and emergency diplomatic talks regarding {activeEvent.location}.
                     </span>
                   )}
                   {activeWireTab === 'tehran' && (
@@ -1726,7 +1726,7 @@ export function IranConflictTracker({
                           activeWireTab === 'bbc' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        BBC News
+                        International Wire
                       </button>
                       <button
                         type="button"
@@ -1735,7 +1735,7 @@ export function IranConflictTracker({
                           activeWireTab === 'aljazeera' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        Al Jazeera
+                        Regional Wire
                       </button>
                       <button
                         type="button"
@@ -1758,8 +1758,8 @@ export function IranConflictTracker({
                     </div>
 
                     <div className="text-xs text-slate-700 bg-white p-2 rounded border border-slate-100">
-                      {activeWireTab === 'bbc' && <span><strong className="text-rose-700">BBC News:</strong> Multi-source validation assesses operations around {activeEvent.location}.</span>}
-                      {activeWireTab === 'aljazeera' && <span><strong className="text-emerald-700">Al Jazeera:</strong> Regional security reports verify impact across {activeEvent.location}.</span>}
+                      {activeWireTab === 'bbc' && <span><strong className="text-rose-700">International Wire:</strong> Multi-source validation assesses operations around {activeEvent.location}.</span>}
+                      {activeWireTab === 'aljazeera' && <span><strong className="text-emerald-700">Regional Wire:</strong> Regional security reports verify impact across {activeEvent.location}.</span>}
                       {activeWireTab === 'tehran' && <span><strong className="text-blue-700">IRNA Wire:</strong> Official statement issued regarding strategic response near {activeEvent.location}.</span>}
                       {activeWireTab === 'washington' && <span><strong className="text-slate-800">CENTCOM:</strong> Defense bulletin logs strategic deterrence activities in {activeEvent.location}.</span>}
                     </div>

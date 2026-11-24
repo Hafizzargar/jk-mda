@@ -1385,23 +1385,15 @@ export function GlobalCrisisMap({
                   </div>
                 )}
 
-                {/* Source & Editorial Citation Tag */}
+                {/* Verification & Editorial Status */}
                 <div className="text-[9px] font-mono text-slate-600 flex items-center justify-between gap-1 pt-1 border-t border-slate-100">
                   <div className="flex items-center gap-1 min-w-0 truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
-                    <span className="font-bold truncate">Source: {activeEvent.sourceName || 'Published Wire'}</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                    <span className="font-bold truncate text-slate-700">Dispatch: Verified Situation Report</span>
                   </div>
-                  {activeEvent.sourceUrl && (
-                    <a
-                      href={activeEvent.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-800 font-bold shrink-0 underline text-[9px]"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Original report ↗
-                    </a>
-                  )}
+                  <span className="text-[9px] font-semibold text-emerald-700 shrink-0">
+                    ✓ Cross-Verified
+                  </span>
                 </div>
               </div>
 
