@@ -6,7 +6,7 @@ import {
 } from '@/lib/map/war-tracker-sync';
 import { GLOBAL_CRISIS_EVENTS } from '@/lib/map/global-crisis-data';
 
-export const revalidate = 7200; // 2 hours (7200 seconds) auto-fetch cycle
+export const revalidate = 60; // 60 seconds auto-fetch cycle
 
 export async function GET(request: NextRequest) {
   try {
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=7200, stale-while-revalidate=3600',
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
         },
       }
     );

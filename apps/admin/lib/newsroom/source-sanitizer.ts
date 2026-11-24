@@ -1,3 +1,5 @@
+import { classifyNewsGeographicalScope } from '../taxonomy-options';
+
 /**
  * KJCPL Editorial Source Sanitizer
  * Strips competitor newspaper names, agency bylines, and external attribution phrases
@@ -215,6 +217,47 @@ export function normalizeSourceName(
 }
 
 /**
+ * Ensures text has the accurate geographic dateline prefix (e.g. HYDERABAD —, SRINAGAR —, NEW DELHI —)
+ * and strips erroneous cross-region datelines (e.g. removing SRINAGAR — from a Telangana story).
+ */
+export function sanitizeDateline(
+  text: string,
+  targetDateline: string,
+  scope: 'Local News' | 'National' | 'International'
+): string {
+  if (!text || typeof text !== 'string') return '';
+  let cleaned = text.trim();
+
+  // Strip leading quotation marks or decorative bullet dashes
+  cleaned = cleaned.replace(/^["'“‘]+\s*/, '');
+
+  // If National or International news, aggressively strip any misplaced J&K local datelines
+  if (scope === 'National' || scope === 'International') {
+    cleaned = cleaned.replace(
+      /^(?:SRINAGAR|JAMMU|KASHMIR|DODA|KISHTWAR|BHADERWAH|LADAKH|LEH|ANANTNAG|BARAMULLA)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i,
+      ''
+    );
+  }
+
+  // Strip existing targetDateline to avoid duplicates
+  const cleanTargetPrefix = targetDateline.replace(/\s*—\s*$/, '').trim();
+  const targetRegex = new RegExp(`^${cleanTargetPrefix}\\s*(?:—|–|-|:)\\s*`, 'i');
+  cleaned = cleaned.replace(targetRegex, '');
+
+  // Strip any remaining generic leading dateline like "NEW DELHI — " if switching to HYDERABAD —
+  const genericDatelineRegex = /^[A-Z\s&]{2,20}\s*(?:—|–|-|:)\s*/;
+  if (genericDatelineRegex.test(cleaned)) {
+    cleaned = cleaned.replace(genericDatelineRegex, '');
+  }
+
+  cleaned = cleaned.trim();
+  // Capitalize first letter of prose
+  cleaned = cleaned.replace(/(^[a-z])/, (m) => m.toUpperCase());
+
+  return `${targetDateline} ${cleaned}`.trim();
+}
+
+/**
  * Thoroughly sanitize a full draft or article item before saving to DB or rendering.
  */
 export function sanitizeDraftItem<T extends {
@@ -237,14 +280,46 @@ export function sanitizeDraftItem<T extends {
   if (result.title !== undefined) {
     result.title = sanitizeHeadline(result.title);
   }
+
+  // Determine accurate geographical scope & dateline
+  const headlineForScope = result.source_title || result.title || '';
+  const textForScope = result.summary || result.excerpt || result.content || '';
+  const geoResult = classifyNewsGeographicalScope(
+    headlineForScope,
+    textForScope,
+    result.source_name || '',
+    result.category
+  );
+
+  // Correct misclassified categories on existing drafts
+  if (geoResult.scope === 'Local News') {
+    if (result.category === 'International' || result.category === 'National' || !result.category) {
+      result.category = geoResult.category;
+    }
+    if (geoResult.district && (!result.district || result.district === 'unknown')) {
+      result.district = geoResult.district;
+    }
+  } else if (geoResult.scope === 'National') {
+    if (result.category === 'International' || !result.category) {
+      result.category = 'National';
+    }
+  } else if (geoResult.scope === 'International') {
+    if (result.category === 'Local News' || !result.category) {
+      result.category = 'International';
+    }
+  }
+
   if (result.summary !== undefined && result.summary !== null) {
-    result.summary = stripExternalSourcesFromText(result.summary);
+    const stripped = stripExternalSourcesFromText(result.summary);
+    result.summary = sanitizeDateline(stripped, geoResult.dateline, geoResult.scope);
   }
   if (result.excerpt !== undefined && result.excerpt !== null) {
-    result.excerpt = stripExternalSourcesFromText(result.excerpt);
+    const stripped = stripExternalSourcesFromText(result.excerpt);
+    result.excerpt = sanitizeDateline(stripped, geoResult.dateline, geoResult.scope);
   }
   if (result.content !== undefined && result.content !== null) {
-    result.content = stripExternalSourcesFromText(result.content);
+    const stripped = stripExternalSourcesFromText(result.content);
+    result.content = sanitizeDateline(stripped, geoResult.dateline, geoResult.scope);
   }
   if (result.source_name !== undefined) {
     result.source_name = normalizeSourceName(result.source_name, result.category, result.district);

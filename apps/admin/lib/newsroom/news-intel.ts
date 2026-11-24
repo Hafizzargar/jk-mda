@@ -477,40 +477,23 @@ Text: ${snippet || title}`;
 
       if (!parsed) {
         // Fallback journalistic formulation when AI is rate-limited so verified stories are never dropped
-        const dateline = feed.name.includes('Iran')
-          ? 'TEHRAN — '
-          : feed.name.includes('China') || feed.name.includes('SCMP')
-          ? 'BEIJING — '
-          : feed.name.includes('Al Jazeera') || feed.name.includes('BBC')
-          ? 'GLOBAL DESK — '
-          : feed.name.includes('AIR') || feed.name.includes('PIB') || feed.name.includes('DD News')
+        const rawFeedScope = classifyNewsGeographicalScope(title, snippet || '', feed.name);
+        const dateline = rawFeedScope.scope === 'International'
+          ? (feed.name.includes('Iran') ? 'TEHRAN — ' : feed.name.includes('China') || feed.name.includes('SCMP') ? 'BEIJING — ' : 'GLOBAL DESK — ')
+          : rawFeedScope.scope === 'National'
           ? 'NEW DELHI — '
-          : 'SRINAGAR — ';
+          : rawFeedScope.dateline;
 
         const cleanSnippet = (snippet || '').replace(/<[^>]+>/g, '').trim();
         const fallbackSummary = cleanSnippet
-          ? `${dateline}${cleanSnippet}`
-          : `${dateline}${title}. Administrative authorities and local bureaus are reviewing the latest developments.`;
-
-        const isInternationalFeed =
-          feed.name.includes('Al Jazeera') ||
-          feed.name.includes('BBC') ||
-          feed.name.includes('China') ||
-          feed.name.includes('Iran') ||
-          feed.name.includes('World') ||
-          feed.name.includes('Reuters') ||
-          feed.name.includes('Global');
-        const isNationalFeed =
-          feed.name.includes('AIR') ||
-          feed.name.includes('PIB') ||
-          feed.name.includes('DD News') ||
-          feed.name.includes('National');
+          ? `${dateline} ${cleanSnippet.replace(/^(?:SRINAGAR|NEW DELHI|GLOBAL DESK|JAMMU|DODA)[—–\-:]\s*/i, '')}`
+          : `${dateline} ${title}. Administrative authorities and local bureaus are reviewing the latest developments.`;
 
         parsed = {
           headline: title,
           summary: fallbackSummary,
-          category: isInternationalFeed ? 'International' : isNationalFeed ? 'National' : 'Local News',
-          district: null,
+          category: rawFeedScope.category,
+          district: rawFeedScope.district,
           tags: ['breaking', 'news', 'dispatch'],
           claims: [title],
           summary_hi: undefined,

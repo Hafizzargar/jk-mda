@@ -374,8 +374,9 @@ export async function getLiveUkraineWarEvents(): Promise<ConflictEvent[]> {
     const supabase = createServerAnonClient();
     const { data: dbArticles } = await supabase
       .from('articles')
-      .select('id, title, excerpt, published_at, category_id, slug')
+      .select('id, title, excerpt, published_at, category_id, slug, category')
       .eq('status', 'published')
+      .ilike('category', 'International')
       .order('published_at', { ascending: false })
       .limit(10);
 
@@ -477,8 +478,9 @@ export async function getLiveIranConflictEvents(): Promise<IranConflictEvent[]> 
     const supabase = createServerAnonClient();
     const { data: dbArticles } = await supabase
       .from('articles')
-      .select('id, title, excerpt, published_at, category_id, slug')
+      .select('id, title, excerpt, published_at, category_id, slug, category')
       .eq('status', 'published')
+      .ilike('category', 'International')
       .order('published_at', { ascending: false })
       .limit(10);
 
@@ -533,8 +535,12 @@ const WORLD_CRISIS_LOCATIONS: Record<
     theater: GlobalCrisisEvent['theater'];
   }
 > = {
-  // South Asia & Himalayas
-  ladakh: { lat: 34.1526, lng: 77.5771, country: 'India', defaultRegion: 'Eastern Ladakh', theater: 'south-asia' },
+  // South Asia & Himalayas (Strictly military/border flashpoints; excludes domestic courts or civil news)
+  'eastern ladakh': { lat: 34.1526, lng: 77.5771, country: 'India', defaultRegion: 'Eastern Ladakh', theater: 'south-asia' },
+  'lac ladakh': { lat: 34.1526, lng: 77.5771, country: 'India', defaultRegion: 'Eastern Ladakh', theater: 'south-asia' },
+  'ladakh border': { lat: 34.1526, lng: 77.5771, country: 'India', defaultRegion: 'Eastern Ladakh', theater: 'south-asia' },
+  depsang: { lat: 35.2500, lng: 78.0000, country: 'India', defaultRegion: 'Depsang Plains', theater: 'south-asia' },
+  demchok: { lat: 32.7000, lng: 79.4300, country: 'India', defaultRegion: 'Demchok Sector', theater: 'south-asia' },
   galwan: { lat: 34.7570, lng: 78.2320, country: 'India', defaultRegion: 'Galwan Sector', theater: 'south-asia' },
   pangong: { lat: 33.7595, lng: 78.6674, country: 'India', defaultRegion: 'Pangong Tso', theater: 'south-asia' },
   'durand line': { lat: 34.1200, lng: 71.0900, country: 'Pakistan', defaultRegion: 'Durand Line Frontier', theater: 'south-asia' },
@@ -594,7 +600,7 @@ export function geocodeWorldCrisisItem(
   const combined = `${title} ${summary}`.toLowerCase();
 
   // 1. Strict Non-Conflict Exclusion: Reject domestic crime, court bail, cheating cases, civic/local news
-  const isNonWarStory = /\b(bail|court grants|high court|supreme court|trial court|district court|judiciary|advocate|sexual exploitation|sexual intercourse|rape|molestation|cheating case|theft|robbery|scam|fraud|bribery|corruption|traffic accident|bus overturned|hospitalization|exam postponed|school closure|water supply|power cut|jal shakti|pwd|panchayat|bjp leader arrested|passport office|marriage)\b/i.test(combined);
+  const isNonWarStory = /\b(bail|court grants|high court|supreme court|trial court|district court|judiciary|advocate|sexual exploitation|sexual intercourse|rape|molestation|cheating case|theft|robbery|scam|fraud|bribery|corruption|traffic accident|bus overturned|hospitalization|exam postponed|school closure|water supply|power cut|jal shakti|pwd|panchayat|bjp leader arrested|passport office|marriage|phd scholar|bachelor|student union|university|college|board exam)\b/i.test(combined);
   if (isNonWarStory) {
     return null;
   }
@@ -737,8 +743,9 @@ export async function getLiveWorldCrisisEvents(): Promise<GlobalCrisisEvent[]> {
     const supabase = createServerAnonClient();
     const { data: dbArticles } = await supabase
       .from('articles')
-      .select('id, title, excerpt, published_at, category_id, slug')
+      .select('id, title, excerpt, published_at, category_id, slug, category')
       .eq('status', 'published')
+      .ilike('category', 'International')
       .order('published_at', { ascending: false })
       .limit(15);
 

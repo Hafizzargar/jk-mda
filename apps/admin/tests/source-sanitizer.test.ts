@@ -123,3 +123,44 @@ test('AI Body Content: HTML Cleansing & Brand Integrity', () => {
   assert.ok(cleaned.includes('Key Highlights'), 'Key highlights must be preserved');
 });
 
+test('Source Sanitizer: Fixes Telangana dateline from SRINAGAR to HYDERABAD and fixes Kashmir weather category from International to Local News', () => {
+  // 1. Telangana story with erroneous SRINAGAR dateline
+  const telanganaDraft = {
+    source_title: 'Telangana looks to expand stevia cultivation',
+    summary: 'SRINAGAR — Telangana looks to expand stevia cultivation. Administrative authorities and local bureaus are reviewing the latest developments.',
+    source_name: 'KJCPL National Wire',
+    category: 'National',
+  };
+
+  const sanitizedTelangana = sanitizeDraftItem(telanganaDraft);
+  assert.equal(sanitizedTelangana.category, 'National');
+  assert.ok(sanitizedTelangana.summary?.startsWith('HYDERABAD —'), 'Telangana story must have HYDERABAD — dateline, NOT SRINAGAR —');
+  assert.ok(!sanitizedTelangana.summary?.includes('SRINAGAR'), 'Telangana story must not mention SRINAGAR in dateline');
+
+  // 2. Kashmir weather story wrongly tagged as International in DB
+  const weatherDraft = {
+    source_title: 'Kashmir shivers as mercury plunges below freezing, Pahalgam coldest at -4.6°C',
+    summary: 'SRINAGAR — Srinagar, Nov 24: Kashmir continued to reel under intense cold conditions across the Valley, with Pahalgam emerging as coldest.',
+    source_name: 'Greater Kashmir',
+    category: 'International', // wrongly stored in DB
+  };
+
+  const sanitizedWeather = sanitizeDraftItem(weatherDraft);
+  assert.equal(sanitizedWeather.category, 'Local News', 'Kashmir and Pahalgam freezing weather must be classified as Local News, never International');
+  assert.equal(sanitizedWeather.source_name, 'KJCPL Kashmir Desk');
+  assert.ok(sanitizedWeather.summary?.includes('SRINAGAR —') || sanitizedWeather.summary?.includes('PAHALGAM —'));
+
+  // 3. Andhra / YSRCP election story
+  const ysrcpDraft = {
+    source_title: 'YSRCP alleges intimidation of women candidates in local body elections',
+    summary: 'SRINAGAR — Party MLC Varudu Kalyani warns officials against acting in favour of the ruling party in Andhra Pradesh.',
+    source_name: 'The Hindu National',
+    category: 'National',
+  };
+
+  const sanitizedYsrcp = sanitizeDraftItem(ysrcpDraft);
+  assert.equal(sanitizedYsrcp.category, 'National');
+  assert.ok(sanitizedYsrcp.summary?.startsWith('AMARAVATI —'), 'YSRCP/Andhra story must have AMARAVATI — dateline');
+  assert.ok(!sanitizedYsrcp.summary?.includes('SRINAGAR'));
+});
+

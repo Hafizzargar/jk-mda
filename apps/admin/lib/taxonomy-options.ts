@@ -275,7 +275,14 @@ export function classifyNewsGeographicalScope(
   sourceName: string = '',
   hintCategory?: string | null
 ): ScopeClassificationResult {
-  const text = `${title} ${content} ${sourceName}`.toLowerCase();
+  // Strip any hallucinated or legacy leading datelines from content before classification
+  // so an erroneously prepended "SRINAGAR — " does not trick the classifier on a National or International story
+  const cleanedContent = (content || '')
+    .replace(/^["'“‘\s]*(?:SRINAGAR|JAMMU|KASHMIR|DODA|KISHTWAR|BHADERWAH|NEW DELHI|GLOBAL DESK|HYDERABAD|MUMBAI|CHENNAI|AMARAVATI)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i, '')
+    .trim();
+
+  const text = `${title} ${cleanedContent} ${sourceName}`.toLowerCase();
+  const lowerTitle = title.toLowerCase();
   const lowerHint = (hintCategory || '').toLowerCase();
 
   // 1. Check for Civic / Problem keywords in J&K context
@@ -379,6 +386,49 @@ export function classifyNewsGeographicalScope(
     'afghanistan', 'kabul', 'middle east', 'united nations', 'un security council'
   ];
 
+  const intlCityDatelines: { term: string; dateline: string }[] = [
+    { term: 'washington', dateline: 'WASHINGTON —' },
+    { term: 'united states', dateline: 'WASHINGTON —' },
+    { term: 'usa', dateline: 'WASHINGTON —' },
+    { term: 'white house', dateline: 'WASHINGTON —' },
+    { term: 'london', dateline: 'LONDON —' },
+    { term: 'united kingdom', dateline: 'LONDON —' },
+    { term: 'britain', dateline: 'LONDON —' },
+    { term: 'moscow', dateline: 'MOSCOW —' },
+    { term: 'russia', dateline: 'MOSCOW —' },
+    { term: 'kyiv', dateline: 'KYIV —' },
+    { term: 'ukraine', dateline: 'KYIV —' },
+    { term: 'tehran', dateline: 'TEHRAN —' },
+    { term: 'iran', dateline: 'TEHRAN —' },
+    { term: 'beijing', dateline: 'BEIJING —' },
+    { term: 'china', dateline: 'BEIJING —' },
+    { term: 'tokyo', dateline: 'TOKYO —' },
+    { term: 'japan', dateline: 'TOKYO —' },
+    { term: 'paris', dateline: 'PARIS —' },
+    { term: 'france', dateline: 'PARIS —' },
+    { term: 'berlin', dateline: 'BERLIN —' },
+    { term: 'germany', dateline: 'BERLIN —' },
+    { term: 'jerusalem', dateline: 'JERUSALEM —' },
+    { term: 'tel aviv', dateline: 'TEL AVIV —' },
+    { term: 'israel', dateline: 'JERUSALEM —' },
+    { term: 'gaza', dateline: 'GAZA —' },
+    { term: 'beirut', dateline: 'BEIRUT —' },
+    { term: 'lebanon', dateline: 'BEIRUT —' },
+    { term: 'damascus', dateline: 'DAMASCUS —' },
+    { term: 'syria', dateline: 'DAMASCUS —' },
+    { term: 'islamabad', dateline: 'ISLAMABAD —' },
+    { term: 'pakistan', dateline: 'ISLAMABAD —' },
+    { term: 'lahore', dateline: 'LAHORE —' },
+    { term: 'dhaka', dateline: 'DHAKA —' },
+    { term: 'bangladesh', dateline: 'DHAKA —' },
+    { term: 'colombo', dateline: 'COLOMBO —' },
+    { term: 'sri lanka', dateline: 'COLOMBO —' },
+    { term: 'kathmandu', dateline: 'KATHMANDU —' },
+    { term: 'nepal', dateline: 'KATHMANDU —' },
+    { term: 'kabul', dateline: 'KABUL —' },
+    { term: 'afghanistan', dateline: 'KABUL —' },
+  ];
+
   const isIntlSource =
     sourceName.toLowerCase().includes('bbc') ||
     sourceName.toLowerCase().includes('al jazeera') ||
@@ -409,12 +459,83 @@ export function classifyNewsGeographicalScope(
     };
   }
 
-  // 4. National News (India outside J&K)
+  // 4. National News (India outside J&K) with specific state capital & regional city datelines
+  const nationalCityDatelines: { term: string; dateline: string }[] = [
+    { term: 'telangana', dateline: 'HYDERABAD —' },
+    { term: 'hyderabad', dateline: 'HYDERABAD —' },
+    { term: 'secunderabad', dateline: 'HYDERABAD —' },
+    { term: 'brs', dateline: 'HYDERABAD —' },
+    { term: 'andhra pradesh', dateline: 'AMARAVATI —' },
+    { term: 'andhra', dateline: 'AMARAVATI —' },
+    { term: 'amaravati', dateline: 'AMARAVATI —' },
+    { term: 'vijayawada', dateline: 'VIJAYAWADA —' },
+    { term: 'visakhapatnam', dateline: 'VISAKHAPATNAM —' },
+    { term: 'vizag', dateline: 'VISAKHAPATNAM —' },
+    { term: 'tirupati', dateline: 'TIRUPATI —' },
+    { term: 'ttd', dateline: 'TIRUPATI —' },
+    { term: 'ysrcp', dateline: 'AMARAVATI —' },
+    { term: 'tamil nadu', dateline: 'CHENNAI —' },
+    { term: 'chennai', dateline: 'CHENNAI —' },
+    { term: 'karnataka', dateline: 'BENGALURU —' },
+    { term: 'bengaluru', dateline: 'BENGALURU —' },
+    { term: 'bangalore', dateline: 'BENGALURU —' },
+    { term: 'kerala', dateline: 'THIRUVANANTHAPURAM —' },
+    { term: 'thiruvananthapuram', dateline: 'THIRUVANANTHAPURAM —' },
+    { term: 'kochi', dateline: 'KOCHI —' },
+    { term: 'maharashtra', dateline: 'MUMBAI —' },
+    { term: 'mumbai', dateline: 'MUMBAI —' },
+    { term: 'pune', dateline: 'PUNE —' },
+    { term: 'nagpur', dateline: 'NAGPUR —' },
+    { term: 'gujarat', dateline: 'GANDHINAGAR —' },
+    { term: 'ahmedabad', dateline: 'AHMEDABAD —' },
+    { term: 'surat', dateline: 'SURAT —' },
+    { term: 'rajasthan', dateline: 'JAIPUR —' },
+    { term: 'jaipur', dateline: 'JAIPUR —' },
+    { term: 'punjab', dateline: 'CHANDIGARH —' },
+    { term: 'chandigarh', dateline: 'CHANDIGARH —' },
+    { term: 'haryana', dateline: 'CHANDIGARH —' },
+    { term: 'uttar pradesh', dateline: 'LUCKNOW —' },
+    { term: 'lucknow', dateline: 'LUCKNOW —' },
+    { term: 'varanasi', dateline: 'VARANASI —' },
+    { term: 'noida', dateline: 'NOIDA —' },
+    { term: 'ayodhya', dateline: 'AYODHYA —' },
+    { term: 'bihar', dateline: 'PATNA —' },
+    { term: 'patna', dateline: 'PATNA —' },
+    { term: 'west bengal', dateline: 'KOLKATA —' },
+    { term: 'kolkata', dateline: 'KOLKATA —' },
+    { term: 'calcutta', dateline: 'KOLKATA —' },
+    { term: 'odisha', dateline: 'BHUBANESWAR —' },
+    { term: 'bhubaneswar', dateline: 'BHUBANESWAR —' },
+    { term: 'madhya pradesh', dateline: 'BHOPAL —' },
+    { term: 'bhopal', dateline: 'BHOPAL —' },
+    { term: 'indore', dateline: 'INDORE —' },
+    { term: 'assam', dateline: 'GUWAHATI —' },
+    { term: 'guwahati', dateline: 'GUWAHATI —' },
+    { term: 'goa', dateline: 'PANAJI —' },
+    { term: 'panaji', dateline: 'PANAJI —' },
+    { term: 'himachal', dateline: 'SHIMLA —' },
+    { term: 'shimla', dateline: 'SHIMLA —' },
+    { term: 'uttarakhand', dateline: 'DEHRADUN —' },
+    { term: 'dehradun', dateline: 'DEHRADUN —' },
+    { term: 'delhi', dateline: 'NEW DELHI —' },
+    { term: 'new delhi', dateline: 'NEW DELHI —' },
+  ];
+
+  let matchedNationalDateline = 'NEW DELHI —';
+  for (const item of nationalCityDatelines) {
+    const escaped = item.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+    if (regex.test(text)) {
+      matchedNationalDateline = item.dateline;
+      break;
+    }
+  }
+
   return {
     scope: 'National',
     category: 'National',
     district: null,
-    dateline: 'NEW DELHI —',
+    dateline: matchedNationalDateline,
     matchedReason: 'Indian national scope (outside J&K)',
   };
 }
