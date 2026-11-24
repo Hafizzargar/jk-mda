@@ -317,7 +317,27 @@ export async function runNewsIntelCycle(
 
   const autoApprovedCycleBatch: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
 
-  for (const feed of OFFICIAL_NEWS_FEEDS) {
+  // Query disabled wire feeds from site settings to respect user feed removals
+  const { data: pilotSettings } = await sb
+    .from('site_settings')
+    .select('value')
+    .eq('key', 'newsroom_auto_pilot')
+    .maybeSingle();
+
+  const disabledFeeds: string[] = Array.isArray(pilotSettings?.value?.disabled_wire_feeds)
+    ? pilotSettings.value.disabled_wire_feeds
+    : [];
+
+  const customFeeds: any[] = Array.isArray(pilotSettings?.value?.custom_wire_feeds)
+    ? pilotSettings.value.custom_wire_feeds
+    : [];
+
+  const allCandidateFeeds = [...OFFICIAL_NEWS_FEEDS, ...customFeeds];
+  const activeFeeds = allCandidateFeeds.filter(
+    (f) => !disabledFeeds.includes(f.url) && !disabledFeeds.includes(f.name)
+  );
+
+  for (const feed of activeFeeds) {
     if (made >= maxStories) break;
 
     let items: Array<{ title?: string; link?: string; guid?: string; isoDate?: string; pubDate?: string; contentSnippet?: string; content?: string }> = [];
@@ -623,7 +643,7 @@ Text: ${snippet || title}`;
   if (autoApprovedCycleBatch.length > 0) {
     sendBatchAutoApprovedDigestEmail({
       articles: autoApprovedCycleBatch,
-      dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+      dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://jk-mda-admin.vercel.app'}/newsroom/ai-drafts`,
     }).catch((err) => console.warn('[NewsIntel] Batch digest email error:', err));
   }
 

@@ -39,11 +39,11 @@ export interface BatchAutoApprovedDigestParams {
 let cachedTransporter: Transporter | null = null;
 
 function resolveSafeAdminDashboardUrl(providedUrl?: string, path: string = '/newsroom/ai-drafts'): string {
-  if (providedUrl && !providedUrl.includes('admin.kjin.in')) {
+  if (providedUrl && !providedUrl.includes('admin.kjin.in') && !providedUrl.includes('admin.kjcpl.site')) {
     return providedUrl;
   }
   const configured = (process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || '').trim();
-  if (configured && !configured.includes('admin.kjin.in')) {
+  if (configured && !configured.includes('admin.kjin.in') && !configured.includes('admin.kjcpl.site')) {
     return `${configured.replace(/\/+$/, '')}${path}`;
   }
   return `https://jk-mda-admin.vercel.app${path}`;

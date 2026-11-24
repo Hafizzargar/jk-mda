@@ -720,7 +720,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       if (batchAlertItems.length > 0) {
         sendBatchAutoApprovedDigestEmail({
           articles: batchAlertItems,
-          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://jk-mda-admin.vercel.app'}/newsroom/ai-drafts`,
         }).catch((mailErr) => console.warn('[AutoApproveAll] Batch digest email error:', mailErr));
       }
 

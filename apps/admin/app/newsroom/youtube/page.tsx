@@ -289,6 +289,14 @@ export default function YouTubeMonitorPage() {
   const [addCategory, setAddCategory] = useState('Local News');
   const [isAddingChannel, setIsAddingChannel] = useState(false);
   const [wireFeeds, setWireFeeds] = useState<Array<{ name: string; url: string; region?: string; category?: string; status?: string; pollInterval?: string }>>([]);
+  const [deletingWire, setDeletingWire] = useState<string | null>(null);
+  const [hasDisabledWires, setHasDisabledWires] = useState<boolean>(false);
+  const [showAddWireModal, setShowAddWireModal] = useState<boolean>(false);
+  const [newWireName, setNewWireName] = useState<string>('');
+  const [newWireUrl, setNewWireUrl] = useState<string>('');
+  const [newWireRegion, setNewWireRegion] = useState<string>('Jammu & Kashmir');
+  const [newWireCategory, setNewWireCategory] = useState<string>('Regional Wire');
+  const [isAddingWire, setIsAddingWire] = useState<boolean>(false);
 
   const CHANNEL_PRESETS = [
     {
@@ -1337,6 +1345,7 @@ export default function YouTubeMonitorPage() {
         if (Array.isArray(cData.wireFeeds)) {
           setWireFeeds(cData.wireFeeds);
         }
+        setHasDisabledWires(Boolean(cData.hasDisabledWires));
       }
 
       if (videosRes.ok) {
@@ -1584,6 +1593,99 @@ export default function YouTubeMonitorPage() {
       }
     } catch (err) {
       console.error(err);
+    }
+  }
+
+  async function handleDeleteWireFeed(wf: { name: string; url: string }) {
+    if (!window.confirm(`Are you sure you want to remove "${wf.name}" from wire monitoring? It will no longer be polled.`)) {
+      return;
+    }
+    setDeletingWire(wf.url);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch(`/api/newsroom/youtube/channels?wire_url=${encodeURIComponent(wf.url)}&wire_name=${encodeURIComponent(wf.name)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+      });
+
+      if (res.ok) {
+        setWireFeeds((prev) => prev.filter((item) => item.url !== wf.url && item.name !== wf.name));
+        setHasDisabledWires(true);
+        setFeedback({ text: `Wire feed "${wf.name}" removed successfully.`, type: 'success' });
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setFeedback({ text: err.error || 'Failed to remove wire feed.', type: 'error' });
+      }
+    } catch {
+      setFeedback({ text: 'Network error while removing wire feed.', type: 'error' });
+    } finally {
+      setDeletingWire(null);
+    }
+  }
+
+  async function handleRestoreWireFeeds() {
+    if (!window.confirm('Restore all default wire feeds? Any deleted default feeds will become active again.')) {
+      return;
+    }
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/youtube/channels?reset_wires=true', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+      });
+
+      if (res.ok) {
+        setFeedback({ text: 'Default wire feeds restored successfully.', type: 'success' });
+        await loadData();
+      } else {
+        setFeedback({ text: 'Failed to restore default wire feeds.', type: 'error' });
+      }
+    } catch {
+      setFeedback({ text: 'Network error while restoring feeds.', type: 'error' });
+    }
+  }
+
+  async function handleAddCustomWireFeed(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newWireName.trim() || !newWireUrl.trim()) return;
+    setIsAddingWire(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/youtube/channels', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          type: 'wire',
+          name: newWireName.trim(),
+          url: newWireUrl.trim(),
+          region: newWireRegion,
+          category: newWireCategory,
+        }),
+      });
+
+      if (res.ok) {
+        setShowAddWireModal(false);
+        setNewWireName('');
+        setNewWireUrl('');
+        setFeedback({ text: `Wire feed "${newWireName.trim()}" registered successfully.`, type: 'success' });
+        await loadData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setFeedback({ text: err.error || 'Failed to add wire feed.', type: 'error' });
+      }
+    } catch {
+      setFeedback({ text: 'Network error adding wire feed.', type: 'error' });
+    } finally {
+      setIsAddingWire(false);
     }
   }
 
@@ -3524,6 +3626,28 @@ export default function YouTubeMonitorPage() {
                   Autonomous surveillance across verified primary wires, regional newspapers, and global desks.
                 </p>
               </div>
+              <div className="flex items-center gap-2">
+                {hasDisabledWires && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleRestoreWireFeeds}
+                    className="text-xs font-semibold border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                    title="Restore deleted default feeds"
+                  >
+                    ↺ Restore Defaults
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setShowAddWireModal(true)}
+                  className="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  + Add Wire Feed
+                </Button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -3575,18 +3699,147 @@ export default function YouTubeMonitorPage() {
                     <span className="text-slate-500 dark:text-slate-400">
                       ⏱️ Polled every 30m
                     </span>
-                    <a
-                      href={wf.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-cyan-600 dark:text-cyan-400 hover:underline font-semibold"
-                    >
-                      Inspect Feed ↗
-                    </a>
+                    <div className="flex items-center gap-2.5">
+                      <a
+                        href={wf.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-cyan-600 dark:text-cyan-400 hover:underline font-semibold"
+                      >
+                        Inspect Feed ↗
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteWireFeed(wf)}
+                        disabled={deletingWire === wf.url}
+                        className="px-2 py-0.5 rounded text-[10px] font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-900/60 transition-colors flex items-center gap-1 disabled:opacity-50"
+                        title="Remove wire feed from surveillance"
+                      >
+                        {deletingWire === wf.url ? (
+                          <span className="w-3 h-3 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <span>🗑️ Remove</span>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
+
+            {/* Modal: Add Custom Wire Feed */}
+            {showAddWireModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <span>🛰️ Add Custom Wire Feed</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddWireModal(false)}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none"
+                    >
+                      &times;
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleAddCustomWireFeed} className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Wire Name / Source
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={newWireName}
+                        onChange={(e) => setNewWireName(e.target.value)}
+                        placeholder="e.g. Kashmir Reader, Reuters Wire"
+                        className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        RSS / Atom Feed URL
+                      </label>
+                      <input
+                        type="url"
+                        required
+                        value={newWireUrl}
+                        onChange={(e) => setNewWireUrl(e.target.value)}
+                        placeholder="https://example.com/feed.xml"
+                        className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Region
+                        </label>
+                        <select
+                          value={newWireRegion}
+                          onChange={(e) => setNewWireRegion(e.target.value)}
+                          className="w-full text-xs px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                          <option value="Jammu & Kashmir">Jammu & Kashmir</option>
+                          <option value="National">National</option>
+                          <option value="Global Desk">Global Desk</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Category / Desk
+                        </label>
+                        <select
+                          value={newWireCategory}
+                          onChange={(e) => setNewWireCategory(e.target.value)}
+                          className="w-full text-xs px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                          <option value="Regional Wire">Regional Wire</option>
+                          <option value="Valley Daily">Valley Daily</option>
+                          <option value="Jammu Daily">Jammu Daily</option>
+                          <option value="Investigation">Investigation</option>
+                          <option value="Govt Dispatch">Govt Dispatch</option>
+                          <option value="National Desk">National Desk</option>
+                          <option value="International">International</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowAddWireModal(false)}
+                        className="text-xs"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={isAddingWire}
+                        className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1.5"
+                      >
+                        {isAddingWire ? (
+                          <>
+                            <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            <span>Adding...</span>
+                          </>
+                        ) : (
+                          <span>Register Wire Feed</span>
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+          </div>
           </div>
         </div>
       )}
