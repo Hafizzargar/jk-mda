@@ -127,10 +127,15 @@ export function getJournalistByName(name?: string | null): JournalistProfile | n
   return null;
 }
 
-export function resolveAuthorForArticle(district?: string | null, category?: string | null): JournalistProfile {
+export function resolveAuthorForArticle(
+  district?: string | null,
+  category?: string | null,
+  articleSeed?: string
+): JournalistProfile {
   const dist = (district || '').toLowerCase().trim();
   const cat = (category || '').toLowerCase().trim();
 
+  // If a specific district matches an on-ground correspondent, prioritize them
   if (dist === 'doda' || dist === 'bhaderwah') return KJIN_JOURNALISTS['tariq-lone'];
   if (dist === 'kishtwar') return KJIN_JOURNALISTS['farooq-mir'];
   if (dist === 'ramban') return KJIN_JOURNALISTS['altaf-wani'];
@@ -145,10 +150,33 @@ export function resolveAuthorForArticle(district?: string | null, category?: str
   if (['environment', 'health', 'science'].includes(cat)) {
     return KJIN_JOURNALISTS['dr-zahoor-rather'];
   }
-  if (['problems', 'investigation', 'local'].includes(cat)) {
+  if (['problems', 'investigation'].includes(cat)) {
     return KJIN_JOURNALISTS['mushtaq-parra'];
   }
 
-  // Default fallback to Chenab Valley Bureau Chief for regional relevance
+  // Trusted 5-Byline Core Roster across diverse regional bureaus:
+  // 1. Tariq Lone (Chenab Valley Bureau Chief)
+  // 2. Farooq Mir (Senior Field Correspondent, Kishtwar)
+  // 3. Altaf Hussain Wani (Transit & Telemetry Correspondent, Ramban)
+  // 4. Sunita Sharma (Senior Correspondent, Jammu Division)
+  // 5. Mushtaq Parra (Civic Grievances & RTI Investigative Desk)
+  const fiveBylineRoster: JournalistProfile[] = [
+    KJIN_JOURNALISTS['tariq-lone'],
+    KJIN_JOURNALISTS['farooq-mir'],
+    KJIN_JOURNALISTS['altaf-wani'],
+    KJIN_JOURNALISTS['sunita-sharma'],
+    KJIN_JOURNALISTS['mushtaq-parra'],
+  ];
+
+  if (articleSeed) {
+    let hash = 0;
+    for (let i = 0; i < articleSeed.length; i++) {
+      hash = (hash << 5) - hash + articleSeed.charCodeAt(i);
+      hash |= 0;
+    }
+    const index = Math.abs(hash) % fiveBylineRoster.length;
+    return fiveBylineRoster[index];
+  }
+
   return KJIN_JOURNALISTS['tariq-lone'];
 }

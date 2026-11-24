@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { type TelemetrySettings, DEFAULT_TELEMETRY_SETTINGS } from '@/lib/telemetry';
-import { formatArticleDate } from '@/lib/date';
+import { formatArticleDate, formatArticleDateTime } from '@/lib/date';
 import { getOptimizedMediaUrl } from '@/lib/media';
 import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
 import { hasNonLatinScript, ensureEnglishTitle, ensureEnglishText } from '@/lib/sanitize';
@@ -65,7 +65,8 @@ export function ArticleReadingDesk({
   telemetry,
 }: ArticleReadingDeskProps) {
   const activeTelemetry = telemetry || DEFAULT_TELEMETRY_SETTINGS;
-  const journalist = getJournalistByName(article.author_display_name) || resolveAuthorForArticle(article.district, article.category);
+  const articleSeed = article.id || article.title || '';
+  const journalist = getJournalistByName(article.author_display_name) || resolveAuthorForArticle(article.district, article.category, articleSeed);
   const authorName = (article.author_display_name && !article.author_display_name.includes('Bureau') && !article.author_display_name.includes('Desk') && !article.author_display_name.includes('Discovery'))
     ? article.author_display_name
     : journalist.name;
@@ -217,7 +218,7 @@ export function ArticleReadingDesk({
                     <div className="text-slate-500 text-[11px] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                       <span>{journalist.designation}</span>
                       <span>•</span>
-                      <span suppressHydrationWarning>{formatArticleDate(article.published_at)}</span>
+                      <span suppressHydrationWarning>{formatArticleDateTime(article.published_at, articleSeed)}</span>
                       <span>•</span>
                       <span className="text-[#0891B2] font-semibold">{readTimeMinutes} Min Read ({wordCount} Words)</span>
                     </div>
