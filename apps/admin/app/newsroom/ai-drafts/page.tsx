@@ -29,6 +29,7 @@ interface AIDraft {
 
 interface DraftCounts {
   pending: number;
+  auto_approving?: number;
   ready: number;
   approved: number;
   rejected: number;
@@ -82,14 +83,14 @@ function getDraftAiEvaluation(draft: AIDraft): {
 export default function AIDraftsApprovalPage() {
   const router = useRouter();
   const [drafts, setDrafts] = useState<AIDraft[]>([]);
-  const [counts, setCounts] = useState<DraftCounts>({ pending: 0, ready: 0, approved: 0, rejected: 0, total: 0 });
+  const [counts, setCounts] = useState<DraftCounts>({ pending: 0, auto_approving: 0, ready: 0, approved: 0, rejected: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [tableReady, setTableReady] = useState(true);
   const [migrationSql, setMigrationSql] = useState('');
   const [copiedSql, setCopiedSql] = useState(false);
 
-  // Filters & Search (4 Work-Order Tabs: Pending -> Ready -> Approved -> Rejected)
-  const [activeTab, setActiveTab] = useState<'pending' | 'ready' | 'approved' | 'rejected'>('pending');
+  // Filters & Search (Work-Order Tabs: Pending -> Approving in 5m -> Ready -> Approved -> Rejected)
+  const [activeTab, setActiveTab] = useState<'pending' | 'auto_approving' | 'ready' | 'approved' | 'rejected'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
@@ -703,6 +704,10 @@ export default function AIDraftsApprovalPage() {
   const [drawerLang, setDrawerLang] = useState<'en' | 'hi' | 'ur'>('en');
 
   const filteredDrafts = drafts.filter((d) => {
+    if (activeTab === 'auto_approving') {
+      const claims = d.claims;
+      return Boolean(claims && typeof claims === 'object' && !Array.isArray(claims) && claims.auto_approved && claims.scheduled_live_at);
+    }
     if (d.status !== activeTab) return false;
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -906,68 +911,91 @@ export default function AIDraftsApprovalPage() {
         </div>
       )}
 
-      {/* 2. Four Tabs in Work Order */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      {/* 2. Tabs in Work Order */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         {/* Tab 1: Pending AI drafts */}
         <button
           type="button"
           onClick={() => setActiveTab('pending')}
-          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
             activeTab === 'pending'
               ? 'bg-slate-900 border-slate-700 text-white shadow-sm ring-1 ring-slate-600'
               : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
           }`}
         >
-          <span className="text-xs sm:text-sm font-semibold">Pending AI drafts</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+          <span className="text-xs sm:text-sm font-semibold truncate">Pending drafts</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
             {counts.pending}
           </span>
         </button>
 
-        {/* Tab 2: Ready for approval */}
+        {/* Tab 2: Auto-approving (5m countdown) */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('auto_approving')}
+          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
+            activeTab === 'auto_approving'
+              ? 'bg-slate-900 border-amber-500/50 text-white shadow-sm ring-1 ring-amber-500/50'
+              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 truncate">
+            <span className="text-amber-400">⏱️</span>
+            <span className="text-xs sm:text-sm font-semibold truncate">Auto-approving (5m)</span>
+          </div>
+          <span className={`rounded-lg px-2 py-0.5 font-mono text-xs font-bold border shrink-0 ${
+            (counts.auto_approving || 0) > 0
+              ? 'bg-amber-950/80 text-amber-300 border-amber-700/60 animate-pulse'
+              : 'bg-slate-800 text-slate-300 border-slate-700'
+          }`}>
+            {counts.auto_approving || 0}
+          </span>
+        </button>
+
+        {/* Tab 3: Ready for approval */}
         <button
           type="button"
           onClick={() => setActiveTab('ready')}
-          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
             activeTab === 'ready'
               ? 'bg-slate-900 border-cyan-500/50 text-white shadow-sm ring-1 ring-cyan-500/50'
               : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
           }`}
         >
-          <span className="text-xs sm:text-sm font-semibold">Ready for approval</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+          <span className="text-xs sm:text-sm font-semibold truncate">Ready for approval</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
             {counts.ready}
           </span>
         </button>
 
-        {/* Tab 3: Approved */}
+        {/* Tab 4: Approved */}
         <button
           type="button"
           onClick={() => setActiveTab('approved')}
-          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
             activeTab === 'approved'
               ? 'bg-slate-900 border-emerald-500/50 text-white shadow-sm ring-1 ring-emerald-500/50'
               : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
           }`}
         >
-          <span className="text-xs sm:text-sm font-semibold">Approved</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+          <span className="text-xs sm:text-sm font-semibold truncate">Approved</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
             {counts.approved}
           </span>
         </button>
 
-        {/* Tab 4: Rejected */}
+        {/* Tab 5: Rejected */}
         <button
           type="button"
           onClick={() => setActiveTab('rejected')}
-          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer col-span-2 sm:col-span-1 ${
             activeTab === 'rejected'
               ? 'bg-slate-900 border-rose-500/50 text-white shadow-sm ring-1 ring-rose-500/50'
               : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
           }`}
         >
-          <span className="text-xs sm:text-sm font-semibold">Rejected</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+          <span className="text-xs sm:text-sm font-semibold truncate">Rejected</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
             {counts.rejected}
           </span>
         </button>
@@ -977,6 +1005,7 @@ export default function AIDraftsApprovalPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-400">
         <p className="italic">
           {activeTab === 'pending' && 'Free source. Gemini has not touched these yet.'}
+          {activeTab === 'auto_approving' && 'Stories scheduled to publish automatically in 5 minutes. You can cancel or inspect anytime.'}
           {activeTab === 'ready' && 'Converted by Gemini. Ready for your editorial review or approval.'}
           {activeTab === 'approved' && 'Published stories live on website.'}
           {activeTab === 'rejected' && 'Dismissed stories. Can be restored to Ready if needed.'}
@@ -1014,11 +1043,13 @@ export default function AIDraftsApprovalPage() {
         <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-12 text-center text-slate-400 space-y-2">
           <p className="text-2xl">📭</p>
           <p className="text-sm font-semibold text-slate-300">
-            No stories in {activeTab === 'pending' ? 'Pending AI drafts' : activeTab === 'ready' ? 'Ready for approval' : activeTab}
+            No stories in {activeTab === 'pending' ? 'Pending drafts' : activeTab === 'auto_approving' ? 'Auto-approving queue (5m)' : activeTab === 'ready' ? 'Ready for approval' : activeTab}
           </p>
           <p className="text-xs text-slate-500">
             {activeTab === 'pending'
               ? 'New wire stories will arrive automatically or click ••• More to scan wires.'
+              : activeTab === 'auto_approving'
+              ? 'When stories are scheduled for automatic approval, they count down here for 5 minutes before going live.'
               : 'Converted stories will appear here for review.'}
           </p>
         </div>
@@ -1146,6 +1177,27 @@ export default function AIDraftsApprovalPage() {
                         <span>{isConverting ? 'Converting with Gemini...' : 'Convert with Gemini'}</span>
                       </button>
                     )}
+
+                    {activeTab === 'auto_approving' && (() => {
+                      const countdown = getDraftCountdown(draft, currentTime);
+                      return (
+                        <div className="flex items-center gap-2">
+                          <span className="flex items-center gap-1 text-xs font-mono font-bold text-amber-400 bg-amber-950/80 border border-amber-800/80 px-2.5 py-1 rounded-lg">
+                            <span className="inline-block animate-spin text-[11px]">⏱️</span>
+                            <span>{Math.floor(countdown.secondsLeft / 60)}m {countdown.secondsLeft % 60}s</span>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isRejecting}
+                            onClick={() => handleReject(draft.id)}
+                            className="rounded-xl border border-rose-800/80 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 font-semibold px-2.5 py-1 text-xs transition cursor-pointer disabled:opacity-50"
+                            title="Cancel auto-publish"
+                          >
+                            ✕ Cancel
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     {activeTab === 'ready' && (
                       <>

@@ -70,7 +70,13 @@ export async function GET(request: Request) {
     // Test table existence
     let dbQuery = service.from('ai_drafts').select('*', { count: 'exact' });
 
-    if (status !== 'all') {
+    if (status === 'auto_approving') {
+      // Stories scheduled for auto-approval countdown
+      dbQuery = dbQuery.eq('status', 'pending').filter('claims->>auto_approved', 'eq', 'true');
+    } else if (status === 'pending') {
+      // Pending stories not yet scheduled for countdown
+      dbQuery = dbQuery.eq('status', 'pending');
+    } else if (status !== 'all') {
       dbQuery = dbQuery.eq('status', status);
     }
     if (query) {
@@ -96,11 +102,17 @@ export async function GET(request: Request) {
       return Response.json({ error: error.message }, { status: 500 });
     }
 
-    // Get status counts for the 4-stage pipeline: Pending -> Ready -> Approved -> Rejected
+    // Get status counts for the pipeline: Pending -> Auto-Approving (5m) -> Ready -> Approved -> Rejected
     const { count: pendingCount } = await service
       .from('ai_drafts')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'pending');
+
+    const { count: autoApprovingCount } = await service
+      .from('ai_drafts')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending')
+      .filter('claims->>auto_approved', 'eq', 'true');
 
     const { count: readyCount } = await service
       .from('ai_drafts')
@@ -132,6 +144,7 @@ export async function GET(request: Request) {
       drafts: (drafts || []).map((d) => sanitizeDraftItem(d)),
       counts: {
         pending: pendingCount || 0,
+        auto_approving: autoApprovingCount || 0,
         ready: readyCount || 0,
         approved: approvedCount || 0,
         rejected: rejectedCount || 0,
