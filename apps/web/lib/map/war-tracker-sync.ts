@@ -112,6 +112,12 @@ function geocodeUkraineNewsItem(
 ): ConflictEvent | null {
   const combined = `${title} ${summary}`.toLowerCase();
 
+  // Strict Exclusion: Reject domestic crime, court bail, civil cases, everyday non-war news
+  const isNonWarStory = /\b(bail|court grants|high court|supreme court|trial court|district court|judiciary|sexual exploitation|sexual intercourse|rape|molestation|cheating case|theft|robbery|scam|fraud|bribery|corruption|traffic accident|bus overturned|hospitalization|marriage)\b/i.test(combined);
+  if (isNonWarStory) {
+    return null;
+  }
+
   // Search for matching location
   let matchedLocKey: string | null = null;
   for (const locKey of Object.keys(UKRAINE_LOCATIONS)) {
@@ -223,6 +229,12 @@ function geocodeIranNewsItem(
   sourceName: string
 ): IranConflictEvent | null {
   const combined = `${title} ${summary}`.toLowerCase();
+
+  // Strict Exclusion: Reject domestic crime, court bail, civil cases, everyday non-war news
+  const isNonWarStory = /\b(bail|court grants|high court|supreme court|trial court|district court|judiciary|sexual exploitation|sexual intercourse|rape|molestation|cheating case|theft|robbery|scam|fraud|bribery|corruption|traffic accident|bus overturned|hospitalization|marriage)\b/i.test(combined);
+  if (isNonWarStory) {
+    return null;
+  }
 
   let matchedLocKey: string | null = null;
   for (const locKey of Object.keys(IRAN_LOCATIONS)) {
@@ -573,13 +585,25 @@ const WORLD_CRISIS_LOCATIONS: Record<
   'dover strait': { lat: 51.1000, lng: 1.5000, country: 'United Kingdom', defaultRegion: 'English Channel', theater: 'europe' },
 };
 
-function geocodeWorldCrisisItem(
+export function geocodeWorldCrisisItem(
   title: string,
   summary: string,
   pubDate: string,
   link: string
 ): GlobalCrisisEvent | null {
   const combined = `${title} ${summary}`.toLowerCase();
+
+  // 1. Strict Non-Conflict Exclusion: Reject domestic crime, court bail, cheating cases, civic/local news
+  const isNonWarStory = /\b(bail|court grants|high court|supreme court|trial court|district court|judiciary|advocate|sexual exploitation|sexual intercourse|rape|molestation|cheating case|theft|robbery|scam|fraud|bribery|corruption|traffic accident|bus overturned|hospitalization|exam postponed|school closure|water supply|power cut|jal shakti|pwd|panchayat|bjp leader arrested|passport office|marriage)\b/i.test(combined);
+  if (isNonWarStory) {
+    return null;
+  }
+
+  // 2. Mandatory Military/Crisis Terminology: Must genuinely relate to armed conflict or defense
+  const isConflictStory = /\b(war|warfare|strike|airstrike|missile|drone|uav|artillery|shelling|frontline|infantry|troops|military|navy|warship|patrol|lac|loc|ceasefire|disengagement|armed forces|clashes|combat|incursion|air defense|ballistic|blockade|insurgency|militant|terrorist attack|border standoff|peacekeepers|unsc|gaza|hamas|hezbollah|iaea|nuclear)\b/i.test(combined);
+  if (!isConflictStory) {
+    return null;
+  }
 
   // Find matching location
   let matchedKey: string | null = null;

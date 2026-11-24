@@ -4,6 +4,7 @@ import {
   GLOBAL_CRISIS_EVENTS,
   type GlobalCrisisEvent,
 } from '../lib/map/global-crisis-data';
+import { geocodeWorldCrisisItem } from '../lib/map/war-tracker-sync';
 import {
   INDIA_SOVEREIGN_JK_OUTER_COORDS,
   INDIA_SOVEREIGN_JK_POLYGON_COORDS,
@@ -243,6 +244,25 @@ describe('P0: War Tracker Structured Data & Google Search Console Compliance', (
       pageCode.includes("@type': 'Thing'"),
       "War tracker LiveBlogPosting schema must use @type: 'Thing' for conflict topics with description and sameAs"
     );
+  });
+
+  it('strictly rejects non-war civil/criminal legal stories (such as court bail orders) from War Tracker', () => {
+    const legalStory = geocodeWorldCrisisItem(
+      'Jammu Kashmir High Court Grants Bail to PhD Scholar in Sexual Exploitation, Cheating Case',
+      'SRINAGAR: The Jammu Kashmir and Ladakh High Court has granted bail to a 28-year-old PhD scholar accused of sexual intercourse on the false promise of marriage.',
+      '2026-11-24T12:00:00Z',
+      'https://www.kjcpl.site/en/article/phd-scholar-bail'
+    );
+    assert.strictEqual(legalStory, null, 'Court bail/crime story must NOT be geocoded into War Tracker');
+
+    const legitimateWarStory = geocodeWorldCrisisItem(
+      'India-China LAC Troops Complete Coordinated Patrol in Eastern Ladakh',
+      'Military ground commanders confirmed coordinated patrol verification along the Line of Actual Control in Ladakh.',
+      '2026-11-24T12:00:00Z',
+      'https://www.kjcpl.site/en/article/lac-patrol'
+    );
+    assert.ok(legitimateWarStory !== null, 'Legitimate border/defense story must be geocoded');
+    assert.strictEqual(legitimateWarStory?.theater, 'south-asia');
   });
 });
 
