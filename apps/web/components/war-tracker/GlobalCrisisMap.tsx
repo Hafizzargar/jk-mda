@@ -170,6 +170,8 @@ export function GlobalCrisisMap({
     }[]
   >([]);
   const animFrameIdRef = useRef<number | null>(null);
+  const animStartTimeRef = useRef<number>(Date.now());
+  const newsCardRef = useRef<HTMLDivElement | null>(null);
 
   // Mobile HUD fixed dock state ('standard' | 'expanded' | 'hidden')
   const [mobileDockState, setMobileDockState] = useState<'standard' | 'expanded' | 'hidden'>('standard');
@@ -181,17 +183,18 @@ export function GlobalCrisisMap({
     const d = new Date(time);
     const iso = d.toISOString().slice(0, 10);
     const isToday = iso === '2026-11-24';
+    const utcDate = new Date(iso + 'T12:00:00Z');
     return {
       iso,
       timestamp: time,
-      year: d.getFullYear(),
-      month: d.getMonth(),
-      monthName: d.toLocaleDateString('en-GB', { month: 'short' }),
-      fullMonthName: d.toLocaleDateString('en-GB', { month: 'long' }),
-      day: d.getDate(),
-      display: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+      year: utcDate.getUTCFullYear(),
+      month: utcDate.getUTCMonth(),
+      monthName: utcDate.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }),
+      fullMonthName: utcDate.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }),
+      day: utcDate.getUTCDate(),
+      display: utcDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
       isToday,
-      timeDisplay: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' UTC',
+      timeDisplay: `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`,
     };
   }, [sliderVal]);
 
@@ -232,6 +235,34 @@ export function GlobalCrisisMap({
   // Autonomous 2-Hour Live Feed Poller (Runs on mount, then automatically fetches every 2 hours)
   const TWO_HOURS_MS = 2 * 60 * 60 * 1000; // 2 hours = 7,200,000 ms
   const [eventsList, setEventsList] = useState<GlobalCrisisEvent[]>(GLOBAL_CRISIS_EVENTS);
+  const eventsListRef = useRef<GlobalCrisisEvent[]>(eventsList);
+  useEffect(() => {
+    eventsListRef.current = eventsList;
+  }, [eventsList]);
+
+  // Click outside of news popup to dismiss it immediately
+  useEffect(() => {
+    const handleDocumentClick = (e: MouseEvent | TouchEvent) => {
+      if (!selectedEventId) return;
+      const target = e.target as HTMLElement | null;
+      if (newsCardRef.current && newsCardRef.current.contains(target)) {
+        return;
+      }
+      if (
+        target?.closest('.group.cursor-pointer') ||
+        target?.closest('button') ||
+        target?.closest('input') ||
+        target?.closest('.maplibregl-canvas')
+      ) {
+        return;
+      }
+      setSelectedEventId(null);
+    };
+
+    document.addEventListener('pointerdown', handleDocumentClick);
+    return () => document.removeEventListener('pointerdown', handleDocumentClick);
+  }, [selectedEventId]);
+
   const [lastSyncedTime, setLastSyncedTime] = useState<string>('Just now');
   const [isAutoSyncing, setIsAutoSyncing] = useState<boolean>(false);
 
@@ -477,7 +508,7 @@ export function GlobalCrisisMap({
         if (!map.getSource('trajectories')) {
           map.addSource('trajectories', {
             type: 'geojson',
-            data: getTrajectoriesGeoJSON(),
+            data: getTrajectoriesGeoJSON(selectedDateFilter),
           });
 
           map.addLayer({
@@ -503,6 +534,130 @@ export function GlobalCrisisMap({
             },
           });
         }
+
+        // Interactive Line & Frontline Click & Hover Handlers
+        const interactiveLayers = [
+          'frontlines-core',
+          'frontlines-glow',
+          'frontlines-polygons',
+          'trajectories-core',
+          'trajectories-glow',
+        ];
+
+        interactiveLayers.forEach((layerId) => {
+          if (!map.getLayer(layerId)) return;
+
+          map.on('mouseenter', layerId, () => {
+            map.getCanvas().style.cursor = 'pointer';
+          });
+          map.on('mouseleave', layerId, () => {
+            map.getCanvas().style.cursor = '';
+          });
+
+          map.on('click', layerId, (e) => {
+            if (!e.features || e.features.length === 0) return;
+            const feat = e.features[0];
+            const featId = feat.properties?.id;
+            const list = eventsListRef.current || GLOBAL_CRISIS_EVENTS;
+
+            // 1. Trajectory Line Click
+            const traj = STRIKE_TRAJECTORIES.find((t) => t.id === featId);
+            if (traj) {
+              let matchedEv = list.find((item) => item.id === traj.associatedEventId);
+              if (!matchedEv) {
+                matchedEv = list.find(
+                  (item) =>
+                    Math.abs(item.coordinates[0] - traj.targetCoords[0]) < 1.5 &&
+                    Math.abs(item.coordinates[1] - traj.targetCoords[1]) < 1.5
+                );
+              }
+              if (!matchedEv) {
+                matchedEv = list.find(
+                  (item) =>
+                    Math.abs(item.coordinates[0] - traj.originCoords[0]) < 1.5 &&
+                    Math.abs(item.coordinates[1] - traj.originCoords[1]) < 1.5
+                );
+              }
+              if (matchedEv) {
+                setSelectedEventId(matchedEv.id);
+              }
+              setShowTrajectories(true);
+              animStartTimeRef.current = Date.now();
+
+              const minLng = Math.min(traj.originCoords[0], traj.targetCoords[0]);
+              const maxLng = Math.max(traj.originCoords[0], traj.targetCoords[0]);
+              const minLat = Math.min(traj.originCoords[1], traj.targetCoords[1]);
+              const maxLat = Math.max(traj.originCoords[1], traj.targetCoords[1]);
+              map.fitBounds(
+                [
+                  [minLng, minLat],
+                  [maxLng, maxLat],
+                ],
+                { padding: 65, maxZoom: 4.5, speed: 0.85 }
+              );
+              return;
+            }
+
+            // 2. Frontline Line Click
+            const FRONTLINE_EVENT_MAP: Record<string, string> = {
+              'front-donbas': 'gc-2026-11-24-pokrovsk-donbas-fortified-salient',
+              'front-kursk': 'gc-2026-11-24-kursk-border-salient-artillery-clashes',
+              'front-lac-ladakh': 'gc-2026-11-24-lac-eastern-ladakh-winter-patrol',
+              'front-durand-line': 'gc-2026-11-24-pak-afghan-torkham-border-alert',
+              'front-taiwan': 'gc-2026-11-24-taiwan-strait-naval-task-group',
+              'front-hormuz': 'gc-2026-11-24-red-sea-bab-el-mandeb-drone-intercept',
+              'front-sudan-darfur': 'gc-2026-11-23-sudan-el-fasher-standoff',
+              'front-drc-kivu': 'gc-2026-11-22-drc-kivu-m23-offensive',
+              'front-korean-dmz': 'gc-2026-11-21-korean-dmz-gps-jamming',
+            };
+
+            const targetId = featId ? FRONTLINE_EVENT_MAP[featId] : undefined;
+            let matchedEv = targetId ? list.find((item) => item.id === targetId) : null;
+
+            if (!matchedEv) {
+              const clickLng = e.lngLat.lng;
+              const clickLat = e.lngLat.lat;
+              let closestDist = Infinity;
+              let closestEv: GlobalCrisisEvent | null = null;
+              for (const item of list) {
+                const dLng = item.coordinates[0] - clickLng;
+                const dLat = item.coordinates[1] - clickLat;
+                const dist = dLng * dLng + dLat * dLat;
+                if (dist < closestDist) {
+                  closestDist = dist;
+                  closestEv = item;
+                }
+              }
+              if (closestDist < 25 && closestEv) {
+                matchedEv = closestEv;
+              }
+            }
+
+            if (matchedEv) {
+              setSelectedEventId(matchedEv.id);
+              setShowTrajectories(true);
+              animStartTimeRef.current = Date.now();
+              const currentZ = map.getZoom();
+              const targetZoom = currentZ < 2.5 ? 3.0 : Math.min(currentZ, 4.2);
+              map.flyTo({
+                center: [e.lngLat.lng, e.lngLat.lat],
+                zoom: targetZoom,
+                speed: 0.8,
+              });
+            }
+          });
+        });
+
+        // Click outside on map closes the news popup
+        map.on('click', (e) => {
+          const lineFeatures = map.queryRenderedFeatures(e.point, {
+            layers: interactiveLayers.filter((l) => map.getLayer(l)),
+          });
+          if (lineFeatures && lineFeatures.length > 0) {
+            return;
+          }
+          setSelectedEventId(null);
+        });
       } catch (err) {
         console.warn('GeoJSON layers notice:', err);
       }
@@ -596,6 +751,20 @@ export function GlobalCrisisMap({
     }
   }, [showTrajectories, mapLoaded]);
 
+  // Update Trajectory GeoJSON layer data dynamically when selected date changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+    try {
+      const source = map.getSource('trajectories') as maplibregl.GeoJSONSource | undefined;
+      if (source) {
+        source.setData(getTrajectoriesGeoJSON(selectedDateFilter));
+      }
+    } catch {
+      // style may be reloading
+    }
+  }, [selectedDateFilter, mapLoaded]);
+
   // Animation Loop for Flying Missiles, Drones & Detonations (Sequential & Uncluttered)
   useEffect(() => {
     const map = mapRef.current;
@@ -613,23 +782,34 @@ export function GlobalCrisisMap({
     });
     trajectoryMarkersRef.current = [];
 
-    // Filter trajectories by active theater or selected event so the map is never cluttered
+    // Filter trajectories strictly by selected date so only active day's flights show
     let relevantTrajectories = STRIKE_TRAJECTORIES;
+    if (selectedDateFilter !== 'all') {
+      const byDate = STRIKE_TRAJECTORIES.filter((t) => !t.date || t.date === selectedDateFilter);
+      if (byDate.length > 0) relevantTrajectories = byDate;
+    }
+
     if (selectedEventId) {
-      const matched = STRIKE_TRAJECTORIES.filter(
+      const matched = relevantTrajectories.filter(
         (t) =>
           t.associatedEventId === selectedEventId ||
           (activeEvent &&
-            Math.abs(t.targetCoords[0] - activeEvent.coordinates[0]) < 0.3 &&
-            Math.abs(t.targetCoords[1] - activeEvent.coordinates[1]) < 0.3)
+            Math.abs(t.targetCoords[0] - activeEvent.coordinates[0]) < 0.35 &&
+            Math.abs(t.targetCoords[1] - activeEvent.coordinates[1]) < 0.35)
       );
-      if (matched.length > 0) relevantTrajectories = matched;
+      if (matched.length > 0) {
+        // Put the matched trajectory at the front of sequence
+        relevantTrajectories = [...matched, ...relevantTrajectories.filter((t) => !matched.includes(t))];
+      }
     } else if (activeTheaterPreset === 'ukraine') {
-      relevantTrajectories = STRIKE_TRAJECTORIES.filter((t) => t.targetCountry === 'Ukraine' || t.originCountry === 'Ukraine');
+      const ukr = relevantTrajectories.filter((t) => t.targetCountry.includes('Ukraine') || t.originCountry.includes('Ukraine') || t.originCountry.includes('Russian'));
+      if (ukr.length > 0) relevantTrajectories = ukr;
     } else if (activeTheaterPreset === 'middle-east') {
-      relevantTrajectories = STRIKE_TRAJECTORIES.filter((t) => t.originCountry.includes('Iran') || t.targetCountry === 'Israel');
+      const me = relevantTrajectories.filter((t) => t.originCountry.includes('Iran') || t.targetCountry.includes('Israel') || t.targetCountry.includes('Lebanon'));
+      if (me.length > 0) relevantTrajectories = me;
     } else if (activeTheaterPreset === 'red-sea') {
-      relevantTrajectories = STRIKE_TRAJECTORIES.filter((t) => t.targetCountry.includes('International') || t.originCountry.includes('Yemen'));
+      const rs = relevantTrajectories.filter((t) => t.targetCountry.includes('International') || t.originCountry.includes('Yemen'));
+      if (rs.length > 0) relevantTrajectories = rs;
     }
 
     if (relevantTrajectories.length === 0) relevantTrajectories = STRIKE_TRAJECTORIES;
@@ -693,9 +873,10 @@ export function GlobalCrisisMap({
       const count = trajectoryMarkersRef.current.length;
       if (count === 0) return;
 
-      // Determine which trajectory is active in the sequence
-      const activeIdx = Math.floor(now / STRIKE_CYCLE_DURATION) % count;
-      const elapsedInCycle = now % STRIKE_CYCLE_DURATION;
+      // Start flight at t=0 when line is clicked or replay is triggered
+      const elapsed = Math.max(0, now - animStartTimeRef.current);
+      const activeIdx = Math.floor(elapsed / STRIKE_CYCLE_DURATION) % count;
+      const elapsedInCycle = elapsed % STRIKE_CYCLE_DURATION;
       const cycleProgress = elapsedInCycle / STRIKE_CYCLE_DURATION;
 
       trajectoryMarkersRef.current.forEach((item, idx) => {
@@ -791,7 +972,7 @@ export function GlobalCrisisMap({
       });
       trajectoryMarkersRef.current = [];
     };
-  }, [mapLoaded, showTrajectories, selectedEventId, activeTheaterPreset, activeEvent]);
+  }, [mapLoaded, showTrajectories, selectedEventId, activeTheaterPreset, activeEvent, selectedDateFilter]);
 
   // Fly Camera to Preset Theater
   const flyToTheater = useCallback(
@@ -1336,23 +1517,23 @@ export function GlobalCrisisMap({
             style={{ minHeight: '100%', background: '#e2e8f0' }}
           />
 
-          {/* COMPACT & MINIMALIST INCIDENT CARD */}
+          {/* COMPACT & MINIMALIST INCIDENT CARD (Sleek Tactical Dossier, click outside to close) */}
           {activeEvent && (
-            <div className="absolute top-2.5 right-2.5 z-30 w-[260px] sm:w-[285px] max-w-[calc(100%-20px)] max-h-[310px] flex flex-col bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-xl overflow-hidden animate-in fade-in slide-in-from-right duration-150 text-xs">
+            <div
+              ref={newsCardRef}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-2 right-2 z-30 w-[225px] sm:w-[250px] max-w-[calc(100%-20px)] max-h-[195px] flex flex-col bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-xs"
+            >
               {/* Header: Category Badge & Close Button */}
-              <div className="px-2.5 py-1.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/80">
+              <div className="px-2 py-1 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/80">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase text-white shadow-2xs"
+                    className="px-1.5 py-0.2 rounded text-[8.5px] font-black uppercase text-white shadow-2xs"
                     style={{ backgroundColor: CATEGORY_META[activeEvent.category]?.color || '#dc2626' }}
                   >
-                    {activeEvent.category === 'ship'
-                      ? '🚢 SHIP'
-                      : activeEvent.category === 'plane'
-                      ? '✈️ PLANE'
-                      : activeEvent.category.toUpperCase()}
+                    {activeEvent.category.toUpperCase()}
                   </span>
-                  <span className="text-[9.5px] font-mono font-bold text-slate-500 truncate">
+                  <span className="text-[9px] font-mono font-bold text-slate-500 truncate">
                     {activeEvent.formattedDate}
                   </span>
                 </div>
@@ -1360,20 +1541,20 @@ export function GlobalCrisisMap({
                 <button
                   type="button"
                   onClick={() => setSelectedEventId(null)}
-                  className="w-5 h-5 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-200 transition cursor-pointer text-xs font-bold"
-                  title="Close details"
+                  className="w-4 h-4 rounded flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-200 transition text-[10px] font-bold cursor-pointer"
+                  title="Close details (or tap outside)"
                 >
                   ✕
                 </button>
               </div>
 
               {/* Scrollable Tactical Details */}
-              <div className="p-2.5 overflow-y-auto space-y-1.5 custom-scrollbar text-[11px] leading-relaxed">
+              <div className="p-2 overflow-y-auto space-y-1 custom-scrollbar text-[10px] leading-snug">
                 <div>
-                  <h3 className="font-extrabold text-slate-900 text-[11.5px] leading-snug">
+                  <h3 className="font-extrabold text-slate-900 text-[11px] leading-tight line-clamp-2">
                     {activeEvent.title}
                   </h3>
-                  <div className="text-[9.5px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
+                  <div className="text-[9px] text-slate-500 font-medium truncate flex items-center gap-1 mt-0.5">
                     <span>📍</span>
                     <span className="truncate">
                       {activeEvent.location}, {activeEvent.country}
@@ -1381,117 +1562,65 @@ export function GlobalCrisisMap({
                   </div>
                 </div>
 
-                {/* From Country ➔ To Country Corridor */}
-                {(activeEvent.fromCountry || activeEvent.toCountry) && (
-                  <div className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200/80 text-[10px] font-bold text-slate-800 flex items-center justify-between">
-                    <span className="text-slate-500 font-semibold text-[9px]">Corridor:</span>
-                    <div className="flex items-center gap-1 font-bold">
-                      <span>{activeEvent.fromCountry || activeEvent.country}</span>
-                      <span className="text-rose-600 font-black">➔</span>
-                      <span>{activeEvent.toCountry || activeEvent.country}</span>
-                    </div>
-                  </div>
-                )}
+                <div className="flex items-center flex-wrap gap-1">
+                  {(activeEvent.fromCountry || activeEvent.toCountry) && (
+                    <span className="px-1 py-0.2 rounded bg-slate-100 text-[8.5px] font-mono text-slate-700 font-bold truncate">
+                      {activeEvent.fromCountry || activeEvent.country} ➔ {activeEvent.toCountry || activeEvent.country}
+                    </span>
+                  )}
+                  {(activeEvent.casualties || activeEvent.casualtiesOrDamage) && (
+                    <span className="px-1 py-0.2 rounded bg-rose-50 border border-rose-200/80 text-[8.5px] text-rose-800 font-bold">
+                      💀 {activeEvent.casualties || activeEvent.casualtiesOrDamage}
+                    </span>
+                  )}
+                </div>
 
-                {/* Who Fired & Target Struck */}
-                {(activeEvent.whoFired || activeEvent.target) && (
-                  <div className="text-[10px] bg-slate-50 p-1.5 rounded border border-slate-100 space-y-0.5">
-                    {activeEvent.whoFired && (
-                      <div className="flex items-start gap-1">
-                        <span className="font-bold text-slate-600 shrink-0">Initiator:</span>
-                        <span className="text-slate-900 font-semibold truncate">{activeEvent.whoFired}</span>
-                      </div>
-                    )}
-                    {activeEvent.target && (
-                      <div className="flex items-start gap-1">
-                        <span className="font-bold text-slate-600 shrink-0">Target:</span>
-                        <span className="text-slate-900 font-semibold truncate">{activeEvent.target}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Casualties / Losses */}
-                {(activeEvent.casualties || activeEvent.casualtiesOrDamage) && (
-                  <div className="p-1.5 rounded bg-rose-50 border border-rose-200/80 text-[10px] text-rose-900 font-medium">
-                    <span className="font-black text-rose-950 uppercase tracking-wider text-[9px] mr-1">💀 Casualties:</span>
-                    <span>{activeEvent.casualties || activeEvent.casualtiesOrDamage}</span>
-                  </div>
-                )}
-
-                {/* Summary */}
-                <div className="text-slate-700 text-[10.5px] leading-snug">
+                <p className="text-slate-600 text-[9.5px] line-clamp-3 leading-snug">
                   {activeEvent.description}
-                </div>
-
-                {/* Weapons / Assets Used */}
-                {activeEvent.weaponsOrMagnitude && (
-                  <div className="text-[9.5px] text-slate-600 font-mono bg-slate-50 p-1 rounded border border-slate-100 truncate">
-                    <span className="font-bold text-slate-800">Assets: </span>
-                    {activeEvent.weaponsOrMagnitude}
-                  </div>
-                )}
-
-                {/* Verification & Editorial Status */}
-                <div className="text-[9px] font-mono text-slate-600 flex items-center justify-between gap-1 pt-1 border-t border-slate-100">
-                  <div className="flex items-center gap-1 min-w-0 truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span className="font-bold truncate text-slate-700">Dispatch: Verified Situation Report</span>
-                  </div>
-                  <span className="text-[9px] font-semibold text-emerald-700 shrink-0">
-                    ✓ Cross-Verified
-                  </span>
-                </div>
+                </p>
               </div>
 
-              {/* Compact Footer Action */}
-              <div className="p-1.5 border-t border-slate-100 bg-slate-50/60 flex items-center gap-1 shrink-0">
-                {(() => {
-                  const traj = STRIKE_TRAJECTORIES.find(
-                    (t) =>
-                      t.associatedEventId === activeEvent.id ||
-                      (Math.abs(t.targetCoords[0] - activeEvent.coordinates[0]) < 0.25 &&
-                        Math.abs(t.targetCoords[1] - activeEvent.coordinates[1]) < 0.25)
-                  );
-                  if (traj) {
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowTrajectories(true);
-                          const minLng = Math.min(traj.originCoords[0], traj.targetCoords[0]);
-                          const maxLng = Math.max(traj.originCoords[0], traj.targetCoords[0]);
-                          const minLat = Math.min(traj.originCoords[1], traj.targetCoords[1]);
-                          const maxLat = Math.max(traj.originCoords[1], traj.targetCoords[1]);
-                          mapRef.current?.fitBounds(
-                            [
-                              [minLng, minLat],
-                              [maxLng, maxLat],
-                            ],
-                            { padding: 50, maxZoom: 3.5, speed: 0.8 }
-                          );
-                        }}
-                        className="flex-1 py-1 px-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[9.5px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer"
-                      >
-                        <span>🚀 Replay</span>
-                      </button>
-                    );
-                  }
-                  return null;
-                })()}
-
+              {/* Compact Action Buttons */}
+              <div className="px-2 py-1 border-t border-slate-100 bg-slate-50/70 flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
-                    const currentZ = mapRef.current?.getZoom() ?? 1.5;
-                    const targetZoom = currentZ < 2.0 ? 2.3 : Math.min(currentZ, 2.8);
+                    setShowTrajectories(true);
+                    animStartTimeRef.current = Date.now();
+                    const traj = STRIKE_TRAJECTORIES.find(
+                      (t) =>
+                        t.associatedEventId === activeEvent.id ||
+                        (Math.abs(t.targetCoords[0] - activeEvent.coordinates[0]) < 0.35 &&
+                          Math.abs(t.targetCoords[1] - activeEvent.coordinates[1]) < 0.35)
+                    );
+                    if (traj) {
+                      const minLng = Math.min(traj.originCoords[0], traj.targetCoords[0]);
+                      const maxLng = Math.max(traj.originCoords[0], traj.targetCoords[0]);
+                      const minLat = Math.min(traj.originCoords[1], traj.targetCoords[1]);
+                      const maxLat = Math.max(traj.originCoords[1], traj.targetCoords[1]);
+                      mapRef.current?.fitBounds(
+                        [
+                          [minLng, minLat],
+                          [maxLng, maxLat],
+                        ],
+                        { padding: 45, maxZoom: 4.5, speed: 0.8 }
+                      );
+                    }
+                  }}
+                  className="flex-1 py-0.5 px-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[8.5px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <span>🚀 Replay</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     mapRef.current?.flyTo({
                       center: activeEvent.coordinates,
-                      zoom: targetZoom,
+                      zoom: 3.2,
                       speed: 0.8,
                     });
                   }}
-                  className="flex-1 py-1 px-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-white text-[9.5px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                  className="flex-1 py-0.5 px-1 rounded bg-slate-800 hover:bg-slate-700 text-white text-[8.5px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <span>🎯 Center</span>
                 </button>
