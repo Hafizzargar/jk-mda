@@ -193,3 +193,56 @@ describe('P0: Survey of India Sovereign Boundary Legal Compliance', () => {
     assert.strictEqual(ring[0][1], ring[ring.length - 1][1]);
   });
 });
+
+describe('P0: War Tracker Structured Data & Google Search Console Compliance', () => {
+  it('ensures Dataset schema contains required license and accessibility properties', async () => {
+    // Read the war-tracker page file directly to verify schema constants
+    const fs = await import('fs');
+    const path = await import('path');
+    const candidates = [
+      path.resolve(process.cwd(), 'app/[lang]/war-tracker/page.tsx'),
+      path.resolve(process.cwd(), 'apps/web/app/[lang]/war-tracker/page.tsx'),
+    ];
+    const targetPath = candidates.find((p) => fs.existsSync(p)) || candidates[0];
+    const pageCode = fs.readFileSync(targetPath, 'utf8');
+
+    // 1. Must define license URL (resolves Google Search Console "Missing field 'license'" error)
+    assert.ok(
+      pageCode.includes("license: 'https://creativecommons.org/licenses/by/4.0/'"),
+      "datasetSchema must specify valid Creative Commons license URL to satisfy Google Search Console Dataset validation"
+    );
+
+    // 2. Must define isAccessibleForFree: true
+    assert.ok(
+      pageCode.includes('isAccessibleForFree: true'),
+      "datasetSchema must specify isAccessibleForFree: true"
+    );
+
+    // 3. Must specify creator and publisher
+    assert.ok(pageCode.includes('publisher:'), "datasetSchema must specify publisher");
+  });
+
+  it('ensures LiveBlogPosting does NOT declare armed conflicts as Event type to prevent Google Search Console Events issues', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const candidates = [
+      path.resolve(process.cwd(), 'app/[lang]/war-tracker/page.tsx'),
+      path.resolve(process.cwd(), 'apps/web/app/[lang]/war-tracker/page.tsx'),
+    ];
+    const targetPath = candidates.find((p) => fs.existsSync(p)) || candidates[0];
+    const pageCode = fs.readFileSync(targetPath, 'utf8');
+
+    // Geopolitical armed conflicts must be annotated as '@type': 'Thing' rather than '@type': 'Event'
+    // This avoids Google Search Console flagging missing offers, performer, organizer, and eventStatus.
+    assert.ok(
+      !pageCode.includes("@type': 'Event'") && !pageCode.includes('@type": "Event"'),
+      "War tracker LiveBlogPosting schema must not use @type: 'Event' for armed conflicts, preventing Search Console Events warnings"
+    );
+
+    assert.ok(
+      pageCode.includes("@type': 'Thing'"),
+      "War tracker LiveBlogPosting schema must use @type: 'Thing' for conflict topics with description and sameAs"
+    );
+  });
+});
+

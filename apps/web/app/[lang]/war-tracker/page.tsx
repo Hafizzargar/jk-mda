@@ -150,22 +150,18 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
     },
     about: [
       {
-        '@type': 'Event',
+        '@type': 'Thing',
         name: 'Russia–Ukraine Armed Conflict',
-        startDate: '2022-02-24',
-        location: {
-          '@type': 'Place',
-          name: 'Eastern Europe / Ukraine',
-        },
+        description:
+          'Continuous tracking of military engagements, frontline shifts, and airspace security developments across Eastern Europe.',
+        sameAs: 'https://en.wikipedia.org/wiki/Russo-Ukrainian_War',
       },
       {
-        '@type': 'Event',
+        '@type': 'Thing',
         name: 'Middle East & Red Sea Maritime Conflict',
-        startDate: '2023-10-07',
-        location: {
-          '@type': 'Place',
-          name: 'Middle East / Red Sea',
-        },
+        description:
+          'Real-time monitoring of missile launches, drone intercepts, and maritime transit security across the Middle East and Red Sea corridor.',
+        sameAs: 'https://en.wikipedia.org/wiki/Red_Sea_crisis',
       },
     ],
   };
@@ -178,6 +174,8 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
     description:
       'Geocoded geographic dataset of active frontlines, verified strike locations, and maritime transit reports reviewed by KJCPL editors from public wire reporting.',
     url: `${SITE_URL}/${lang}/war-tracker`,
+    license: 'https://creativecommons.org/licenses/by/4.0/',
+    isAccessibleForFree: true,
     keywords: [
       'war tracker',
       'world war map',
@@ -188,6 +186,12 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
     creator: {
       '@type': 'Organization',
       name: brandName,
+      url: SITE_URL,
+    },
+    publisher: {
+      '@type': 'NewsMediaOrganization',
+      name: brandName,
+      url: SITE_URL,
     },
     spatialCoverage: {
       '@type': 'Place',
