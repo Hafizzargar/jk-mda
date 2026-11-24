@@ -136,8 +136,8 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
     headline: 'Live Global War Tracker & World Conflict Monitor',
     description:
       'Curated continuous tracking of armed conflicts, frontline engagements, and major international security developments compiled from published news agency dispatches and official briefings.',
-    coverageStartTime: '2026-11-19T00:00:00Z',
-    coverageEndTime: '2026-11-23T23:59:59Z',
+    coverageStartTime: '2026-11-20T00:00:00Z',
+    coverageEndTime: '2026-11-24T23:59:59Z',
     url: `${SITE_URL}/${lang}/war-tracker`,
     publisher: {
       '@type': 'NewsMediaOrganization',
@@ -193,7 +193,7 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
       '@type': 'Place',
       name: 'Global',
     },
-    temporalCoverage: '2026-11-19/2026-11-23',
+    temporalCoverage: '2026-11-20/2026-11-24',
   };
 
   // 3. BreadcrumbList Schema for Google Search snippet hierarchy

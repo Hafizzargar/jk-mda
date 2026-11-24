@@ -13,14 +13,14 @@ import {
 } from '../lib/developer-support';
 
 test('P1: Developer & Technical Support — Defaults & Structure', () => {
-  assert.equal(DEFAULT_DEVELOPER_SUPPORT.show_developer_section, true);
+  assert.equal(DEFAULT_DEVELOPER_SUPPORT.show_developer_section, false);
   assert.equal(DEFAULT_DEVELOPER_SUPPORT.developer_name, 'KJCPL Development Team');
   assert.equal(DEFAULT_DEVELOPER_SUPPORT.developer_website, 'https://kjcpl.site');
   assert.equal(DEFAULT_DEVELOPER_SUPPORT.support_email, 'h26412301@gmail.com');
-  assert.equal(DEFAULT_DEVELOPER_SUPPORT.show_mail_us, true);
+  assert.equal(DEFAULT_DEVELOPER_SUPPORT.show_mail_us, false);
   assert.equal(DEFAULT_DEVELOPER_SUPPORT.show_call_us, false);
   assert.equal(DEFAULT_DEVELOPER_SUPPORT.footer_position, 'bottom');
-  assert.equal(DEFAULT_DEVELOPER_SUPPORT.show_on_mobile, true);
+  assert.equal(DEFAULT_DEVELOPER_SUPPORT.show_on_mobile, false);
 });
 
 test('P1: Developer & Technical Support — Field Validation Helpers', () => {
@@ -68,8 +68,8 @@ test('P1: Developer & Technical Support — Sanitization & URL Security', () => 
   assert.equal(sanitized.support_email, '', 'Invalid email sanitized to empty');
   assert.equal(sanitized.support_phone, '+91 9999999999');
   assert.equal(sanitized.footer_position, 'subfooter');
-  assert.equal(sanitized.show_developer_section, true, 'Default preserved');
-  assert.equal(sanitized.show_on_mobile, true, 'Default preserved');
+  assert.equal(sanitized.show_developer_section, false, 'Default disabled preserved');
+  assert.equal(sanitized.show_on_mobile, true, 'Default true preserved');
 });
 
 test('P1: Developer & Technical Support — Footer Position Fallback', () => {

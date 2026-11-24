@@ -12,16 +12,16 @@ export interface DeveloperSupportSettings {
 }
 
 export const DEFAULT_DEVELOPER_SUPPORT: DeveloperSupportSettings = {
-  show_developer_section: true,
+  show_developer_section: false,
   developer_name: 'KJCPL Development Team',
   developer_description: 'Website design, development, technology infrastructure and maintenance.',
   developer_website: 'https://kjcpl.site',
   support_email: 'h26412301@gmail.com',
   support_phone: '',
-  show_mail_us: true,
+  show_mail_us: false,
   show_call_us: false,
   footer_position: 'bottom',
-  show_on_mobile: true,
+  show_on_mobile: false,
 };
 
 export function validateEmail(email: string): boolean {
@@ -91,7 +91,7 @@ export function sanitizeDeveloperSupportSettings(
   const phone = sanitizePhone(input.support_phone ?? DEFAULT_DEVELOPER_SUPPORT.support_phone);
 
   return {
-    show_developer_section: input.show_developer_section !== false,
+    show_developer_section: input.show_developer_section === true,
     developer_name:
       typeof input.developer_name === 'string' && input.developer_name.trim()
         ? input.developer_name.trim().slice(0, 150)
