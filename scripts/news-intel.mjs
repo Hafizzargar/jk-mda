@@ -406,15 +406,59 @@ Text: ${rawSnippet || title}`;
 
       if (!parsedAi) {
         // Fallback journalistic formulation when AI is rate-limited so verified stories are never dropped
-        const dateline = feed.name.includes('Iran')
-          ? 'TEHRAN — '
-          : feed.name.includes('China') || feed.name.includes('SCMP')
-          ? 'BEIJING — '
-          : feed.name.includes('Al Jazeera') || feed.name.includes('BBC')
-          ? 'GLOBAL DESK — '
-          : feed.name.includes('AIR') || feed.name.includes('PIB') || feed.name.includes('DD News')
-          ? 'NEW DELHI — '
-          : 'SRINAGAR — ';
+        const textSample = `${title} ${rawSnippet || ''}`.toLowerCase();
+        let dateline = 'NEW DELHI — ';
+        let category = 'National';
+
+        if (feed.name.includes('Iran')) {
+          dateline = 'TEHRAN — ';
+          category = 'Politics';
+        } else if (feed.name.includes('China') || feed.name.includes('SCMP')) {
+          dateline = 'BEIJING — ';
+          category = 'Politics';
+        } else if (feed.name.includes('Al Jazeera') || feed.name.includes('BBC')) {
+          dateline = 'GLOBAL DESK — ';
+          category = 'Politics';
+        } else if (textSample.includes('telangana') || textSample.includes('hyderabad')) {
+          dateline = 'HYDERABAD — ';
+          category = 'National';
+        } else if (textSample.includes('andhra') || textSample.includes('amaravati') || textSample.includes('vijayawada') || textSample.includes('vizag') || textSample.includes('ysrcp')) {
+          dateline = 'AMARAVATI — ';
+          category = 'National';
+        } else if (textSample.includes('tamil nadu') || textSample.includes('chennai')) {
+          dateline = 'CHENNAI — ';
+          category = 'National';
+        } else if (textSample.includes('karnataka') || textSample.includes('bengaluru') || textSample.includes('bangalore')) {
+          dateline = 'BENGALURU — ';
+          category = 'National';
+        } else if (textSample.includes('maharashtra') || textSample.includes('mumbai')) {
+          dateline = 'MUMBAI — ';
+          category = 'National';
+        } else if (textSample.includes('kerala') || textSample.includes('thiruvananthapuram') || textSample.includes('kochi')) {
+          dateline = 'THIRUVANANTHAPURAM — ';
+          category = 'National';
+        } else if (textSample.includes('doda') || textSample.includes('bhaderwah') || textSample.includes('chenab')) {
+          dateline = 'DODA — ';
+          category = 'Local News';
+        } else if (textSample.includes('kishtwar')) {
+          dateline = 'KISHTWAR — ';
+          category = 'Local News';
+        } else if (textSample.includes('ramban') || textSample.includes('banihal')) {
+          dateline = 'RAMBAN — ';
+          category = 'Local News';
+        } else if (textSample.includes('jammu') || textSample.includes('kathua') || textSample.includes('udhampur')) {
+          dateline = 'JAMMU — ';
+          category = 'Local News';
+        } else if (textSample.includes('srinagar') || textSample.includes('kashmir') || textSample.includes('anantnag') || textSample.includes('baramulla') || textSample.includes('j&k')) {
+          dateline = 'SRINAGAR — ';
+          category = 'Local News';
+        } else if (feed.name.includes('AIR') || feed.name.includes('PIB') || feed.name.includes('DD News') || feed.name.includes('Hindu') || feed.name.includes('National')) {
+          dateline = 'NEW DELHI — ';
+          category = 'National';
+        } else {
+          dateline = 'SRINAGAR — ';
+          category = 'Local News';
+        }
 
         const cleanSnippet = (rawSnippet || '').replace(/<[^>]+>/g, '').trim();
         const fallbackSummary = `${dateline}${title}. ${cleanSnippet ? `${cleanSnippet}. ` : ''}Official dispatches confirm ongoing developments as administrative authorities and ground observers monitor the situation closely.`;
@@ -422,9 +466,7 @@ Text: ${rawSnippet || title}`;
         parsedAi = {
           headline: title,
           summary: fallbackSummary,
-          category: feed.name.includes('Al Jazeera') || feed.name.includes('BBC') || feed.name.includes('China') || feed.name.includes('Iran')
-            ? 'Politics'
-            : 'Local News',
+          category,
           district: null,
           tags: ['breaking', 'news', 'dispatch'],
           claims: [title],

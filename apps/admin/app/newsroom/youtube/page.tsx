@@ -241,6 +241,8 @@ export default function YouTubeMonitorPage() {
     source_url: string | null;
     isAiDraft?: boolean;
     summary?: string | null;
+    division?: string | null;
+    published_at?: string | null;
   }>>([]);
   const [autoPublishEnabled, setAutoPublishEnabled] = useState(false);
   const [autoPublishDelayMinutes, setAutoPublishDelayMinutes] = useState(5);
@@ -3707,7 +3709,6 @@ export default function YouTubeMonitorPage() {
                 </div>
               </div>
             )}
-          </div>
           </div>
         </div>
       )}
