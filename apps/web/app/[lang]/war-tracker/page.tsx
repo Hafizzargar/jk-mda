@@ -5,7 +5,7 @@ import { SITE_URL } from '@/lib/config';
 import { safeJsonLd } from '@/lib/sanitize';
 import { WarTrackerHub } from '@/components/war-tracker/WarTrackerHub';
 
-export const revalidate = 60; // 1-minute caching for fresh telemetry
+export const revalidate = 7200; // 2-hour autonomous ISR refresh cycle
 
 interface WarTrackerPageProps {
   params: Promise<{ lang: string }>;

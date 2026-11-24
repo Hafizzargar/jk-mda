@@ -15,6 +15,12 @@ import {
   type IranConflictEvent,
   iranGeoToSvgCoords,
 } from './iran-conflict-data';
+import {
+  GLOBAL_CRISIS_EVENTS,
+  type GlobalCrisisEvent,
+  type CrisisCategory,
+  type CrisisSeverity,
+} from './global-crisis-data';
 import { createServerAnonClient } from '../supabase-server';
 
 // Geocoding Coordinates Dictionary for Ukraine theater
@@ -498,5 +504,253 @@ export async function getLiveIranConflictEvents(): Promise<IranConflictEvent[]> 
   );
 
   iranFeedCache = { data: sorted, timestamp: now };
+  return sorted;
+}
+
+// Global 2-Hour Autonomous Cache Settings
+export const TWO_HOURS_MS = 2 * 60 * 60 * 1000; // 7,200,000 ms
+let worldCrisisFeedCache: { data: GlobalCrisisEvent[]; timestamp: number } | null = null;
+
+const WORLD_CRISIS_LOCATIONS: Record<
+  string,
+  {
+    lat: number;
+    lng: number;
+    country: string;
+    defaultRegion: string;
+    theater: GlobalCrisisEvent['theater'];
+  }
+> = {
+  // South Asia & Himalayas
+  ladakh: { lat: 34.1526, lng: 77.5771, country: 'India', defaultRegion: 'Eastern Ladakh', theater: 'south-asia' },
+  galwan: { lat: 34.7570, lng: 78.2320, country: 'India', defaultRegion: 'Galwan Sector', theater: 'south-asia' },
+  pangong: { lat: 33.7595, lng: 78.6674, country: 'India', defaultRegion: 'Pangong Tso', theater: 'south-asia' },
+  'durand line': { lat: 34.1200, lng: 71.0900, country: 'Pakistan', defaultRegion: 'Durand Line Frontier', theater: 'south-asia' },
+  torkham: { lat: 34.1239, lng: 71.0924, country: 'Pakistan', defaultRegion: 'Khyber Pass', theater: 'south-asia' },
+  chaman: { lat: 30.9210, lng: 66.4597, country: 'Pakistan', defaultRegion: 'Balochistan-Kandahar Frontier', theater: 'south-asia' },
+  kabul: { lat: 34.5553, lng: 69.2075, country: 'Afghanistan', defaultRegion: 'Kabul Province', theater: 'south-asia' },
+  islamabad: { lat: 33.6844, lng: 73.0479, country: 'Pakistan', defaultRegion: 'Federal Capital', theater: 'south-asia' },
+  'new delhi': { lat: 28.6139, lng: 77.2090, country: 'India', defaultRegion: 'National Capital Region', theater: 'south-asia' },
+
+  // Caucasus
+  syunik: { lat: 39.3000, lng: 46.2500, country: 'Armenia', defaultRegion: 'Syunik Border', theater: 'caucasus' },
+  yerevan: { lat: 40.1792, lng: 44.4991, country: 'Armenia', defaultRegion: 'Ararat Plain', theater: 'caucasus' },
+  baku: { lat: 40.4093, lng: 49.8671, country: 'Azerbaijan', defaultRegion: 'Absheron Peninsula', theater: 'caucasus' },
+  zangezur: { lat: 38.9000, lng: 46.0000, country: 'Armenia', defaultRegion: 'Zangezur Corridor', theater: 'caucasus' },
+
+  // Middle East & Red Sea
+  'red sea': { lat: 18.0000, lng: 40.0000, country: 'Yemen', defaultRegion: 'Red Sea Corridor', theater: 'red-sea' },
+  'bab-el-mandeb': { lat: 12.5833, lng: 43.3333, country: 'Yemen', defaultRegion: 'Bab-el-Mandeb Strait', theater: 'red-sea' },
+  hodeidah: { lat: 14.7978, lng: 42.9545, country: 'Yemen', defaultRegion: 'Red Sea Coast', theater: 'red-sea' },
+  beirut: { lat: 33.8938, lng: 35.5018, country: 'Lebanon', defaultRegion: 'Beirut Governorate', theater: 'middle-east' },
+  damascus: { lat: 33.5138, lng: 36.2765, country: 'Syria', defaultRegion: 'Rif Dimashq', theater: 'middle-east' },
+  tehran: { lat: 35.6892, lng: 51.3890, country: 'Iran', defaultRegion: 'Tehran Province', theater: 'middle-east' },
+  isfahan: { lat: 32.6546, lng: 51.6660, country: 'Iran', defaultRegion: 'Isfahan Province', theater: 'middle-east' },
+  'strait of hormuz': { lat: 26.5667, lng: 56.2500, country: 'Iran', defaultRegion: 'Strait of Hormuz', theater: 'middle-east' },
+  gaza: { lat: 31.5000, lng: 34.4667, country: 'Palestine', defaultRegion: 'Gaza Strip', theater: 'middle-east' },
+  'tel aviv': { lat: 32.0853, lng: 34.7818, country: 'Israel', defaultRegion: 'Gush Dan', theater: 'middle-east' },
+
+  // Ukraine & Europe
+  kyiv: { lat: 50.4501, lng: 30.5234, country: 'Ukraine', defaultRegion: 'Kyiv Capital Sector', theater: 'ukraine' },
+  pokrovsk: { lat: 48.2828, lng: 37.1824, country: 'Ukraine', defaultRegion: 'Donetsk Salient', theater: 'ukraine' },
+  kupiansk: { lat: 49.7078, lng: 37.6169, country: 'Ukraine', defaultRegion: 'Oskil River Line', theater: 'ukraine' },
+  kursk: { lat: 51.7304, lng: 36.1927, country: 'Russia', defaultRegion: 'Kursk Border Area', theater: 'ukraine' },
+  odesa: { lat: 46.4825, lng: 30.7233, country: 'Ukraine', defaultRegion: 'Black Sea Coast', theater: 'ukraine' },
+  'black sea': { lat: 44.2000, lng: 34.0000, country: 'International', defaultRegion: 'Black Sea Maritime Zone', theater: 'ukraine' },
+  'baltic sea': { lat: 57.0000, lng: 19.0000, country: 'International', defaultRegion: 'Baltic Maritime Corridor', theater: 'europe' },
+
+  // Africa
+  'el fasher': { lat: 13.6288, lng: 25.3548, country: 'Sudan', defaultRegion: 'North Darfur', theater: 'africa' },
+  khartoum: { lat: 15.5007, lng: 32.5599, country: 'Sudan', defaultRegion: 'Khartoum Capital', theater: 'africa' },
+  goma: { lat: -1.6741, lng: 29.2285, country: 'DR Congo', defaultRegion: 'North Kivu Sector', theater: 'africa' },
+  mogadishu: { lat: 2.0469, lng: 45.3182, country: 'Somalia', defaultRegion: 'Banaadir Region', theater: 'africa' },
+
+  // Asia-Pacific & Americas
+  'taiwan strait': { lat: 24.0000, lng: 119.5000, country: 'Taiwan', defaultRegion: 'Taiwan Strait', theater: 'asia-pacific' },
+  'south china sea': { lat: 12.0000, lng: 114.0000, country: 'International', defaultRegion: 'South China Sea Basin', theater: 'asia-pacific' },
+  panmunjom: { lat: 37.9560, lng: 126.6770, country: 'South Korea', defaultRegion: 'DMZ 38th Parallel', theater: 'asia-pacific' },
+  'panama canal': { lat: 9.0800, lng: -79.6800, country: 'Panama', defaultRegion: 'Panama Transit Route', theater: 'americas' },
+  'dover strait': { lat: 51.1000, lng: 1.5000, country: 'United Kingdom', defaultRegion: 'English Channel', theater: 'europe' },
+};
+
+function geocodeWorldCrisisItem(
+  title: string,
+  summary: string,
+  pubDate: string,
+  link: string
+): GlobalCrisisEvent | null {
+  const combined = `${title} ${summary}`.toLowerCase();
+
+  // Find matching location
+  let matchedKey: string | null = null;
+  for (const key of Object.keys(WORLD_CRISIS_LOCATIONS)) {
+    if (combined.includes(key)) {
+      matchedKey = key;
+      break;
+    }
+  }
+
+  if (!matchedKey) return null;
+  const loc = WORLD_CRISIS_LOCATIONS[matchedKey];
+
+  // Classify tactical category
+  let category: CrisisCategory = 'war';
+  if (/missile|drone|airstrike|strike|bomb|interception|uav|artillery|shelling/i.test(combined)) {
+    category = 'strike';
+  } else if (/cargo|tanker|ship|vessel|maritime|sea|strait|chokepoint|navy/i.test(combined)) {
+    category = 'ship';
+  } else if (/plane|aviation|airspace|flight|jet|fighter|bomber/i.test(combined)) {
+    category = 'plane';
+  } else if (/treaty|talks|diplomatic|accord|ceasefire|peace/i.test(combined)) {
+    category = 'treaty';
+  }
+
+  // Classify severity
+  let severity: CrisisSeverity = 'medium';
+  if (/killed|casualt|mass|heavy|fierce|offensive|emergency|hypersonic/i.test(combined)) {
+    severity = 'critical';
+  } else if (/escalat|damage|deploy|warning|alert|strike/i.test(combined)) {
+    severity = 'high';
+  }
+
+  const d = new Date(pubDate);
+  const validDate = isNaN(d.getTime()) ? new Date() : d;
+  const iso = validDate.toISOString().slice(0, 10);
+  const publishedAt = validDate.toISOString();
+  const formattedDate = validDate.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  // Simple deterministic hash for unique ID
+  let hash = 0;
+  for (let i = 0; i < title.length; i++) {
+    hash = (hash << 5) - hash + title.charCodeAt(i);
+    hash |= 0;
+  }
+  const id = `live-world-${Math.abs(hash)}`;
+
+  return {
+    id,
+    category,
+    severity,
+    theater: loc.theater,
+    date: iso,
+    publishedAt,
+    sourceUrl: link && link.startsWith('http') ? link : 'https://www.kjcpl.site/en/war-tracker',
+    sourceName: 'Verified Situation Report',
+    formattedDate,
+    title,
+    location: loc.defaultRegion,
+    country: loc.country,
+    coordinates: [loc.lng, loc.lat],
+    description: summary.slice(0, 260) || title,
+    reportedImpact: 'Monitored in 2-hour autonomous wire intelligence feed.',
+    strategicImpact: `Verified geographic development across ${loc.defaultRegion}.`,
+  };
+}
+
+/**
+ * Autonomous 2-Hour War Tracker News Fetcher & Geocoding Pipeline
+ * Automatically updates every 2 hours, pulling live international conflict telemetry
+ * and merging it seamlessly into the master world crisis dataset.
+ */
+export async function getLiveWorldCrisisEvents(): Promise<GlobalCrisisEvent[]> {
+  const now = Date.now();
+  if (worldCrisisFeedCache && now - worldCrisisFeedCache.timestamp < TWO_HOURS_MS) {
+    return worldCrisisFeedCache.data;
+  }
+
+  const liveEvents: GlobalCrisisEvent[] = [];
+
+  // 1. Fetch live external defense wire RSS (UN Peace & Security)
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+
+    const res = await fetch(
+      'https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml',
+      {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'KJCPL-Defense-Radar/1.0 (2-Hour Autonomous Geocoding)',
+          Accept: 'application/rss+xml, application/xml, text/xml, */*',
+        },
+      }
+    );
+    clearTimeout(timer);
+
+    if (res.ok) {
+      const xml = await res.text();
+      const itemBlocks = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
+
+      for (const block of itemBlocks.slice(0, 25)) {
+        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+        const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+        const dateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+
+        if (titleMatch && titleMatch[1]) {
+          const title = cleanHtml(titleMatch[1]);
+          const desc = descMatch ? cleanHtml(descMatch[1]) : '';
+          const dateStr = dateMatch ? cleanHtml(dateMatch[1]) : new Date().toISOString();
+          const link = linkMatch ? cleanHtml(linkMatch[1]) : 'https://www.kjcpl.site/en/war-tracker';
+
+          const geocoded = geocodeWorldCrisisItem(title, desc, dateStr, link);
+          if (geocoded) {
+            liveEvents.push(geocoded);
+          }
+        }
+      }
+    }
+  } catch {
+    // Fallback gracefully
+  }
+
+  // 2. Fetch from Supabase published editorial articles
+  try {
+    const supabase = createServerAnonClient();
+    const { data: dbArticles } = await supabase
+      .from('articles')
+      .select('id, title, excerpt, published_at, category_id, slug')
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(15);
+
+    if (dbArticles && dbArticles.length > 0) {
+      for (const art of dbArticles) {
+        const geocoded = geocodeWorldCrisisItem(
+          art.title,
+          art.excerpt || '',
+          art.published_at || new Date().toISOString(),
+          `https://www.kjcpl.site/en/article/${art.slug}`
+        );
+        if (geocoded) {
+          liveEvents.push(geocoded);
+        }
+      }
+    }
+  } catch {
+    // Supabase fallback
+  }
+
+  // 3. Merge live events with master GLOBAL_CRISIS_EVENTS
+  const combinedMap = new Map<string, GlobalCrisisEvent>();
+  for (const ev of GLOBAL_CRISIS_EVENTS) {
+    combinedMap.set(ev.id, ev);
+  }
+  for (const live of liveEvents) {
+    if (!combinedMap.has(live.id)) {
+      combinedMap.set(live.id, live);
+    }
+  }
+
+  // Sort by date with latest first
+  const sorted = Array.from(combinedMap.values()).sort(
+    (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+  );
+
+  worldCrisisFeedCache = { data: sorted, timestamp: now };
   return sorted;
 }

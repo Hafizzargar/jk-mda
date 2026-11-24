@@ -223,39 +223,40 @@ export function GlobalCrisisMap({
     return () => clearInterval(interval);
   }, [isPlaying, playSpeed]);
 
-  // Autonomous Real-Time Live Feed Poller (Runs every 60s in the background with zero human editing)
+  // Autonomous 2-Hour Live Feed Poller (Runs on mount, then automatically fetches every 2 hours)
+  const TWO_HOURS_MS = 2 * 60 * 60 * 1000; // 2 hours = 7,200,000 ms
   const [eventsList, setEventsList] = useState<GlobalCrisisEvent[]>(GLOBAL_CRISIS_EVENTS);
   const [lastSyncedTime, setLastSyncedTime] = useState<string>('Just now');
   const [isAutoSyncing, setIsAutoSyncing] = useState<boolean>(false);
 
-  useEffect(() => {
-    let isMounted = true;
-    const pollLiveFeed = async () => {
-      try {
-        setIsAutoSyncing(true);
-        const res = await fetch('/api/war-tracker/feed?theater=world', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.events) && data.events.length > 0 && isMounted) {
-            setEventsList(data.events);
-            setLastSyncedTime(
-              new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' UTC'
-            );
-          }
+  const pollLiveFeed = useCallback(async () => {
+    try {
+      setIsAutoSyncing(true);
+      const res = await fetch('/api/war-tracker/feed?theater=world', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.events) && data.events.length > 0) {
+          setEventsList(data.events);
+          setLastSyncedTime(
+            new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' UTC'
+          );
         }
-      } catch {
-        // Silently preserve existing data on intermittent network drop
-      } finally {
-        if (isMounted) setIsAutoSyncing(false);
       }
-    };
-
-    const interval = setInterval(pollLiveFeed, 60000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
+    } catch {
+      // Silently preserve existing telemetry on network pause
+    } finally {
+      setIsAutoSyncing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    // Initial fetch on mount for immediate freshness
+    pollLiveFeed();
+
+    // Automatically fetch news every 2 hours
+    const interval = setInterval(pollLiveFeed, TWO_HOURS_MS);
+    return () => clearInterval(interval);
+  }, [pollLiveFeed, TWO_HOURS_MS]);
 
   // Filter events up to date and by category
   const visibleEvents = useMemo(() => {
@@ -882,6 +883,25 @@ export function GlobalCrisisMap({
                   <span>◀ Hide</span>
                 </button>
               </div>
+            </div>
+
+            {/* 2-Hour Autonomous Auto-Fetch Radar Badge */}
+            <div className="flex items-center justify-between px-2.5 py-1 mb-2 rounded-lg bg-slate-50 border border-slate-100 text-[9px] font-mono text-slate-600">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className={`w-1.5 h-1.5 rounded-full ${isAutoSyncing ? 'bg-amber-500 animate-spin' : 'bg-emerald-500'}`} />
+                <span className="truncate font-semibold">
+                  {isAutoSyncing ? 'Fetching 2h updates...' : `2h Auto-Fetch: Active (${lastSyncedTime})`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={pollLiveFeed}
+                disabled={isAutoSyncing}
+                className="text-blue-600 hover:text-blue-800 font-bold ml-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                title="Fetch latest conflict telemetry now"
+              >
+                Sync ↺
+              </button>
             </div>
 
             <div className="flex items-baseline justify-between">
