@@ -38,6 +38,17 @@ export interface BatchAutoApprovedDigestParams {
 
 let cachedTransporter: Transporter | null = null;
 
+function resolveSafeAdminDashboardUrl(providedUrl?: string, path: string = '/newsroom/ai-drafts'): string {
+  if (providedUrl && !providedUrl.includes('admin.kjin.in')) {
+    return providedUrl;
+  }
+  const configured = (process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || '').trim();
+  if (configured && !configured.includes('admin.kjin.in')) {
+    return `${configured.replace(/\/+$/, '')}${path}`;
+  }
+  return `https://jk-mda-admin.vercel.app${path}`;
+}
+
 function getEmailTransporter(): Transporter | null {
   if (cachedTransporter) return cachedTransporter;
 
@@ -80,12 +91,7 @@ export async function sendNewsApprovalAlert(params: NewsApprovalAlertParams): Pr
   if (!sender || !sender.includes('@')) {
     sender = `"KJCPL Editorial Intelligence" <${process.env.SMTP_USER || 'hafezzargar987@gmail.com'}>`;
   }
-  const defaultDashboardUrl =
-    process.env.ADMIN_URL ||
-    process.env.NEXT_PUBLIC_ADMIN_URL ||
-    'http://localhost:3001/newsroom/youtube';
-
-  const actionUrl = params.dashboardUrl || defaultDashboardUrl;
+  const actionUrl = resolveSafeAdminDashboardUrl(params.dashboardUrl, '/newsroom/youtube');
   const now = new Date();
   const timeIST = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
@@ -234,12 +240,7 @@ export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams
   if (!sender || !sender.includes('@')) {
     sender = `"KJCPL Editorial Intelligence" <${process.env.SMTP_USER || 'hafezzargar987@gmail.com'}>`;
   }
-  const defaultDashboardUrl =
-    process.env.ADMIN_URL ||
-    process.env.NEXT_PUBLIC_ADMIN_URL ||
-    'http://localhost:3001/newsroom/youtube';
-
-  const actionUrl = params.dashboardUrl || defaultDashboardUrl;
+  const actionUrl = resolveSafeAdminDashboardUrl(params.dashboardUrl, '/newsroom/youtube');
   const now = new Date();
   const timeIST = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
   const scheduledTime = new Date(params.scheduledLiveAt);
@@ -410,11 +411,7 @@ export async function sendBatchAutoApprovedDigestEmail(params: BatchAutoApproved
     sender = `"KJCPL Editorial Intelligence" <${process.env.SMTP_USER || 'hafezzargar987@gmail.com'}>`;
   }
 
-  const defaultDashboardUrl =
-    process.env.ADMIN_URL ||
-    process.env.NEXT_PUBLIC_ADMIN_URL ||
-    'https://admin.kjcpl.site/newsroom/ai-drafts';
-  const actionUrl = params.dashboardUrl || defaultDashboardUrl;
+  const actionUrl = resolveSafeAdminDashboardUrl(params.dashboardUrl, '/newsroom/ai-drafts');
 
   const now = new Date();
   const timeIST = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
