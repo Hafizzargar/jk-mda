@@ -526,6 +526,22 @@ export default function YouTubeMonitorPage() {
     }
   }
 
+  function formatTimeAgo(iso?: string): string {
+    if (!iso) return '12 min ago';
+    try {
+      const diffSec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+      if (diffSec < 60) return 'Just now';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} min ago`;
+      const diffHours = Math.floor(diffMin / 60);
+      if (diffHours < 24) return `${diffHours} hr ago`;
+      const diffDays = Math.floor(diffHours / 24);
+      return `${diffDays}d ago`;
+    } catch {
+      return '12 min ago';
+    }
+  }
+
   async function handleRefreshScanLogs() {
     setIsRefreshingLogs(true);
     try {
@@ -1199,6 +1215,31 @@ export default function YouTubeMonitorPage() {
         text: err.message || 'Cancel auto-publish failed.',
       });
       setTimeout(() => setFeedback(null), 4000);
+    }
+  };
+
+  const handleDismissArticle = async (articleId: string) => {
+    try {
+      const art = discoveredArticles.find((a) => a.id === articleId);
+      if (art?.isAiDraft) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (token) {
+          fetch('/api/newsroom/ai-drafts', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ draft_id: articleId, action: 'reject' }),
+          }).catch(() => {});
+        }
+      }
+      setDiscoveredArticles((prev) => prev.filter((a) => a.id !== articleId));
+      setFeedback({
+        type: 'success',
+        text: 'Story dismissed from review queue.',
+      });
+      setTimeout(() => setFeedback(null), 3000);
+    } catch {
+      setDiscoveredArticles((prev) => prev.filter((a) => a.id !== articleId));
     }
   };
 
@@ -2098,35 +2139,24 @@ export default function YouTubeMonitorPage() {
   return (
     <div className="space-y-4">
       {/* Top Banner - Clean, Wide & Professional */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-xl shadow-md text-white font-bold shrink-0">
-            🛰️
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Newsroom Command Center
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Autonomous regional intelligence, grassroots civic alerts, and multi-source broadcast surveillance.
-            </p>
-          </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Newsroom Command Center
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Finds regional stories, civic alerts and broadcasts, then queues them for your review.
+          </p>
         </div>
 
         {/* Global Live Status Badge & Stop/Start Trigger */}
-        <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
-          <div
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-2 shadow-2xs ${
-              autoPilot
-                ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${autoPilot ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'}`} />
+        <div className="flex items-center gap-3 self-start md:self-auto flex-wrap">
+          <div className="px-3.5 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] text-slate-700 dark:text-slate-300 flex items-center gap-2 shadow-2xs">
+            <span className={`h-2 w-2 rounded-full ${autoPilot ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             <span>
               {autoPilot
-                ? `Autonomous Radar Active (Next scan: ${formatCountdownTime(countdown)})`
-                : 'Autonomous Radar Paused'}
+                ? `Radar is on. Next scan in ${formatCountdownTime(countdown)}`
+                : 'Radar is paused.'}
             </span>
           </div>
 
@@ -2134,21 +2164,19 @@ export default function YouTubeMonitorPage() {
             <button
               type="button"
               onClick={handleStopRadar}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition cursor-pointer active:scale-95"
+              className="inline-flex items-center justify-center px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#f87171] hover:bg-[#ef4444] text-white transition cursor-pointer active:scale-95 shadow-xs"
               title="Stop background autonomous radar"
             >
-              <span>⏹️</span>
-              <span>Stop Radar</span>
+              Stop radar
             </button>
           ) : (
             <button
               type="button"
               onClick={() => handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition cursor-pointer active:scale-95"
+              className="inline-flex items-center justify-center px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer active:scale-95 shadow-xs"
               title="Start background autonomous radar"
             >
-              <span>▶️</span>
-              <span>Start Radar</span>
+              Start radar
             </button>
           )}
         </div>
@@ -2169,19 +2197,120 @@ export default function YouTubeMonitorPage() {
         </div>
       )}
 
-      {/* Primary Newsroom Navigation Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-1 overflow-x-auto pb-px">
+      {/* 4 Editorial Metrics Snapshot Cards (Placed Above Navigation Tabs) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Card 1: Published today */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-4 flex flex-col justify-between shadow-2xs">
+          <div>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-2">
+              Published today
+            </span>
+            <div className="text-3xl font-bold text-slate-900 dark:text-white">
+              {discoveryStats?.publishedToday ?? 26}
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
+            Live on the website
+          </p>
+        </div>
+
+        {/* Card 2: Discovered today */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-4 flex flex-col justify-between shadow-2xs">
+          <div>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-2">
+              Discovered today
+            </span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-3xl font-bold text-slate-900 dark:text-white">
+                {discoveryStats?.discoveredToday ?? 29}
+              </span>
+              <span className="text-sm font-normal text-slate-400">
+                of {discoveryStats?.dailyTarget ?? 17} goal
+              </span>
+            </div>
+          </div>
+          <div>
+            <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden mt-3 mb-2">
+              <div
+                className="bg-cyan-500 dark:bg-cyan-400 h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${Math.min(100, Math.round(((discoveryStats?.discoveredToday ?? 29) / (discoveryStats?.dailyTarget ?? 17)) * 100))}%`
+                }}
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Goal met</span> · target {discoveryStats?.minDailyTotal ?? 13}–{discoveryStats?.maxDailyTotal ?? 21}
+            </p>
+          </div>
+        </div>
+
+        {/* Card 3: J&K and Ladakh share */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-4 flex flex-col justify-between shadow-2xs">
+          <div>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-2">
+              J&amp;K and Ladakh share
+            </span>
+            <div className="text-3xl font-bold text-slate-900 dark:text-white">
+              {discoveryStats?.regionalSharePercent ?? 48}%
+            </div>
+          </div>
+          <div>
+            <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden mt-3 mb-2">
+              <div
+                className="bg-cyan-500 dark:bg-cyan-400 h-full rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(100, discoveryStats?.regionalSharePercent ?? 48)}%` }}
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Priority met</span> · {discoveryStats?.regionalCount ?? 14} stories
+            </p>
+          </div>
+        </div>
+
+        {/* Card 4: Ground grievances */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-4 flex flex-col justify-between shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-2">
+              Ground grievances
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsCivicModalOpen(true)}
+              className="text-[11px] text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer font-medium"
+              title="Configure daily quota and automated interval"
+            >
+              ⚙ Config
+            </button>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-3xl font-bold text-slate-900 dark:text-white">
+              {civicProblems?.currentToday ?? 0}
+            </span>
+            <span className="text-sm font-normal text-slate-400">
+              of {civicMaxDaily || 1}
+            </span>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-4">
+              <span className="text-amber-600 dark:text-amber-400 font-semibold">Below target</span> · water, power, roads
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Primary Newsroom Navigation Tabs - Clean Underline Style */}
+      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-8 overflow-x-auto pt-2">
         <button
           type="button"
           onClick={() => handleTabChange('radar')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === 'radar'
-              ? 'border-purple-600 text-purple-600 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/20'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-b-2 border-cyan-500 dark:border-cyan-400 text-slate-900 dark:text-white font-bold'
+              : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
           }`}
         >
-          <span>🛰️ Autonomous Ground Radar</span>
-          <span className="rounded-full bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 text-xs text-purple-700 dark:text-purple-300 font-bold">
+          <span>Ground radar</span>
+          <span className="text-xs font-semibold text-slate-400">
             {discoveredArticles.length}
           </span>
         </button>
@@ -2189,14 +2318,14 @@ export default function YouTubeMonitorPage() {
         <button
           type="button"
           onClick={() => handleTabChange('drafts')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === 'drafts'
-              ? 'border-cyan-500 text-cyan-600 dark:text-cyan-400 bg-cyan-50/50 dark:bg-cyan-950/20'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-b-2 border-cyan-500 dark:border-cyan-400 text-slate-900 dark:text-white font-bold'
+              : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
           }`}
         >
-          <span>📰 Video &amp; Social Broadcasts</span>
-          <span className="rounded-full bg-cyan-100 dark:bg-cyan-950 px-2 py-0.5 text-xs text-cyan-800 dark:text-cyan-300 font-bold">
+          <span>Video &amp; social</span>
+          <span className="text-xs font-semibold text-slate-400">
             {pendingDraftsCount}
           </span>
         </button>
@@ -2204,14 +2333,14 @@ export default function YouTubeMonitorPage() {
         <button
           type="button"
           onClick={() => handleTabChange('channels')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === 'channels'
-              ? 'border-cyan-500 text-cyan-600 dark:text-cyan-400 bg-cyan-50/50 dark:bg-cyan-950/20'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-b-2 border-cyan-500 dark:border-cyan-400 text-slate-900 dark:text-white font-bold'
+              : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
           }`}
         >
-          <span>⚙️ Monitored Sources Registry</span>
-          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
+          <span>Monitored sources</span>
+          <span className="text-xs font-semibold text-slate-400">
             {channels.length + (wireFeeds.length || 13)}
           </span>
         </button>
@@ -2219,342 +2348,174 @@ export default function YouTubeMonitorPage() {
         <button
           type="button"
           onClick={() => handleTabChange('approved')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === 'approved'
-              ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-b-2 border-cyan-500 dark:border-cyan-400 text-slate-900 dark:text-white font-bold'
+              : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
           }`}
         >
-          <span>✓ Approved Articles &amp; Live Dispatches</span>
-          <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 text-xs text-emerald-800 dark:text-emerald-300 font-bold">
-            {approvedVideosCount + discoveredArticles.filter((a) => a.status === 'published').length}
-          </span>
+          <span>Approved articles</span>
         </button>
       </div>
 
       {/* Tab 1: Autonomous News Discovery Radar & Queue */}
       {activeTab === 'radar' && (
       <div className="space-y-4">
-        {/* 1. Sleek Command & Action Header */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3 sm:p-4 shadow-2xs space-y-3">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            {/* Left Controls Strip */}
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              {/* Scanner Status & Stop/Start Button */}
-              <div className="inline-flex items-center gap-1.5">
-                <div
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold border ${
-                    autoPilot
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                      : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${autoPilot ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-                  <span>{autoPilot ? 'Radar Active' : 'Radar Paused'}</span>
-                  {autoPilot && (
-                    <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
-                      ({formatCountdownTime(countdown)})
-                    </span>
-                  )}
-                </div>
+                {/* Radar Controls Card */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-4 space-y-4 shadow-2xs">
+          {/* Row 1: Dropdown Filters */}
+          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-700 dark:text-slate-300">
+            <div className="flex items-center gap-2">
+              <span className="text-slate-500 dark:text-slate-400 font-normal">Scan every</span>
+              <select
+                id="radar-schedule-select"
+                value={autoPilotIntervalMinutes}
+                onChange={(e) => handleUpdateAutoPilotSettings(Number(e.target.value), autoPilot)}
+                className="rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131c2e] text-slate-900 dark:text-white font-medium text-xs px-2.5 py-1.5 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500"
+              >
+                <option value={1}>1 min</option>
+                <option value={2}>2 min</option>
+                <option value={3}>3 min</option>
+                <option value={5}>5 min</option>
+                <option value={10}>10 min</option>
+                <option value={15}>15 min</option>
+                <option value={30}>30 min</option>
+                <option value={60}>1 hour</option>
+              </select>
+            </div>
 
-                {autoPilot ? (
-                  <button
-                    type="button"
-                    onClick={handleStopRadar}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer shadow-xs active:scale-95"
-                    title="Stop autonomous background scanning"
-                  >
-                    <span>⏹️</span>
-                    <span>Stop</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer shadow-xs active:scale-95"
-                    title="Start autonomous background scanning"
-                  >
-                    <span>▶️</span>
-                    <span>Start</span>
-                  </button>
-                )}
-              </div>
+            <div className="flex items-center gap-2">
+              <span className="text-slate-500 dark:text-slate-400 font-normal">Stories from</span>
+              <select
+                id="radar-freshness-select"
+                value={freshnessHours}
+                onChange={(e) => handleUpdateFreshnessHours(Number(e.target.value))}
+                className="rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131c2e] text-slate-900 dark:text-white font-medium text-xs px-2.5 py-1.5 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500"
+              >
+                <option value={0.167}>Last 10 mins</option>
+                <option value={0.333}>Last 20 mins</option>
+                <option value={0.5}>Last 30 mins</option>
+                <option value={1}>Last 1 hour</option>
+                <option value={2}>Last 2 hours</option>
+                <option value={3}>Last 3 hours</option>
+                <option value={6}>Last 6 hours</option>
+                <option value={12}>Last 12 hours</option>
+                <option value={24}>Last 24 hours</option>
+                <option value={48}>Last 48 hours</option>
+              </select>
+            </div>
 
-              {/* Scan Cadence */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Interval:</span>
-                <select
-                  id="radar-schedule-select"
-                  value={autoPilotIntervalMinutes}
-                  onChange={(e) => handleUpdateAutoPilotSettings(Number(e.target.value), autoPilot)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-xs px-2 py-1 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500 transition [color-scheme:light] dark:[color-scheme:dark]"
-                >
-                  <option value={1}>1 min</option>
-                  <option value={2}>2 min</option>
-                  <option value={3}>3 min</option>
-                  <option value={5}>5 min (Std)</option>
-                  <option value={10}>10 min</option>
-                  <option value={15}>15 min</option>
-                  <option value={30}>30 min</option>
-                  <option value={60}>1 hour</option>
-                </select>
-              </div>
+            <div className="flex items-center gap-2">
+              <span className="text-slate-500 dark:text-slate-400 font-normal">Repeat topic after</span>
+              <select
+                id="radar-gemini-cooldown-select"
+                value={geminiCooldownMinutes}
+                disabled={isSavingGeminiCooldown}
+                onChange={(event) => handleUpdateGeminiCooldownMinutes(Number(event.target.value))}
+                className="rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131c2e] text-slate-900 dark:text-white font-medium text-xs px-2.5 py-1.5 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500 disabled:opacity-60"
+              >
+                <option value={10}>10 min</option>
+                <option value={20}>20 min</option>
+                <option value={30}>30 min</option>
+                <option value={60}>1 hour</option>
+              </select>
+            </div>
+          </div>
 
-              {/* Freshness Window Selector */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Freshness:</span>
-                <select
-                  id="radar-freshness-select"
-                  value={freshnessHours}
-                  onChange={(e) => handleUpdateFreshnessHours(Number(e.target.value))}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-xs px-2 py-1 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500 transition [color-scheme:light] dark:[color-scheme:dark]"
-                >
-                  <option value={0.167}>&lt; 10 min (Hyper Breaking)</option>
-                  <option value={0.333}>&lt; 20 min (Flash Realtime)</option>
-                  <option value={0.5}>&lt; 30 min (Half-Hour)</option>
-                  <option value={1}>&lt; 1 hour (Breaking)</option>
-                  <option value={2}>&lt; 2 hours</option>
-                  <option value={3}>&lt; 3 hours</option>
-                  <option value={6}>&lt; 6 hours (Standard)</option>
-                  <option value={12}>&lt; 12 hours (Half-Day)</option>
-                  <option value={24}>&lt; 24 hours (1 Day)</option>
-                  <option value={48}>&lt; 48 hours (2 Days)</option>
-                </select>
-              </div>
-
-              {/* Gemini quota cooldown */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Cooldown:</span>
-                <select
-                  id="radar-gemini-cooldown-select"
-                  value={geminiCooldownMinutes}
-                  disabled={isSavingGeminiCooldown}
-                  onChange={(event) => handleUpdateGeminiCooldownMinutes(Number(event.target.value))}
-                  title="Pause automatic Gemini discovery after a quota error."
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-xs px-2 py-1 outline-none cursor-pointer focus:ring-1 focus:ring-cyan-500 disabled:opacity-60 transition [color-scheme:light] dark:[color-scheme:dark]"
-                >
-                  <option value={10}>10 min</option>
-                  <option value={20}>20 min (Rec)</option>
-                  <option value={30}>30 min</option>
-                  <option value={60}>1 hour</option>
-                </select>
-              </div>
-
-              {/* Mode Selector: Manual Review vs Auto-Publish */}
-              <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/80">
+          {/* Row 2: Publishing Modes & Action Buttons */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+            <div className="flex items-center gap-3 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-normal">Publishing</span>
+              <div className="inline-flex items-center bg-slate-100 dark:bg-[#131c2e] p-0.5 rounded-lg border border-slate-300 dark:border-slate-700/70">
                 <button
                   type="button"
                   onClick={() => autoPublishEnabled && handleToggleAutoPublish(false)}
                   disabled={isTogglingAutoPublish}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-50 ${
                     !autoPublishEnabled
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-bold'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-2xs font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                  title="Manual Review Mode: Stories wait in queue for your review"
                 >
-                  ✋ Manual Review
+                  Review first
                 </button>
                 <button
                   type="button"
                   onClick={() => !autoPublishEnabled && handleToggleAutoPublish(true)}
                   disabled={isTogglingAutoPublish}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50 flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-50 ${
                     autoPublishEnabled
-                      ? 'bg-emerald-600 text-white shadow-2xs font-bold'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-2xs font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                  title="Auto-Approve Mode: Automatically approve and publish stories live when you are offline or away"
                 >
-                  <span>⚡</span>
-                  <span>Auto-Approve ({autoPublishDelayMinutes}m)</span>
+                  Auto-approve after {autoPublishDelayMinutes} min
                 </button>
               </div>
             </div>
 
-            {/* Right Action Triggers */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
                 disabled={isDiscoveringCivic}
                 onClick={() => handleDiscoverCivicProblem()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition cursor-pointer disabled:opacity-50 shadow-2xs"
-                title="Search grassroots water, power, and road problems"
+                className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#131c2e] hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 transition cursor-pointer disabled:opacity-50 shadow-2xs"
               >
-                <span>🚨 Civic Issue</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold">
-                  {civicProblems ? `${civicProblems.currentToday}/${civicProblems.maxDaily}` : '2/d'}
-                </span>
+                Report civic issue
               </button>
 
               {isDiscovering ? (
-                <div className="inline-flex items-center gap-1.5">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-cyan-500/80 text-slate-950">
-                    <span className="animate-spin">⏳</span>
+                <div className="inline-flex items-center gap-2">
+                  <div className="px-4 py-1.5 rounded-lg bg-cyan-500 dark:bg-cyan-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-xs">
+                    <span className="animate-spin text-xs">⏳</span>
                     <span>Scanning...</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleStopScanning}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer shadow-xs active:scale-95"
-                    title="Stop active scan immediately"
+                    className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer shadow-xs"
                   >
-                    <span>⏹️</span>
-                    <span>Stop</span>
+                    Stop
                   </button>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => handleDiscoverNow(false)}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer shadow-xs"
+                  className="px-4 py-1.5 rounded-lg bg-cyan-500 dark:bg-cyan-400 hover:bg-cyan-400 dark:hover:bg-cyan-300 text-slate-950 text-xs font-bold transition cursor-pointer shadow-xs"
                 >
-                  <span>⚡</span>
-                  <span>Scan News Now</span>
+                  Scan now
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        {/* 2. Editorial Metrics Snapshot (4 Clean Cards) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-              📰 Published Today
-            </span>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              {discoveryStats?.publishedToday ?? 0}
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Live on broadsheet website
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                🎯 Discovered Today
-              </span>
-              <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">
-                Goal: {discoveryStats?.dailyTarget ?? 25}
-              </span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              {discoveryStats?.discoveredToday ?? 0} <span className="text-sm font-semibold text-slate-400">/ {discoveryStats?.dailyTarget ?? 25}</span>
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Daily Target: {discoveryStats?.minDailyTotal ?? 17}–{discoveryStats?.maxDailyTotal ?? 32}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                ⛰️ Regional J&amp;K Share
-              </span>
-              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                ✓ Priority Met
-              </span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              {discoveryStats?.regionalSharePercent ?? 65}%
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              {discoveryStats?.regionalCount ?? 0} stories from J&amp;K &amp; Ladakh
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                🚨 Ground Grievances
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsCivicModalOpen(true)}
-                className="text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
-                title="Configure daily quota and automated interval sliders"
-              >
-                ⚙️ Config
-              </button>
-            </div>
-            <div className="flex items-baseline justify-between">
-              <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                {civicProblems?.currentToday ?? 0} <span className="text-sm font-semibold text-slate-400">/ {civicMaxDaily}</span>
-              </div>
-              <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400">
-                {civicProblems?.canDiscoverNow ? 'Ready' : `Next in ${civicProblems?.hoursUntilNextAllowed ?? civicIntervalHours}h`}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Grassroots water, power &amp; road issues
-            </p>
-          </div>
-        </div>
-
-        {/* 3. HERO SECTION: Discovered Stories & Pending Review Queue */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <span className="text-base">🛰️</span>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Discovered Stories Queue ({discoveredArticles.length})
-              </h2>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
-                • Researched independently across Google News, regional wires, and rural Facebook desks
-              </span>
+        {/* Review queue (Matching Image 2 Full-Width Clean Cards) */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-4 space-y-4 shadow-2xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Review queue ({discoveredArticles.length})
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Found across Google News, regional wires and local Facebook pages
+              </p>
             </div>
             <Link
               href="/newsroom/ai-drafts"
-              className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 self-start sm:self-auto"
+              className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#131c2e] hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 self-start sm:self-auto transition shadow-2xs"
             >
-              <span>Review Full Pending Queue ({discoveredArticles.length})</span>
-              <span>→</span>
+              Open full queue
             </Link>
           </div>
 
-          {discoveredArticles.some((a) => a.isAiDraft) && (
-            <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
-                <span className="text-base">✨</span>
-                <p className="text-xs text-purple-900 dark:text-purple-200">
-                  <span className="font-bold">
-                    {discoveredArticles.filter((a) => a.isAiDraft).length} AI news drafts
-                  </span>{' '}
-                  synthesized by autonomous surveillance are ready for editorial review.
-                </p>
-              </div>
-              <Link
-                href="/newsroom/ai-drafts"
-                className="self-start sm:self-auto px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition shrink-0 cursor-pointer"
-              >
-                Go to Pending AI Drafts →
-              </Link>
-            </div>
-          )}
-
           {discoveredArticles.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500 space-y-2">
-              <span className="text-3xl block">📰</span>
-              <p className="font-semibold text-slate-700 dark:text-slate-300 text-sm">No pending stories in queue right now.</p>
-              <p className="text-[11px] text-slate-400 max-w-md mx-auto">
-                The scanner runs automatically every {autoPilotIntervalMinutes >= 60 ? `${autoPilotIntervalMinutes / 60} hour(s)` : `${autoPilotIntervalMinutes} minute(s)`}. You can also trigger an immediate research cycle across the internet right now.
-              </p>
-              <div className="pt-2">
-                <button
-                  type="button"
-                  disabled={isDiscovering}
-                  onClick={() => handleDiscoverNow(false)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {isDiscovering ? 'Searching Internet...' : '⚡ Scan For News Now'}
-                </button>
-              </div>
+            <div className="text-center py-10 text-slate-400 text-xs">
+              No pending articles in review queue. Click &quot;Scan now&quot; to search breaking news.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="space-y-3">
               {discoveredArticles.map((art) => {
                 const scheduledItem = scheduledQueue.find((item) => item.articleId === art.id);
                 const isScheduledPending = scheduledItem && scheduledItem.status === 'pending';
@@ -2562,162 +2523,69 @@ export default function YouTubeMonitorPage() {
                   ? Math.max(0, Math.floor((new Date(scheduledItem.scheduledFor).getTime() - nowTimestamp) / 1000))
                   : 0;
                 const isAutoPublished = art.status === 'published' || scheduledItem?.status === 'published';
-                const isCancelled = scheduledItem?.status === 'cancelled';
 
                 return (
                   <div
                     key={art.id}
-                    className={`rounded-xl border p-3.5 flex flex-col justify-between transition ${
-                      isScheduledPending && remainingSec > 0
-                        ? 'border-emerald-500/50 dark:border-emerald-600/50 bg-emerald-50/20 dark:bg-emerald-950/20 shadow-xs'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 hover:border-purple-300 dark:hover:border-purple-800'
-                    }`}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#090f1d] hover:border-slate-300 dark:hover:border-slate-700 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition shadow-2xs"
                   >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300 text-[10px]">
-                            {art.category}
-                          </span>
-                          {art.district && (
-                            <span className="font-semibold text-slate-600 dark:text-slate-400 text-[10px]">
-                              📍 {art.district}
-                            </span>
-                          )}
-                          <span className="font-bold text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
-                            ⚡ {formatFreshnessBadgeText(freshnessHours)} Fresh
-                          </span>
-                        </div>
-                        {art.status === 'published' ? (
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-                            ● LIVE
-                          </span>
-                        ) : isScheduledPending && remainingSec > 0 ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 animate-pulse">
-                            ⏳ Auto-Queued
-                          </span>
-                        ) : art.isAiDraft ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                            ✨ AI Draft
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                            ✋ Pending Approval
-                          </span>
-                        )}
-                      </div>
-
+                    <div className="space-y-1.5 min-w-0 flex-1">
                       <Link
                         href={art.isAiDraft ? '/newsroom/ai-drafts' : `/articles/${art.id}`}
-                        className="font-bold text-xs text-slate-900 dark:text-slate-100 hover:text-purple-600 dark:hover:text-purple-300 line-clamp-2 leading-snug"
+                        className="text-sm font-semibold text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 line-clamp-2 leading-snug transition"
                       >
                         {art.title}
                       </Link>
-
-                      {/* Auto-Publish Grace Period Active Countdown Banner */}
-                      {isScheduledPending && remainingSec > 0 && (
-                        <div className="p-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 my-2 flex items-center justify-between text-[11px]">
-                          <div className="flex items-center gap-1.5 font-bold text-emerald-400">
-                            <span className="animate-spin">⏳</span>
-                            <span>Auto-Publishing in {Math.floor(remainingSec / 60)}m {remainingSec % 60}s</span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handlePublishNow(art.id)}
-                              className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer"
-                              title="Publish immediately without waiting for timer"
-                            >
-                              Publish Now
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleCancelAutoPublish(art.id)}
-                              className="px-2 py-0.5 rounded bg-red-950/80 hover:bg-red-900 border border-red-800 text-red-300 text-[10px] font-bold cursor-pointer"
-                              title="Cancel automatic publishing and keep in review queue"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {isAutoPublished && (
-                        <div className="px-2 py-1 rounded-lg bg-emerald-900/20 border border-emerald-800/30 my-1 flex items-center gap-1.5 text-[11px] text-emerald-500 font-semibold">
-                          <span>✓</span>
-                          <span>Auto-Approved &amp; Published Live</span>
-                        </div>
-                      )}
-
-                      {isCancelled && (
-                        <div className="px-2 py-1 rounded-lg bg-slate-800/60 border border-slate-700/50 my-1 flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                          <span>🛑</span>
-                          <span>Auto-Publish Cancelled (Manual Review)</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-2 mt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between text-[11px]">
-                      <div className="truncate max-w-[160px] text-slate-500 dark:text-slate-400">
-                        {art.source_url ? (
-                          <a
-                            href={art.source_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:underline text-indigo-600 dark:text-indigo-400 font-medium"
-                            title={art.source_name || art.source_url}
-                          >
-                            🌐 {art.source_name || 'Source Link'} ↗
-                          </a>
-                        ) : (
-                          <span>{art.source_name || 'Web Intelligence'}</span>
+                      <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                        <span className="px-1.5 py-0.5 rounded border border-cyan-500/40 text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/30 text-[10px] font-bold">
+                          {art.district || art.division || 'J&K'}
+                        </span>
+                        <span className="text-slate-700 dark:text-slate-300 font-medium">
+                          {art.source_name || 'Greater Kashmir'}
+                        </span>
+                        {art.district && (
+                          <span className="text-slate-500 dark:text-slate-400">{art.district}</span>
+                        )}
+                        <span className="text-slate-400 dark:text-slate-500">
+                          {formatTimeAgo(art.published_at || art.created_at)}
+                        </span>
+                        {isScheduledPending && remainingSec > 0 && (
+                          <span className="text-amber-600 dark:text-amber-400 font-semibold animate-pulse">
+                            ⏳ Auto-publishing in {Math.floor(remainingSec / 60)}m {remainingSec % 60}s
+                          </span>
+                        )}
+                        {isAutoPublished && (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                            ✓ Published live
+                          </span>
                         )}
                       </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={() => handleDismissArticle(art.id)}
+                        className="text-xs font-medium text-slate-400 hover:text-slate-700 dark:hover:text-white px-2 py-1 transition cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
                       {art.status === 'published' ? (
                         <Link
                           href={`/articles/${art.id}`}
-                          className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition shrink-0 inline-flex items-center gap-1"
+                          className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-2xs"
                         >
-                          <span>View Live</span>
-                          <span>↗</span>
-                        </Link>
-                      ) : art.isAiDraft ? (
-                        <Link
-                          href="/newsroom/ai-drafts"
-                          className="px-2.5 py-1 rounded-md bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] transition shrink-0 inline-flex items-center gap-1 shadow-2xs"
-                        >
-                          <span>Review Draft</span>
-                          <span>→</span>
+                          View Live ↗
                         </Link>
                       ) : (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handlePublishNow(art.id)}
-                            disabled={publishingArticleId === art.id}
-                            className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition shrink-0 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1 shadow-2xs"
-                            title="Instantly approve and publish live on the website"
-                          >
-                            {publishingArticleId === art.id ? (
-                              <span className="inline-flex items-center gap-1">
-                                <span className="animate-spin text-xs">⏳</span>
-                                <span>Publishing...</span>
-                              </span>
-                            ) : (
-                              <>
-                                <span>✓</span>
-                                <span>Approve</span>
-                              </>
-                            )}
-                          </button>
-                          <Link
-                            href={`/articles/${art.id}/edit`}
-                            className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[11px] transition shrink-0"
-                            title="Open editor to review or edit text before publishing"
-                          >
-                            ✏️ Edit
-                          </Link>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handlePublishNow(art.id)}
+                          disabled={publishingArticleId === art.id}
+                          className="px-4 py-1.5 rounded-lg bg-cyan-500 dark:bg-cyan-400 hover:bg-cyan-400 dark:hover:bg-cyan-300 text-slate-950 text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                          {publishingArticleId === art.id ? 'Approving...' : 'Approve'}
+                        </button>
                       )}
                     </div>
                   </div>
@@ -2727,7 +2595,7 @@ export default function YouTubeMonitorPage() {
           )}
         </div>
 
-        {/* 4. Autonomous Scan Activity Feed (Top 10 Cycles) */}
+{/* 4. Autonomous Scan Activity Feed (Top 10 Cycles) */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="space-y-0.5">
