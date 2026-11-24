@@ -586,7 +586,13 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           }
 
           const summary = stripExternalSourcesFromText((d.summary || '').trim());
-          const rawCat = d.category || 'National';
+          const geoResult = classifyNewsGeographicalScope(
+            title,
+            summary,
+            d.source_name,
+            d.category
+          );
+          const rawCat = geoResult.category;
           const canonicalCat = getCanonicalCategory(rawCat);
 
           if (immediate) {
@@ -686,9 +692,9 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               headline: title,
               summary: summary || title,
               category: canonicalCat.name,
-              scope: 'Regional',
-              division: 'Jammu & Kashmir',
-              district: d.district ? String(d.district).toLowerCase() : null,
+              scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
+              division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
+              district: geoResult.district ? String(geoResult.district).toLowerCase() : null,
               platform: d.source_name || 'Official Wire Surveillance',
               sourceName: d.source_name || 'Wire Dispatch',
               sourceUrl: d.source_url,
@@ -764,7 +770,13 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           }
 
           const summary = stripExternalSourcesFromText((d.summary || '').trim());
-          const rawCat = d.category || 'National';
+          const geoResult = classifyNewsGeographicalScope(
+            title,
+            summary,
+            d.source_name,
+            d.category
+          );
+          const rawCat = geoResult.category;
           const canonicalCat = getCanonicalCategory(rawCat);
 
           const { data: catRecord } = await service

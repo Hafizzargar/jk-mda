@@ -9,6 +9,8 @@ import {
   normalizeSourceName,
 } from './source-sanitizer';
 import { runAutomaticAiChecks } from './ai-checks';
+import { classifyNewsGeographicalScope } from '../taxonomy-options';
+import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthesizer';
 
 export interface NewsIntelItem {
   id?: string;
@@ -516,9 +518,27 @@ Text: ${snippet || title}`;
         };
       }
 
+      // Enforce 3-Tier Geographic Scope Classifier on parsed output
+      const geoResult = classifyNewsGeographicalScope(
+        parsed.headline || title,
+        parsed.summary || snippet || '',
+        feed.name,
+        parsed.category
+      );
+
+      const effectiveScope = geoResult.scope === 'International'
+        ? 'International'
+        : geoResult.scope === 'National'
+        ? 'National'
+        : 'State (Jammu & Kashmir)';
+
       const cleanEnglishHeadline = sanitizeHeadline(parsed.headline?.trim() || title);
-      const cleanSummary = stripExternalSourcesFromText(parsed.summary || cleanEnglishHeadline);
-      const normalizedSource = normalizeSourceName(feed.name, parsed.category, parsed.district);
+      const rawCleanSummary = stripExternalSourcesFromText(parsed.summary || cleanEnglishHeadline);
+      
+      // Ensure dateline aligns with geographic scope (NEVER prepend Srinagar to National/International news!)
+      const targetDateline = determineDatelineForScope(effectiveScope, `${cleanEnglishHeadline} ${rawCleanSummary}`, geoResult.district);
+      const cleanSummary = sanitizeDatelineForScope(rawCleanSummary, effectiveScope, targetDateline);
+      const normalizedSource = normalizeSourceName(feed.name, geoResult.category, geoResult.district);
 
       const payload = {
         source_name: normalizedSource,
@@ -528,8 +548,8 @@ Text: ${snippet || title}`;
         summary: cleanSummary,
         summary_hi: parsed.summary_hi ? stripExternalSourcesFromText(parsed.summary_hi) : null,
         summary_ur: parsed.summary_ur ? stripExternalSourcesFromText(parsed.summary_ur) : null,
-        category: parsed.category || 'Local News',
-        district: parsed.district ? String(parsed.district).toLowerCase() : null,
+        category: geoResult.category,
+        district: geoResult.district ? String(geoResult.district).toLowerCase() : null,
         tags: Array.isArray(parsed.tags) ? parsed.tags : [],
         claims: Array.isArray(parsed.claims)
           ? parsed.claims.map((c) => stripExternalSourcesFromText(c))
@@ -541,8 +561,8 @@ Text: ${snippet || title}`;
       const aiEvaluation = runAutomaticAiChecks({
         headline: cleanEnglishHeadline,
         summary: cleanSummary,
-        category: parsed.category || 'Local News',
-        district: parsed.district ? String(parsed.district).toLowerCase() : null,
+        category: geoResult.category,
+        district: geoResult.district ? String(geoResult.district).toLowerCase() : null,
         claims: Array.isArray(parsed.claims) ? parsed.claims : [],
         sourceUrl: link,
       });
@@ -567,11 +587,11 @@ Text: ${snippet || title}`;
         autoApprovedCycleBatch.push({
           articleId: cleanSlug,
           headline: cleanEnglishHeadline,
-          summary: parsed.summary || cleanEnglishHeadline,
-          category: parsed.category || 'Local News',
-          scope: 'Regional',
-          division: 'Jammu & Kashmir',
-          district: parsed.district ? String(parsed.district).toLowerCase() : null,
+          summary: cleanSummary,
+          category: geoResult.category,
+          scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
+          division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
+          district: geoResult.district ? String(geoResult.district).toLowerCase() : null,
           platform: feed.name,
           sourceName: feed.name,
           sourceUrl: link,
