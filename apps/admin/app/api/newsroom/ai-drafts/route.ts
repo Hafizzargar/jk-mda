@@ -1,8 +1,11 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { generateSlug } from '@/lib/newsroom/gemini-drafter';
 import { getCanonicalCategory } from '@/lib/taxonomy-options';
-import { runNewsIntelCycle, processDueAiDrafts, type NewsIntelItem } from '@/lib/newsroom/news-intel';
+import { runNewsIntelCycle, processDueAiDrafts, areNewsTitlesDuplicate, type NewsIntelItem } from '@/lib/newsroom/news-intel';
 import { sendAutoApprovedEmailAlert } from '@/lib/newsroom/email-notifier';
+import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
+import { getOrderedKeyCascade, markKeySuccess, markKeyCooldown } from '@/lib/newsroom/gemini-keys';
+import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
 import {
   sanitizeHeadline,
   stripExternalSourcesFromText,
@@ -93,11 +96,16 @@ export async function GET(request: Request) {
       return Response.json({ error: error.message }, { status: 500 });
     }
 
-    // Get status counts
+    // Get status counts for the 4-stage pipeline: Pending -> Ready -> Approved -> Rejected
     const { count: pendingCount } = await service
       .from('ai_drafts')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'pending');
+
+    const { count: readyCount } = await service
+      .from('ai_drafts')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'ready');
 
     const { count: approvedCount } = await service
       .from('ai_drafts')
@@ -124,6 +132,7 @@ export async function GET(request: Request) {
       drafts: (drafts || []).map((d) => sanitizeDraftItem(d)),
       counts: {
         pending: pendingCount || 0,
+        ready: readyCount || 0,
         approved: approvedCount || 0,
         rejected: rejectedCount || 0,
         total: count || 0,
@@ -204,6 +213,279 @@ export async function POST(request: Request) {
           ? '⚡ Autonomous Auto-Approval ENABLED: Regional stories will be verified and automatically published live when you are away from the newsroom.'
           : '✋ Manual Review Mode ENABLED: Stories wait in queue for your manual review and approval before going live.',
       });
+    }
+
+    // Action: Convert with Gemini (Rewrite, Multilingual, Duplicate Check, Image Mapping -> Ready for approval)
+    if (action === 'convert_with_gemini') {
+      const draftId = body.draftId;
+      if (!draftId) {
+        return Response.json({ error: 'draftId is required.' }, { status: 400 });
+      }
+
+      const { data: draft, error: fetchErr } = await service
+        .from('ai_drafts')
+        .select('*')
+        .eq('id', draftId)
+        .single();
+
+      if (fetchErr || !draft) {
+        return Response.json({ error: 'Draft not found.' }, { status: 404 });
+      }
+
+      // 1. Check duplicate against recent published articles in DB
+      const { data: recentArticles } = await service
+        .from('articles')
+        .select('title')
+        .order('published_at', { ascending: false })
+        .limit(60);
+
+      let isDuplicate = false;
+      let matchedDuplicateTitle: string | null = null;
+      if (recentArticles && recentArticles.length > 0) {
+        for (const art of recentArticles) {
+          if (areNewsTitlesDuplicate(draft.source_title, art.title)) {
+            isDuplicate = true;
+            matchedDuplicateTitle = art.title;
+            break;
+          }
+        }
+      }
+
+      // 2. Synthesize & rewrite with Gemini (fresh, simple, authoritative language)
+      const prompt = `You are an expert investigative journalist for KJCPL Newsroom (Jammu & Kashmir).
+Convert and rewrite the following news report into an ORIGINAL, engaging, professional news dispatch.
+
+STRICT EDITORIAL RULES:
+1. HEADLINE: Create a fresh, captivating, 100% original English headline in active voice. Never copy verbatim.
+2. COMPETITOR INTEGRITY: Look 100% like KJCPL Ground Bureau wrote it. NEVER mention external newspapers or wires (e.g. Greater Kashmir, Daily Excelsior, Tribune, PTI, ANI, BBC). Attribute directly to primary officials, authorities, or on-ground observers.
+3. IN-DEPTH 3-PARAGRAPH REPORT:
+   - Paragraph 1: Start immediately with an ALL-CAPS dateline (e.g. "SRINAGAR — ...", "DODA — ...", "JAMMU — ...", "NEW DELHI — ..."). State the breaking core event clearly.
+   - Paragraph 2: Factual depth, numbers, legal provisions, seized materials, or administrative details in flowing prose.
+   - Paragraph 3: Official statements, civic context, and future outlook.
+4. MULTILINGUAL OUTPUT:
+   - "summary_hi": Full professional Hindi translation in Devanagari script.
+   - "summary_ur": Full professional Urdu translation in Nastaliq script.
+5. CLAIMS & CATEGORY:
+   - "claims": Array of 3 to 5 verified factual sentences.
+   - "category": Politics, Economy, Environment, Local News, Culture, Science, Transit, Health & Science, or Investigation.
+   - "district": Primary district name (srinagar, doda, kishtwar, jammu, etc.) or null.
+
+Input Title: ${draft.source_title}
+Input Content: ${draft.summary || draft.source_title}
+
+Return valid JSON with keys: "headline", "summary", "category", "district", "tags", "claims", "summary_hi", "summary_ur".`;
+
+      let convertedHeadline = draft.source_title;
+      let convertedSummary = draft.summary;
+      let convertedHi = draft.summary_hi;
+      let convertedUr = draft.summary_ur;
+      let convertedCategory = draft.category || 'Local News';
+      let convertedDistrict = draft.district;
+      let convertedTags = draft.tags || [];
+      let convertedClaims = Array.isArray(draft.claims) ? draft.claims : [];
+
+      const keys = getOrderedKeyCascade();
+      for (const key of keys) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: 'application/json' },
+              }),
+              signal: AbortSignal.timeout(18000),
+            }
+          );
+          if (res.ok) {
+            const json = await res.json();
+            const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text) {
+              const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+              if (parsed.headline) convertedHeadline = sanitizeHeadline(parsed.headline);
+              if (parsed.summary) convertedSummary = stripExternalSourcesFromText(parsed.summary);
+              if (parsed.summary_hi) convertedHi = stripExternalSourcesFromText(parsed.summary_hi);
+              if (parsed.summary_ur) convertedUr = stripExternalSourcesFromText(parsed.summary_ur);
+              if (parsed.category) convertedCategory = parsed.category;
+              if (parsed.district) convertedDistrict = String(parsed.district).toLowerCase();
+              if (Array.isArray(parsed.tags)) convertedTags = parsed.tags;
+              if (Array.isArray(parsed.claims)) convertedClaims = parsed.claims;
+              markKeySuccess(key);
+              break;
+            }
+          } else if (res.status === 429 || res.status === 503) {
+            markKeyCooldown(key);
+          }
+        } catch {
+          // Continue to next key
+        }
+      }
+
+      // 3. Recommended Editorial Image
+      const recImg = getRecommendedEditorialImage(
+        convertedDistrict ? 'Regional' : 'National',
+        convertedCategory,
+        `${convertedHeadline} ${convertedSummary}`
+      );
+
+      // 4. Run Automatic AI Checks (Quality, Copyright, Relevance)
+      const aiEvaluation = runAutomaticAiChecks({
+        headline: convertedHeadline,
+        summary: convertedSummary,
+        category: convertedCategory,
+        district: convertedDistrict,
+        claims: convertedClaims,
+        sourceUrl: draft.source_url,
+      });
+
+      // 5. Check if Auto-Approve switch is ON
+      const { data: settingsRow } = await service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+
+      const autoApproveOn = Boolean(settingsRow?.value?.auto_publish_enabled);
+
+      const claimsPayload = {
+        ai_converted: true,
+        is_duplicate: isDuplicate,
+        duplicate_matched_title: matchedDuplicateTitle,
+        has_image: Boolean(recImg?.featuredImage),
+        featured_image_url: recImg?.featuredImage || null,
+        ai_evaluation: aiEvaluation,
+        original_claims: convertedClaims,
+        converted_at: new Date().toISOString(),
+      };
+
+      // In Auto-Approve: if no duplicate and image is OK and passed AI checks -> publish immediately to Approved!
+      if (autoApproveOn && !isDuplicate && recImg?.featuredImage && aiEvaluation.passed) {
+        const canonicalCat = getCanonicalCategory(convertedCategory);
+        const { data: catRecord } = await service
+          .from('categories')
+          .select('id')
+          .eq('slug', canonicalCat.slug)
+          .maybeSingle();
+
+        const slug = `${generateSlug(convertedHeadline)}-${Date.now().toString(36).slice(-4)}`;
+        const nowIso = new Date().toISOString();
+
+        const { data: newArticle } = await service
+          .from('articles')
+          .insert({
+            title: convertedHeadline.slice(0, 250),
+            slug,
+            excerpt: convertedSummary.slice(0, 400),
+            content: convertedSummary.trim(),
+            category: canonicalCat.name,
+            category_id: catRecord?.id || null,
+            district: convertedDistrict || null,
+            status: 'published',
+            published_at: nowIso,
+            published_by: user.id,
+            author_id: profile.id,
+            author_display_name: reviewerName || 'KJCPL Ground Bureau',
+            featured_image_url: recImg?.featuredImage || null,
+          })
+          .select()
+          .maybeSingle();
+
+        if (newArticle?.id) {
+          await service.from('article_versions').insert({
+            article_id: newArticle.id,
+            version_number: 1,
+            title: convertedHeadline.slice(0, 250),
+            excerpt: convertedSummary.slice(0, 400),
+            content: convertedSummary.trim(),
+            edited_by: profile.id,
+          });
+
+          if (convertedHi) {
+            await service.from('article_translations').insert({
+              article_id: newArticle.id,
+              language_code: 'hi',
+              title: convertedHeadline.slice(0, 250),
+              excerpt: convertedHi.slice(0, 400),
+              content: convertedHi.trim(),
+              status: 'published',
+              published_at: nowIso,
+              published_by: user.id,
+            });
+          }
+
+          if (convertedUr) {
+            await service.from('article_translations').insert({
+              article_id: newArticle.id,
+              language_code: 'ur',
+              title: convertedHeadline.slice(0, 250),
+              excerpt: convertedUr.slice(0, 400),
+              content: convertedUr.trim(),
+              status: 'published',
+              published_at: nowIso,
+              published_by: user.id,
+            });
+          }
+        }
+
+        await service
+          .from('ai_drafts')
+          .update({
+            source_title: convertedHeadline,
+            summary: convertedSummary,
+            summary_hi: convertedHi,
+            summary_ur: convertedUr,
+            category: convertedCategory,
+            district: convertedDistrict,
+            tags: convertedTags,
+            claims: { ...claimsPayload, auto_approved: true },
+            status: 'approved',
+            reviewed_by: 'Auto-Pilot (Gemini)',
+          })
+          .eq('id', draft.id);
+
+        return Response.json({
+          success: true,
+          status: 'approved',
+          message: '⚡ Auto-approved & published live to website!',
+          draftId: draft.id,
+        });
+      }
+
+      // Otherwise, move to Ready for approval
+      await service
+        .from('ai_drafts')
+        .update({
+          source_title: convertedHeadline,
+          summary: convertedSummary,
+          summary_hi: convertedHi,
+          summary_ur: convertedUr,
+          category: convertedCategory,
+          district: convertedDistrict,
+          tags: convertedTags,
+          claims: claimsPayload,
+          status: 'ready',
+        })
+        .eq('id', draft.id);
+
+      return Response.json({
+        success: true,
+        status: 'ready',
+        message: '✨ Converted with Gemini! Story moved to Ready for approval.',
+        draftId: draft.id,
+      });
+    }
+
+    // Action: Reopen rejected story back to Ready for approval
+    if (action === 'reopen') {
+      const draftId = body.draftId;
+      await service
+        .from('ai_drafts')
+        .update({ status: 'ready', reviewed_by: null })
+        .eq('id', draftId);
+
+      return Response.json({ success: true, message: 'Story reopened and moved to Ready for approval.' });
     }
 
     // Sub-action: Auto-Approve Pending Drafts (with 5-minute delayed countdown & email alerts)

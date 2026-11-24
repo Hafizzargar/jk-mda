@@ -21,13 +21,14 @@ interface AIDraft {
   district: string | null;
   tags: string[];
   claims: any;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'ready' | 'approved' | 'rejected';
   reviewed_by: string | null;
   created_at: string;
 }
 
 interface DraftCounts {
   pending: number;
+  ready: number;
   approved: number;
   rejected: number;
   total: number;
@@ -80,16 +81,19 @@ function getDraftAiEvaluation(draft: AIDraft): {
 export default function AIDraftsApprovalPage() {
   const router = useRouter();
   const [drafts, setDrafts] = useState<AIDraft[]>([]);
-  const [counts, setCounts] = useState<DraftCounts>({ pending: 0, approved: 0, rejected: 0, total: 0 });
+  const [counts, setCounts] = useState<DraftCounts>({ pending: 0, ready: 0, approved: 0, rejected: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [tableReady, setTableReady] = useState(true);
   const [migrationSql, setMigrationSql] = useState('');
   const [copiedSql, setCopiedSql] = useState(false);
 
-  // Filters & Search
-  const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
+  // Filters & Search (4 Work-Order Tabs: Pending -> Ready -> Approved -> Rejected)
+  const [activeTab, setActiveTab] = useState<'pending' | 'ready' | 'approved' | 'rejected'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   // Auto-Fetch & Real-time Countdown State
   const [autoFetchEnabled, setAutoFetchEnabled] = useState<boolean>(true);
@@ -111,7 +115,7 @@ export default function AIDraftsApprovalPage() {
   const [editedSummaries, setEditedSummaries] = useState<Record<string, string>>({});
   const [editedCategories, setEditedCategories] = useState<Record<string, string>>({});
   const [editedDistricts, setEditedDistricts] = useState<Record<string, string>>({});
-  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | 'schedule_auto' | 'rewrite_ai' | null>>({});
+  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | 'schedule_auto' | 'rewrite_ai' | 'convert_with_gemini' | 'reopen' | null>>({});
   const [activeLangTab, setActiveLangTab] = useState<Record<string, 'en' | 'hi' | 'ur'>>({});
 
   // 1-second live countdown ticker
@@ -174,6 +178,70 @@ export default function AIDraftsApprovalPage() {
       toast.error('Failed to load drafts from server.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleConvertWithGemini(draftId: string) {
+    try {
+      setActionLoading((prev) => ({ ...prev, [draftId]: 'convert_with_gemini' }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'convert_with_gemini',
+          draftId,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to convert draft with Gemini.');
+      } else {
+        toast.success(json.message || '✨ Converted with Gemini! Moved to Ready for approval.');
+        await loadDrafts();
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Conversion request failed.');
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [draftId]: null }));
+    }
+  }
+
+  async function handleReopen(draftId: string) {
+    try {
+      setActionLoading((prev) => ({ ...prev, [draftId]: 'reopen' }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'reopen',
+          draftId,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to reopen story.');
+      } else {
+        toast.success('Story reopened and moved to Ready for approval.');
+        await loadDrafts();
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Reopen request failed.');
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [draftId]: null }));
     }
   }
 
@@ -621,413 +689,263 @@ export default function AIDraftsApprovalPage() {
     setTimeout(() => setCopiedSql(false), 3000);
   }
 
-  const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
+
+  const [drawerLang, setDrawerLang] = useState<'en' | 'hi' | 'ur'>('en');
 
   const filteredDrafts = drafts.filter((d) => {
+    if (d.status !== activeTab) return false;
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
-      d.source_title.toLowerCase().includes(q) ||
-      d.source_name.toLowerCase().includes(q) ||
-      d.summary.toLowerCase().includes(q) ||
+      (d.source_title && d.source_title.toLowerCase().includes(q)) ||
+      (d.source_name && d.source_name.toLowerCase().includes(q)) ||
+      (d.summary && d.summary.toLowerCase().includes(q)) ||
+      (d.district && d.district.toLowerCase().includes(q)) ||
       (d.tags && d.tags.some((t) => t.toLowerCase().includes(q)))
     );
   });
 
-  const activeDraft = filteredDrafts.find((d) => d.id === selectedDraftId) || filteredDrafts[0] || null;
+  const activeDraft = drafts.find((d) => d.id === selectedDraftId) || filteredDrafts[0] || null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 dark:border-slate-800/80 pb-6">
+      {/* 1. Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-6">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              AI Editorial Dispatches
+            <h1 className="text-2xl font-black tracking-tight text-white">
+              AI editorial dispatches
             </h1>
-            <span className="rounded-full bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-900/40 dark:text-purple-300 dark:border-purple-700/50 px-2.5 py-0.5 text-xs font-semibold">
-              Radar Feed
+            <span className="rounded-full bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-0.5 text-xs font-semibold">
+              Radar feed
             </span>
           </div>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Autonomous surveillance from rural Facebook wires, Chenab Times, Greater Kashmir, Excelsior &amp; official wires awaiting editorial sign-off.
+          <p className="mt-1 text-xs sm:text-sm text-slate-400">
+            Autonomous surveillance from rural ground wires, official gazettes, and RSS feeds awaiting editorial workflow.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-          {/* Offline Auto-Approval Mode Switch */}
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 text-xs">
+        <div className="flex items-center gap-2.5 self-start sm:self-center">
+          {/* Manual / Auto-Approve Switch */}
+          <div className="flex items-center rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs">
             <button
               type="button"
               onClick={() => handleToggleAutoApproval(false)}
               disabled={isTogglingAutoApproval}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+              className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer disabled:opacity-50 ${
                 !autoApprovalEnabled
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-slate-800 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
-              title="Manual Review: Stories wait in queue for your review"
+              title="Manual mode: All stories wait in queue for your editorial review"
             >
-              ✋ Manual
+              Manual
             </button>
             <button
               type="button"
               onClick={() => handleToggleAutoApproval(true)}
               disabled={isTogglingAutoApproval}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1 ${
+              className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${
                 autoApprovalEnabled
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
-              title="Auto-Approve Mode: Automatically approve and publish stories live when you are offline or away"
+              title="Auto-approve: Converted stories with no duplicates and verified image skip straight to Approved"
             >
               <span>⚡</span>
-              <span>Auto-Approve (When Away)</span>
+              <span>Auto-approve</span>
             </button>
           </div>
 
-          {counts.pending > 0 && (
+          {/* More Actions Dropdown */}
+          <div className="relative">
             <button
               type="button"
-              disabled={actionLoading['all'] === 'approve'}
-              onClick={handleAutoApproveAllNow}
-              className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-              title="Schedule auto-approval for all pending stories with a 5-minute countdown and immediate email alert"
+              onClick={() => setShowMoreMenu((prev) => !prev)}
+              className="rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 px-3 py-2 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
             >
-              <span>⚡</span>
-              <span>{actionLoading['all'] === 'approve' ? 'Scheduling...' : `Auto-Approve All (${counts.pending})`}</span>
+              <span>••• More</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setAutoFetchEnabled((prev) => {
-                const next = !prev;
-                toast.info(next ? '🔄 Auto-Fetch ENABLED (Checking wires every 5m)' : '⏸️ Auto-Fetch PAUSED');
-                return next;
-              });
-            }}
-            className={`rounded-xl border font-bold px-3 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs ${
-              autoFetchEnabled
-                ? 'border-cyan-500/80 bg-cyan-950/60 text-cyan-300 ring-1 ring-cyan-500/30'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-            }`}
-            title="Automatically check news wire feeds every 5 minutes in background"
-          >
-            <span className={autoFetchEnabled ? 'animate-spin inline-block text-[11px]' : 'text-[11px]'}>🔄</span>
-            <span>Auto-Fetch: {autoFetchEnabled ? 'ON (5m)' : 'OFF'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowRuralIngest(!showRuralIngest)}
-            className="rounded-xl border border-blue-500/30 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60 font-bold px-3 py-2 text-xs transition cursor-pointer flex items-center gap-1.5"
-          >
-            <span>{showRuralIngest ? '✕ Close' : '+ FB / Insta'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={loadDrafts}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 transition cursor-pointer"
-          >
-            Refresh
-          </button>
-          <button
-            type="button"
-            disabled={syncing}
-            onClick={() => handleSync(false)}
-            className="rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold px-3.5 py-2 text-xs transition cursor-pointer disabled:opacity-50 shadow-xs"
-          >
-            {syncing ? 'Scanning...' : 'Fetch feeds'}
-          </button>
-          {counts.pending > 0 && (
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={handleConvertAllToDraftArticles}
-              className="rounded-xl border border-cyan-400 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:hover:bg-cyan-900/50 dark:text-cyan-200 font-bold px-3 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
-              title="Convert all pending AI drafts into Draft Articles under Articles tab"
-            >
-              <span>📥</span>
-              <span>Move to Drafts ({counts.pending})</span>
-            </button>
-          )}
+            {showMoreMenu && (
+              <div
+                className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-slate-900/95 backdrop-blur-md shadow-2xl py-1 z-30 text-xs"
+                onMouseLeave={() => setShowMoreMenu(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowRuralIngest(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center gap-2 cursor-pointer"
+                >
+                  <span>📱</span> Ingest Facebook / Rural Wire
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    handleSync(false);
+                  }}
+                  disabled={syncing}
+                  className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <span>📡</span> {syncing ? 'Scanning...' : 'Scan Live Wires Now'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    handleConvertAllToDraftArticles();
+                  }}
+                  disabled={actionLoading['all'] === 'convert_to_draft'}
+                  className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <span>📥</span> Move All to Pending Drafts
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setAutoFetchEnabled((prev) => !prev);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center justify-between cursor-pointer"
+                >
+                  <span>⏱️ Auto-Fetch (5m)</span>
+                  <span className={`font-mono font-bold ${autoFetchEnabled ? 'text-emerald-400' : 'text-slate-500'}`}>
+                    {autoFetchEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                {counts.pending > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      handleAutoApproveAllNow();
+                    }}
+                    className="w-full text-left px-3.5 py-2 text-emerald-400 hover:bg-emerald-950/40 flex items-center gap-2 cursor-pointer border-t border-slate-800/80"
+                  >
+                    <span>⚡</span> Auto-Approve All Pending
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Auto-Approval Active Notice Banner */}
-      {autoApprovalEnabled && (
-        <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/80 p-3.5 text-xs dark:border-emerald-800/80 dark:bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-950 dark:text-emerald-200 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xl">⚡</span>
-            <div>
-              <p className="font-bold">
-                Offline Auto-Approval is ENABLED (5-Minute Safety Buffer)
-              </p>
-              <p className="text-[11px] text-emerald-800 dark:text-emerald-400">
-                Incoming news wires are auto-approved and scheduled to go live after 5 minutes. Real-time advance email alerts are dispatched immediately to hafezzargar987@gmail.com with review links.
-              </p>
-            </div>
+      {/* Migration Notice if Needed */}
+      {!tableReady && (
+        <div className="rounded-2xl border border-amber-800/60 bg-amber-950/30 p-5 text-amber-200 space-y-3">
+          <div className="flex items-center gap-2 font-bold text-sm">
+            <span>⚠️</span> Database Table Required
           </div>
-          <button
-            type="button"
-            onClick={() => handleToggleAutoApproval(false)}
-            disabled={isTogglingAutoApproval}
-            className="rounded-lg border border-emerald-400 dark:border-emerald-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 transition cursor-pointer self-start sm:self-center"
-          >
-            Switch to Manual Review
-          </button>
-        </div>
-      )}
-
-      {/* Collapsible Rural Facebook & Instagram Ingest Card */}
-      {showRuralIngest && (
-        <form onSubmit={handleIngestRuralSocial} className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 sm:p-5 dark:border-blue-900/60 dark:bg-blue-950/20 shadow-xs space-y-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-blue-200/60 dark:border-blue-900/40 pb-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base">📡</span>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Rural Ground &amp; Social News Desk (Facebook / Instagram / WhatsApp)
-                </h3>
-                <span className="rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 px-2 py-0.5 text-[10px] font-bold">
-                  Rural J&amp;K
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Paste Facebook Page links, Reels, or raw village dispatches (supports Roman Urdu, Urdu, Hindi &amp; English).
-              </p>
-            </div>
-
-            {/* Quick Regional Preset Chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { label: 'Chenab Valley', source: 'Facebook (Chenab Valley Rural Desk)' },
-                { label: 'Pir Panjal', source: 'Facebook (Pir Panjal Ground Bureau)' },
-                { label: 'Kashmir Ground', source: 'Instagram (Kashmir Ground Wire)' },
-                { label: 'Jammu Rural', source: 'Facebook (Jammu Rural Wire)' },
-              ].map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => setRuralSourceName(preset.source)}
-                  className={`text-[11px] font-medium px-2 py-1 rounded-lg border transition cursor-pointer ${
-                    ruralSourceName === preset.source
-                      ? 'bg-blue-600 text-white border-blue-600 font-bold'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-400'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-8">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                Facebook / Instagram Post URL
-              </label>
-              <input
-                type="url"
-                placeholder="https://www.facebook.com/... or https://www.instagram.com/p/..."
-                value={ruralUrl}
-                onChange={(e) => setRuralUrl(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-blue-500"
-              />
-            </div>
-            <div className="sm:col-span-4">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                Source Label
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Facebook (Chenab Valley Desk)"
-                value={ruralSourceName}
-                onChange={(e) => setRuralSourceName(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-              Rural Dispatch Notes / Post Caption (Paste Urdu, Hindi, Roman Urdu, or Voice Transcripts)
-            </label>
-            <textarea
-              rows={3}
-              placeholder="e.g. Doda Thathri road per bhari barish se rasta band, ya police ne do afraad ko manfi ashiyaat ke sath giraftar kiya..."
-              value={ruralRawText}
-              onChange={(e) => setRuralRawText(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-blue-500"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-1">
+          <p className="text-xs text-amber-300/80">
+            The ai_drafts table needs to be created in your Supabase database before drafts can be managed.
+          </p>
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => {
-                setRuralUrl('');
-                setRuralRawText('');
-                setShowRuralIngest(false);
-              }}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+              onClick={() => copyToClipboard(migrationSql)}
+              className="rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-1.5 text-xs transition cursor-pointer"
             >
-              Cancel
+              {copiedSql ? '✓ Copied SQL' : 'Copy Migration SQL'}
             </button>
-            <button
-              type="submit"
-              disabled={isIngestingRural || (!ruralUrl.trim() && !ruralRawText.trim())}
-              className="rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 text-xs shadow-xs transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
-            >
-              {isIngestingRural ? '⚡ Synthesizing with Gemini...' : '⚡ Synthesize Ground Report'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Database Setup Banner (if tableReady is false) */}
-      {!tableReady && (
-        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/80 p-6 dark:border-amber-900/60 dark:bg-amber-950/30">
-          <div className="flex items-start gap-4">
-            <span className="text-3xl">⚠️</span>
-            <div className="flex-1">
-              <h3 className="text-base font-extrabold text-amber-900 dark:text-amber-200">
-                Step 1: Database Setup Required in Supabase
-              </h3>
-              <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-                The <code className="rounded bg-amber-200/60 px-1 py-0.5 font-mono text-xs dark:bg-amber-900/60">ai_drafts</code> table has not yet been executed in your Supabase project. Copy the SQL below and run it once in your Supabase SQL Editor.
-              </p>
-
-              <div className="relative mt-4">
-                <pre className="max-h-56 overflow-y-auto rounded-xl bg-slate-900 p-4 font-mono text-xs text-slate-100 dark:bg-black">
-                  {migrationSql}
-                </pre>
-                <div className="absolute right-3 top-3">
-                  <Button
-                    variant="emerald"
-                    size="sm"
-                    icon={copiedSql ? '✓' : '📋'}
-                    onClick={() => copyToClipboard(migrationSql)}
-                  >
-                    {copiedSql ? 'Copied!' : 'Copy SQL'}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center gap-3">
-                <Button variant="primary" size="sm" onClick={loadDrafts}>
-                  I Ran It, Check Again
-                </Button>
-              </div>
-            </div>
           </div>
         </div>
       )}
 
-      {/* Sub-header / Filter Pills + Search */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('pending')}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'pending'
-                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
-            }`}
-          >
-            <span>Pending review</span>
-            <span
-              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
-                activeTab === 'pending'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
-              }`}
-            >
-              {counts.pending}
-            </span>
-          </button>
+      {/* 2. Four Tabs in Work Order */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {/* Tab 1: Pending AI drafts */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('pending')}
+          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+            activeTab === 'pending'
+              ? 'bg-slate-900 border-slate-700 text-white shadow-sm ring-1 ring-slate-600'
+              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+          }`}
+        >
+          <span className="text-xs sm:text-sm font-semibold">Pending AI drafts</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+            {counts.pending}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('approved')}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'approved'
-                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
-            }`}
-          >
-            <span>Approved</span>
-            <span
-              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
-                activeTab === 'approved'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
-              }`}
-            >
-              {counts.approved}
-            </span>
-          </button>
+        {/* Tab 2: Ready for approval */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('ready')}
+          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+            activeTab === 'ready'
+              ? 'bg-slate-900 border-cyan-500/50 text-white shadow-sm ring-1 ring-cyan-500/50'
+              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+          }`}
+        >
+          <span className="text-xs sm:text-sm font-semibold">Ready for approval</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+            {counts.ready}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('rejected')}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'rejected'
-                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
-            }`}
-          >
-            <span>Rejected</span>
-            <span
-              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
-                activeTab === 'rejected'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
-              }`}
-            >
-              {counts.rejected}
-            </span>
-          </button>
+        {/* Tab 3: Approved */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('approved')}
+          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+            activeTab === 'approved'
+              ? 'bg-slate-900 border-emerald-500/50 text-white shadow-sm ring-1 ring-emerald-500/50'
+              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+          }`}
+        >
+          <span className="text-xs sm:text-sm font-semibold">Approved</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+            {counts.approved}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('all')}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'all'
-                ? 'bg-slate-900 text-white shadow-xs border border-slate-900 dark:bg-slate-800 dark:text-white dark:border-slate-700'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/60 dark:border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
-            }`}
-          >
-            <span>All wires</span>
-            <span
-              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
-                activeTab === 'all'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
-              }`}
-            >
-              {counts.total}
-            </span>
-          </button>
-        </div>
+        {/* Tab 4: Rejected */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('rejected')}
+          className={`flex items-center justify-between rounded-xl px-4 py-3 text-left transition border cursor-pointer ${
+            activeTab === 'rejected'
+              ? 'bg-slate-900 border-rose-500/50 text-white shadow-sm ring-1 ring-rose-500/50'
+              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+          }`}
+        >
+          <span className="text-xs sm:text-sm font-semibold">Rejected</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700">
+            {counts.rejected}
+          </span>
+        </button>
+      </div>
 
-        {/* Search */}
-        <div className="relative w-full sm:w-80">
+      {/* 3. Subtext below tabs & Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-400">
+        <p className="italic">
+          {activeTab === 'pending' && 'Free source. Gemini has not touched these yet.'}
+          {activeTab === 'ready' && 'Converted by Gemini. Ready for your editorial review or approval.'}
+          {activeTab === 'approved' && 'Published stories live on website.'}
+          {activeTab === 'rejected' && 'Dismissed stories. Can be restored to Ready if needed.'}
+        </p>
+
+        <div className="relative w-full sm:w-72">
           <input
             type="text"
-            placeholder="Search stories, sources, topics..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden dark:border-slate-800 dark:bg-slate-900/90 dark:text-white dark:placeholder:text-slate-500 transition shadow-2xs"
+            placeholder="Search headline, source, city..."
+            className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
           />
+          <span className="absolute left-2.5 top-2 text-slate-500">🔍</span>
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              className="absolute right-2.5 top-1.5 text-slate-500 hover:text-slate-300"
             >
               ✕
             </button>
@@ -1035,602 +953,525 @@ export default function AIDraftsApprovalPage() {
         </div>
       </div>
 
-      {/* Master-Detail Split Layout */}
+      {/* 4. Story Cards List */}
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-16 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
-          <span className="text-2xl block mb-2 animate-spin">⏳</span>
-          Loading AI editorial dispatches...
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-32 rounded-2xl bg-slate-900/50 border border-slate-800 animate-pulse" />
+          ))}
         </div>
       ) : filteredDrafts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/30 p-16 text-center">
-          <span className="mb-3 block text-3xl">✨</span>
-          <p className="text-base font-bold text-slate-800 dark:text-slate-300">
-            No {activeTab} dispatches found.
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-12 text-center text-slate-400 space-y-2">
+          <p className="text-2xl">📭</p>
+          <p className="text-sm font-semibold text-slate-300">
+            No stories in {activeTab === 'pending' ? 'Pending AI drafts' : activeTab === 'ready' ? 'Ready for approval' : activeTab}
           </p>
-          <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-            Click &quot;Fetch feeds now&quot; above or wait for the cloud background scanner to pull fresh dispatches from regional wires.
+          <p className="text-xs text-slate-500">
+            {activeTab === 'pending'
+              ? 'New wire stories will arrive automatically or click ••• More to scan wires.'
+              : 'Converted stories will appear here for review.'}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Column: Master Queue List */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-2.5 h-[calc(100vh-220px)] min-h-[580px] max-h-[85vh] overflow-y-auto pr-1.5">
-            {filteredDrafts.map((draft) => {
-              const isSelected = activeDraft?.id === draft.id;
-              const formattedDate = draft.published_at
-                ? new Date(draft.published_at).toLocaleString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: true,
-                  })
-                : 'Recent';
+        <div className="space-y-3">
+          {filteredDrafts.map((draft) => {
+            const aiEval = getDraftAiEvaluation(draft);
+            const hasDuplicate = draft.claims?.is_duplicate;
+            const hasImage = Boolean(draft.claims?.has_image || draft.claims?.featured_image_url);
+            const isConverting = actionLoading[draft.id] === 'convert_with_gemini';
+            const isApproving = actionLoading[draft.id] === 'approve';
+            const isRejecting = actionLoading[draft.id] === 'reject';
+            const isReopening = actionLoading[draft.id] === 'reopen';
 
-              const countdown = getDraftCountdown(draft, currentTime);
-
-              return (
-                <div
-                  key={draft.id}
-                  onClick={() => setSelectedDraftId(draft.id)}
-                  className={`group relative rounded-xl p-3.5 transition-all cursor-pointer ${
-                    isSelected
-                      ? 'border-l-4 border-l-cyan-600 dark:border-l-cyan-400 border border-cyan-400/60 bg-cyan-50/70 dark:bg-slate-900/90 shadow-md ring-1 ring-cyan-500/20'
-                      : 'border border-slate-200/90 bg-white hover:bg-slate-50/90 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/40 dark:hover:bg-slate-900/70 dark:hover:border-slate-700/80 shadow-2xs'
-                  }`}
-                >
-                  {/* Top row: Source, Topic, Date, Live Countdown */}
-                  <div className="flex items-center gap-1.5 mb-2 text-[11px] flex-wrap">
-                    <span className="rounded-md bg-purple-100 text-purple-800 border border-purple-200 dark:bg-purple-900/50 dark:text-purple-300 dark:border-purple-700/40 px-2 py-0.5 font-semibold">
-                      {draft.source_name}
+            return (
+              <div
+                key={draft.id}
+                onClick={() => {
+                  setSelectedDraftId(draft.id);
+                  setIsDrawerOpen(true);
+                }}
+                className="group relative rounded-2xl border border-slate-800 bg-slate-900/60 p-5 hover:border-slate-700 hover:bg-slate-900/90 transition cursor-pointer space-y-3 shadow-sm"
+              >
+                {/* Top Row: Pills & Date */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300 border border-slate-700">
+                      {draft.source_name || 'KJCPL Wire'}
                     </span>
-                    {draft.category && (
-                      <span className="rounded-md bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700/60 px-2 py-0.5 font-medium">
-                        {draft.category}
+                    {draft.district && (
+                      <span className="rounded-md bg-cyan-950/80 text-cyan-300 border border-cyan-800/60 px-2 py-0.5 font-medium capitalize">
+                        📍 {draft.district}
                       </span>
                     )}
-                    {(() => {
-                      const aiEval = getDraftAiEvaluation(draft);
-                      if (!aiEval) return null;
-                      return aiEval.passed ? (
-                        <span className="rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60 px-1.5 py-0.5 text-[10px] font-bold">
-                          🛡️ AI Passed
-                        </span>
-                      ) : (
-                        <span className="rounded-md bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60 px-1.5 py-0.5 text-[10px] font-bold">
-                          👤 Manual Review
-                        </span>
-                      );
-                    })()}
-                    {countdown.isAutoApproved && draft.status === 'pending' && (
-                      countdown.secondsLeft > 0 ? (
-                        <span className="rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 font-bold flex items-center gap-1 animate-pulse text-[10px]">
-                          <span>⏳</span>
-                          <span>Live in {Math.floor(countdown.secondsLeft / 60)}m {countdown.secondsLeft % 60 < 10 ? `0${countdown.secondsLeft % 60}` : countdown.secondsLeft % 60}s</span>
-                        </span>
-                      ) : (
-                        <span className="rounded-md bg-emerald-900 text-emerald-200 border border-emerald-500 px-2 py-0.5 font-bold flex items-center gap-1 text-[10px]">
-                          <span>⚡</span>
-                          <span>Publishing live...</span>
-                        </span>
-                      )
-                    )}
-                    <span className="text-slate-500 dark:text-slate-400 font-mono text-[10px] ml-auto">
-                      {formattedDate}
+                    <span className="rounded-md bg-purple-950/60 text-purple-300 border border-purple-800/40 px-2 py-0.5 font-medium">
+                      {draft.category || 'General'}
                     </span>
                   </div>
 
-                  {/* Headline */}
-                  <h3
-                    className={`text-xs font-bold line-clamp-2 leading-snug transition-colors ${
-                      isSelected
-                        ? 'text-slate-950 dark:text-white font-black'
-                        : 'text-slate-800 group-hover:text-cyan-700 dark:text-slate-300 dark:group-hover:text-white'
-                    }`}
-                  >
-                    {editedTitles[draft.id] !== undefined ? editedTitles[draft.id] : draft.source_title}
-                  </h3>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Right Column: Detail Reader & Review Workbench (Pinned Header + Scrollable Body + Pinned Footer) */}
-          {activeDraft && (
-            <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-slate-200/90 bg-white shadow-xl dark:border-slate-800/90 dark:bg-slate-900/80 h-[calc(100vh-220px)] min-h-[580px] max-h-[85vh] flex flex-col overflow-hidden">
-              {/* ZONE 1: Pinned Header (Does NOT scroll) */}
-              <div className="shrink-0 p-5 border-b border-slate-200/80 dark:border-slate-800/80 space-y-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
-                {/* Meta Tags & View Source */}
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2 flex-wrap text-xs">
-                    <span className="rounded-lg bg-purple-100 text-purple-800 border border-purple-200 dark:bg-purple-900/50 dark:text-purple-300 dark:border-purple-700/50 px-2.5 py-1 font-semibold text-xs">
-                      {activeDraft.source_name}
+                  {draft.published_at && (
+                    <span className="text-[11px] text-slate-500">
+                      {new Date(draft.published_at).toLocaleString('en-IN', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </span>
-                    {activeDraft.category && (
-                      <span className="rounded-lg bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 px-2.5 py-1 font-medium text-xs">
-                        {activeDraft.category}
-                      </span>
-                    )}
-                    {activeDraft.district && (
-                      <span className="rounded-lg bg-indigo-100 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/50 px-2.5 py-1 font-medium text-xs">
-                        📍 {activeDraft.district}
-                      </span>
-                    )}
-                    <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
-                      {activeDraft.published_at
-                        ? new Date(activeDraft.published_at).toLocaleString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: true,
-                          })
-                        : 'Recent'}
-                    </span>
-                  </div>
-
-                  {activeDraft.source_url && (
-                    <a
-                      href={activeDraft.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 transition"
-                    >
-                      <span>View source</span>
-                      <span>↗</span>
-                    </a>
                   )}
                 </div>
 
-                {/* 5-Minute Auto-Approval Live Countdown Banner */}
-                {(() => {
-                  const countdown = getDraftCountdown(activeDraft, currentTime);
-                  if (!countdown.isAutoApproved || activeDraft.status !== 'pending') return null;
-                  const mins = Math.floor(countdown.secondsLeft / 60);
-                  const secs = countdown.secondsLeft % 60;
-                  return (
-                    <div className="rounded-xl border border-emerald-500/50 bg-emerald-950/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-200 shadow-sm">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-xl animate-pulse">⏳</span>
-                        <div>
-                          <p className="font-bold text-xs flex items-center gap-2">
-                            <span>Auto-Approved • Goes Live on Website in {mins}m {secs < 10 ? `0${secs}` : secs}s</span>
-                            {countdown.scheduledTimeIST && (
-                              <span className="text-[10px] text-emerald-400 font-mono">({countdown.scheduledTimeIST} IST)</span>
-                            )}
-                          </p>
-                          <p className="text-[11px] text-emerald-400/80 mt-0.5">
-                            Advance email alert dispatched to hafezzargar987@gmail.com. You can publish live immediately, edit, or reject before countdown expires.
-                          </p>
-                        </div>
-                      </div>
+                {/* Headline */}
+                <h3 className="text-base sm:text-lg font-bold text-slate-100 group-hover:text-cyan-400 transition leading-snug">
+                  {draft.source_title}
+                </h3>
+
+                {/* Excerpt / Summary */}
+                {draft.summary && (
+                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                    {draft.summary}
+                  </p>
+                )}
+
+                {/* Bottom Row: Badges & Tab Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/60">
+                  {/* Badges: Languages, Duplicate, Image, Quality */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Language Badge */}
+                    <span className="rounded-md bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                      EN{draft.summary_hi ? ' • HI' : ''}{draft.summary_ur ? ' • UR' : ''}
+                    </span>
+
+                    {/* Duplicate Badge */}
+                    {hasDuplicate ? (
+                      <span className="rounded-md bg-amber-950/70 text-amber-300 border border-amber-800/60 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                        ⚠️ Possible duplicate
+                      </span>
+                    ) : (
+                      <span className="rounded-md bg-emerald-950/60 text-emerald-300 border border-emerald-800/50 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                        ✓ No duplicate
+                      </span>
+                    )}
+
+                    {/* Image Badge */}
+                    {hasImage ? (
+                      <span className="rounded-md bg-sky-950/70 text-sky-300 border border-sky-800/60 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                        ✓ Image ok
+                      </span>
+                    ) : (
+                      <span className="rounded-md bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                        📷 Need image
+                      </span>
+                    )}
+
+                    {/* Quality Check Badge */}
+                    {aiEval && (
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border ${
+                          aiEval.passed
+                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
+                            : 'bg-rose-950/70 text-rose-300 border-rose-800/60'
+                        }`}
+                      >
+                        {aiEval.passed ? '🛡️ Quality ✓' : '🛡️ Needs review'}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Actions (One Primary per Tab) */}
+                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                    {activeTab === 'pending' && (
                       <button
                         type="button"
-                        disabled={actionLoading[activeDraft.id] === 'approve'}
-                        onClick={() => handlePublishNow(activeDraft)}
-                        className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-1.5 text-xs transition cursor-pointer self-start sm:self-center shadow-xs shrink-0"
+                        disabled={isConverting}
+                        onClick={() => handleConvertWithGemini(draft.id)}
+                        className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold px-3.5 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
                       >
-                        ⚡ Publish Live Now
+                        <span>✨</span>
+                        <span>{isConverting ? 'Converting with Gemini...' : 'Convert with Gemini'}</span>
                       </button>
-                    </div>
-                  );
-                })()}
+                    )}
 
-                {/* Big Headline (Permanent / Fixed at Top) */}
-                {editingDraftId === activeDraft.id ? (
-                  <div className="space-y-3">
-                    <div>
-                      <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1.5">
-                        Edit Headline:
-                      </label>
-                      <input
-                        type="text"
-                        value={
-                          editedTitles[activeDraft.id] !== undefined
-                            ? editedTitles[activeDraft.id]
-                            : activeDraft.source_title
-                        }
-                        onChange={(e) =>
-                          setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-bold text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                          Category:
-                        </label>
-                        <select
-                          value={editedCategories[activeDraft.id] || activeDraft.category || 'Local News'}
-                          onChange={(e) => setEditedCategories((p) => ({ ...p, [activeDraft.id]: e.target.value }))}
-                          className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    {activeTab === 'ready' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isRejecting}
+                          onClick={() => handleReject(draft.id)}
+                          className="rounded-xl border border-rose-800/80 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 font-semibold px-3 py-1.5 text-xs transition cursor-pointer disabled:opacity-50"
                         >
-                          {CATEGORY_OPTIONS.map((c) => (
-                            <option key={c.value} value={c.value}>
-                              {c.value}
-                            </option>
-                          ))}
-                        </select>
+                          {isRejecting ? 'Rejecting...' : '✕ Reject'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isApproving}
+                          onClick={() => handleApprove(draft)}
+                          className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1 shadow-sm"
+                        >
+                          <span>✓</span>
+                          <span>{isApproving ? 'Publishing...' : 'Approve'}</span>
+                        </button>
+                      </>
+                    )}
+
+                    {activeTab === 'approved' && (
+                      <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                        <span>✓</span> Published live
+                      </span>
+                    )}
+
+                    {activeTab === 'rejected' && (
+                      <button
+                        type="button"
+                        disabled={isReopening}
+                        onClick={() => handleReopen(draft.id)}
+                        className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3.5 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                      >
+                        <span>↩</span>
+                        <span>{isReopening ? 'Restoring...' : 'Restore to Ready'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 5. Slide-Over Detail Drawer (Inspector) */}
+      {isDrawerOpen && activeDraft && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsDrawerOpen(false)}
+          />
+
+          {/* Drawer Pane */}
+          <div className="relative w-full max-w-2xl bg-slate-900 border-l border-slate-800 h-full overflow-y-auto p-6 space-y-6 shadow-2xl flex flex-col justify-between">
+            <div className="space-y-6">
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs uppercase tracking-wider text-slate-500 font-mono">
+                    Story Inspector
+                  </span>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    activeDraft.status === 'pending'
+                      ? 'bg-amber-900/60 text-amber-300'
+                      : activeDraft.status === 'ready'
+                      ? 'bg-cyan-900/60 text-cyan-300'
+                      : activeDraft.status === 'approved'
+                      ? 'bg-emerald-900/60 text-emerald-300'
+                      : 'bg-rose-900/60 text-rose-300'
+                  }`}>
+                    {activeDraft.status}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Source & Original URL */}
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-slate-200">{activeDraft.source_name}</span>
+                  {activeDraft.district && (
+                    <span className="capitalize text-cyan-400">📍 {activeDraft.district}</span>
+                  )}
+                </div>
+                {activeDraft.source_url && (
+                  <a
+                    href={activeDraft.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-cyan-400 hover:underline flex items-center gap-1"
+                  >
+                    <span>Original Source</span>
+                    <span>↗</span>
+                  </a>
+                )}
+              </div>
+
+              {/* Editable Headline */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Headline
+                </label>
+                <input
+                  type="text"
+                  value={
+                    editingDraftId === activeDraft.id
+                      ? editedTitles[activeDraft.id] ?? activeDraft.source_title
+                      : activeDraft.source_title
+                  }
+                  onChange={(e) => {
+                    setEditingDraftId(activeDraft.id);
+                    setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }));
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-bold text-white focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Language Switcher Tabs */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Synthesized Body Content
+                  </label>
+                  <div className="flex items-center rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setDrawerLang('en')}
+                      className={`px-2 py-0.5 rounded font-mono font-bold ${
+                        drawerLang === 'en' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      English
+                    </button>
+                    {activeDraft.summary_hi && (
+                      <button
+                        type="button"
+                        onClick={() => setDrawerLang('hi')}
+                        className={`px-2 py-0.5 rounded font-mono font-bold ${
+                          drawerLang === 'hi' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        हिंदी
+                      </button>
+                    )}
+                    {activeDraft.summary_ur && (
+                      <button
+                        type="button"
+                        onClick={() => setDrawerLang('ur')}
+                        className={`px-2 py-0.5 rounded font-mono font-bold ${
+                          drawerLang === 'ur' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        اردو
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {drawerLang === 'en' ? (
+                  <textarea
+                    rows={6}
+                    value={
+                      editingDraftId === activeDraft.id
+                        ? editedSummaries[activeDraft.id] ?? activeDraft.summary
+                        : activeDraft.summary
+                    }
+                    onChange={(e) => {
+                      setEditingDraftId(activeDraft.id);
+                      setEditedSummaries((p) => ({ ...p, [activeDraft.id]: e.target.value }));
+                    }}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs leading-relaxed text-slate-200 focus:border-cyan-500 focus:outline-none font-sans"
+                  />
+                ) : drawerLang === 'hi' ? (
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs leading-relaxed text-slate-300">
+                    {activeDraft.summary_hi}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs leading-relaxed text-slate-300 font-serif text-right" dir="rtl">
+                    {activeDraft.summary_ur}
+                  </div>
+                )}
+              </div>
+
+              {/* 3-Tier AI Inspection Card */}
+              {activeDraft.claims?.ai_evaluation && (
+                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                      <span>🛡️</span> Automatic AI Quality Inspection
+                    </span>
+                    <span className={`font-mono font-bold ${activeDraft.claims.ai_evaluation.passed ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {activeDraft.claims.ai_evaluation.passed ? 'PASSED (100%)' : 'MANUAL REVIEW REQUIRED'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div className="rounded-lg bg-slate-900 border border-slate-800 p-2">
+                      <div className="text-slate-400">Quality</div>
+                      <div className="font-bold text-slate-200">
+                        {activeDraft.claims.ai_evaluation.checks?.quality?.score ?? 100}%
                       </div>
-                      <div>
-                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                          District:
-                        </label>
-                        <select
-                          value={
-                            editedDistricts[activeDraft.id] !== undefined
-                              ? editedDistricts[activeDraft.id]
-                              : (activeDraft.district || '')
-                          }
-                          onChange={(e) => setEditedDistricts((p) => ({ ...p, [activeDraft.id]: e.target.value }))}
-                          className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                        >
-                          <option value="">None / Regional</option>
-                          {DISTRICT_GROUPS.flatMap((g) => g.districts).map((d) => (
-                            <option key={d.slug} value={d.slug}>
-                              {d.name}
-                            </option>
-                          ))}
-                        </select>
+                    </div>
+                    <div className="rounded-lg bg-slate-900 border border-slate-800 p-2">
+                      <div className="text-slate-400">Copyright</div>
+                      <div className="font-bold text-slate-200">
+                        {activeDraft.claims.ai_evaluation.checks?.copyright?.score ?? 100}%
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-900 border border-slate-800 p-2">
+                      <div className="text-slate-400">Relevance</div>
+                      <div className="font-bold text-slate-200">
+                        {activeDraft.claims.ai_evaluation.checks?.relevance?.score ?? 100}%
                       </div>
                     </div>
                   </div>
-                ) : (
-                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-snug line-clamp-3">
-                    {editedTitles[activeDraft.id] !== undefined
-                      ? editedTitles[activeDraft.id]
-                      : activeDraft.source_title}
-                  </h2>
-                )}
-
-                {/* Language Switcher Bar */}
-                <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-950/80 p-1 border border-slate-200 dark:border-slate-800/80 w-fit">
-                  <button
-                    type="button"
-                    onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'en' }))}
-                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                      (activeLangTab[activeDraft.id] || 'en') === 'en'
-                        ? 'bg-white text-slate-900 border border-slate-200/80 shadow-xs dark:bg-slate-800 dark:text-white dark:border-slate-700'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                    }`}
-                  >
-                    English
-                  </button>
-                  {activeDraft.summary_hi && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'hi' }))}
-                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                        activeLangTab[activeDraft.id] === 'hi'
-                          ? 'bg-orange-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                      }`}
-                    >
-                      हिंदी (Hindi)
-                    </button>
-                  )}
-                  {activeDraft.summary_ur && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveLangTab((p) => ({ ...p, [activeDraft.id]: 'ur' }))}
-                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                        activeLangTab[activeDraft.id] === 'ur'
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                      }`}
-                    >
-                      اردو (Urdu)
-                    </button>
-                  )}
                 </div>
-              </div>
+              )}
 
-              {/* ZONE 2: Scrollable Middle Body (Article text + checks + claims scroll here) */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                {/* 3-Tier Automatic AI Checks & Editorial Decision Banner (Flowchart Alignment) */}
-                {(() => {
-                  const aiReport = getDraftAiEvaluation(activeDraft);
-                  if (!aiReport) return null;
-
-                  return (
-                    <div className={`rounded-xl border p-4 space-y-3 ${
-                      aiReport.passed
-                        ? 'border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20 text-slate-800 dark:text-emerald-100'
-                        : 'border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/20 text-slate-800 dark:text-amber-100'
-                    }`}>
-                      <div className="flex items-center justify-between gap-2 flex-wrap border-b pb-2.5 border-slate-200/80 dark:border-slate-800/80">
-                        <div className="flex items-center gap-2">
-                          <span className="text-base">{aiReport.passed ? '🛡️' : '⚠️'}</span>
-                          <div>
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                              Automatic AI Checks (Quality • Copyright • Relevance)
-                            </h4>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {aiReport.passed
-                                ? 'Passed all automated checks. Verified 100% competitor-free and structurally sound.'
-                                : 'Routed to Manual: Editor Reviews (A person looks at it before publishing).'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                          aiReport.passed
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'bg-amber-600 text-white shadow-xs'
-                        }`}>
-                          {aiReport.passed ? '✓ Auto Approved Pathway' : '👤 Manual Editor Review'}
-                        </span>
+              {/* Claims Checklist */}
+              {Array.isArray(activeDraft.claims?.original_claims) && activeDraft.claims.original_claims.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Factual Claims Checklist
+                  </span>
+                  <div className="space-y-1.5">
+                    {activeDraft.claims.original_claims.map((claim: string, idx: number) => (
+                      <div key={idx} className="flex items-start gap-2 text-xs text-slate-300">
+                        <span className="text-emerald-400">✓</span>
+                        <span>{claim}</span>
                       </div>
-
-                      {/* 3-Checks Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                        {/* 1. Quality */}
-                        <div className={`rounded-lg p-2.5 border ${
-                          aiReport.checks.quality.passed
-                            ? 'border-emerald-300/60 bg-emerald-100/50 dark:border-emerald-800/50 dark:bg-emerald-950/40'
-                            : 'border-red-300/60 bg-red-100/50 dark:border-red-900/50 dark:bg-red-950/40'
-                        }`}>
-                          <div className="flex items-center justify-between font-bold mb-1">
-                            <span>1. Quality Check</span>
-                            <span>{aiReport.checks.quality.passed ? '✓ Pass' : '✗ Flagged'}</span>
-                          </div>
-                          <p className="text-[11px] opacity-90 line-clamp-2">
-                            {aiReport.checks.quality.details}
-                          </p>
-                        </div>
-
-                        {/* 2. Copyright */}
-                        <div className={`rounded-lg p-2.5 border ${
-                          aiReport.checks.copyright.passed
-                            ? 'border-emerald-300/60 bg-emerald-100/50 dark:border-emerald-800/50 dark:bg-emerald-950/40'
-                            : 'border-red-300/60 bg-red-100/50 dark:border-red-900/50 dark:bg-red-950/40'
-                        }`}>
-                          <div className="flex items-center justify-between font-bold mb-1">
-                            <span>2. Copyright Check</span>
-                            <span>{aiReport.checks.copyright.passed ? '✓ Clear' : '✗ Detected'}</span>
-                          </div>
-                          <p className="text-[11px] opacity-90 line-clamp-2">
-                            {aiReport.checks.copyright.details}
-                          </p>
-                        </div>
-
-                        {/* 3. Relevance */}
-                        <div className={`rounded-lg p-2.5 border ${
-                          aiReport.checks.relevance.passed
-                            ? 'border-emerald-300/60 bg-emerald-100/50 dark:border-emerald-800/50 dark:bg-emerald-950/40'
-                            : 'border-red-300/60 bg-red-100/50 dark:border-red-900/50 dark:bg-red-950/40'
-                        }`}>
-                          <div className="flex items-center justify-between font-bold mb-1">
-                            <span>3. Relevance Check</span>
-                            <span>{aiReport.checks.relevance.passed ? '✓ Verified' : '✗ Alert'}</span>
-                          </div>
-                          <p className="text-[11px] opacity-90 line-clamp-2">
-                            {aiReport.checks.relevance.details}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Reasons list if failed */}
-                      {!aiReport.passed && aiReport.reasons.length > 0 && (
-                        <div className="text-[11px] text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 rounded-lg p-2 border border-red-200 dark:border-red-900/40">
-                          <span className="font-bold">Reasons routed to person: </span>
-                          <span>{aiReport.reasons.join(' • ')}</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Main Body Text Container */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 p-4 sm:p-5">
-                  {(activeLangTab[activeDraft.id] || 'en') === 'en' && (
-                    <>
-                      {editingDraftId === activeDraft.id ? (
-                        <textarea
-                          rows={8}
-                          value={
-                            editedSummaries[activeDraft.id] !== undefined
-                              ? editedSummaries[activeDraft.id]
-                              : activeDraft.summary
-                          }
-                          onChange={(e) =>
-                            setEditedSummaries((p) => ({ ...p, [activeDraft.id]: e.target.value }))
-                          }
-                          className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-hidden leading-relaxed dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                        />
-                      ) : (
-                        <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line font-normal">
-                          {editedSummaries[activeDraft.id] !== undefined
-                            ? editedSummaries[activeDraft.id]
-                            : activeDraft.summary}
-                        </p>
-                      )}
-                    </>
-                  )}
-
-                  {activeLangTab[activeDraft.id] === 'hi' && (
-                    <p className="font-serif text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line">
-                      {activeDraft.summary_hi}
-                    </p>
-                  )}
-
-                  {activeLangTab[activeDraft.id] === 'ur' && (
-                    <div dir="rtl">
-                      <p className="font-serif text-base leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line">
-                        {activeDraft.summary_ur}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Verified Claims (if any) */}
-                {(() => {
-                  const claimsList = Array.isArray(activeDraft.claims)
-                    ? activeDraft.claims
-                    : Array.isArray(activeDraft.claims?.original_claims)
-                    ? activeDraft.claims.original_claims
-                    : [];
-
-                  if (claimsList.length === 0) return null;
-
-                  return (
-                    <div className="rounded-xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/60 dark:bg-slate-950/40 p-4 space-y-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 block">
-                        🔍 Verified Claims
-                      </span>
-                      <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                        {claimsList.map((c: string, i: number) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <span className="text-purple-600 dark:text-purple-400 font-bold">•</span>
-                            <span>{c}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })()}
-
-                {/* Tags */}
-                {activeDraft.tags && Array.isArray(activeDraft.tags) && activeDraft.tags.length > 0 && (
-                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                    {activeDraft.tags.map((tag, idx) => (
-                      <span
-                        key={idx}
-                        className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800/80 dark:text-slate-400 dark:border-slate-700/60 px-2 py-0.5 text-[10px] font-medium"
-                      >
-                        #{tag}
-                      </span>
                     ))}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+            </div>
 
-              {/* ZONE 3: Pinned Footer Action Bar (Does NOT scroll away) */}
-              <div className="shrink-0 p-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-950/70 flex items-center justify-between gap-3 flex-wrap z-10">
-                {/* Verification Checkbox */}
-                {activeDraft.status === 'pending' ? (
-                  <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(checkedClaims[activeDraft.id])}
-                      onChange={(e) =>
-                        setCheckedClaims((p) => ({ ...p, [activeDraft.id]: e.target.checked }))
-                      }
-                      className="rounded border-slate-300 bg-white text-cyan-600 focus:ring-cyan-500 h-4 w-4 cursor-pointer dark:border-slate-700 dark:bg-slate-800"
-                    />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">Verified factual claims</span>
-                  </label>
-                ) : (
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    Status: <span className="font-bold uppercase text-emerald-600 dark:text-emerald-400">{activeDraft.status}</span>
-                  </div>
+            {/* Drawer Action Footer */}
+            <div className="pt-4 border-t border-slate-800 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setIsDrawerOpen(false)}
+                className="rounded-xl border border-slate-800 bg-slate-800/80 hover:bg-slate-800 text-slate-300 font-semibold px-4 py-2 text-xs cursor-pointer"
+              >
+                Close
+              </button>
+
+              <div className="flex items-center gap-2">
+                {activeDraft.status === 'pending' && (
+                  <button
+                    type="button"
+                    disabled={actionLoading[activeDraft.id] === 'convert_with_gemini'}
+                    onClick={async () => {
+                      await handleConvertWithGemini(activeDraft.id);
+                      setIsDrawerOpen(false);
+                    }}
+                    className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 text-white font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-50"
+                  >
+                    ✨ Convert with Gemini
+                  </button>
                 )}
 
-                <div className="flex items-center gap-2.5 ml-auto flex-wrap">
-                  {activeDraft.status === 'pending' && (
+                {activeDraft.status === 'ready' && (
+                  <>
                     <button
                       type="button"
                       disabled={actionLoading[activeDraft.id] === 'reject'}
-                      onClick={() => handleReject(activeDraft.id)}
-                      className="rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 dark:text-rose-400 px-3.5 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-                    >
-                      {actionLoading[activeDraft.id] === 'reject' ? 'Rejecting...' : 'Reject'}
-                    </button>
-                  )}
-
-                  {activeDraft.status === 'pending' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (editingDraftId === activeDraft.id) {
-                          setEditingDraftId(null);
-                        } else {
-                          setEditingDraftId(activeDraft.id);
-                          setEditedTitles((p) => ({ ...p, [activeDraft.id]: activeDraft.source_title }));
-                          setEditedSummaries((p) => ({ ...p, [activeDraft.id]: activeDraft.summary }));
-                          setEditedCategories((p) => ({ ...p, [activeDraft.id]: activeDraft.category }));
-                          setEditedDistricts((p) => ({ ...p, [activeDraft.id]: activeDraft.district || '' }));
-                        }
+                      onClick={async () => {
+                        await handleReject(activeDraft.id);
+                        setIsDrawerOpen(false);
                       }}
-                      className="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                      className="rounded-xl border border-rose-800 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 font-semibold px-3.5 py-2 text-xs transition cursor-pointer"
                     >
-                      {editingDraftId === activeDraft.id ? 'Cancel edit' : 'Edit preview'}
+                      ✕ Reject
                     </button>
-                  )}
-
-                  {activeDraft.status === 'pending' && (
                     <button
                       type="button"
-                      disabled={actionLoading[activeDraft.id] === 'rewrite_ai'}
-                      onClick={() => handleRewriteDraftWithAI(activeDraft)}
-                      className="rounded-xl border border-indigo-400 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 dark:border-indigo-600 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-200 font-bold px-3.5 py-2 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1 shadow-2xs"
-                      title="AI deeply understands this news and rewrites the headline and summary in simple, 100% original language"
+                      disabled={actionLoading[activeDraft.id] === 'approve'}
+                      onClick={async () => {
+                        await handleApprove(activeDraft);
+                        setIsDrawerOpen(false);
+                      }}
+                      className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 text-xs transition cursor-pointer"
                     >
-                      <span>✨</span>
-                      <span>{actionLoading[activeDraft.id] === 'rewrite_ai' ? 'Rewriting in Simple Words...' : 'AI Rewrite in Simple Words'}</span>
+                      ✓ Approve and publish
                     </button>
-                  )}
+                  </>
+                )}
 
-                  {activeDraft.status === 'pending' && (
-                    <button
-                      type="button"
-                      disabled={actionLoading[activeDraft.id] === 'convert_to_draft'}
-                      onClick={() => handleOpenInArticleEditor(activeDraft)}
-                      className="rounded-xl border border-cyan-500 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 dark:border-cyan-500/80 dark:bg-cyan-950/70 dark:hover:bg-cyan-900/60 dark:text-cyan-200 font-bold px-4 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-                      title="Save as Draft Article and open directly in Article Editor to edit text, category, and district in one place"
-                    >
-                      <span>📝</span>
-                      <span>
-                        {actionLoading[activeDraft.id] === 'convert_to_draft'
-                          ? 'Opening in Editor...'
-                          : 'Open in Article Editor (Save as Draft)'}
-                      </span>
-                    </button>
-                  )}
-
-                  {activeDraft.status === 'pending' && (
-                    <>
-                      {getDraftCountdown(activeDraft, currentTime).isAutoApproved ? (
-                        <button
-                          type="button"
-                          disabled={actionLoading[activeDraft.id] === 'approve'}
-                          onClick={() => handlePublishNow(activeDraft)}
-                          className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-40 shadow-xs flex items-center gap-1.5"
-                          title="Skip remaining countdown and display immediately on live website"
-                        >
-                          <span>⚡</span>
-                          <span>{actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Publish Live Now (Skip Timer)'}</span>
-                        </button>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            disabled={actionLoading[activeDraft.id] === 'schedule_auto'}
-                            onClick={() => handleScheduleAutoApprove(activeDraft)}
-                            className="rounded-xl border border-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 dark:border-emerald-600 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 dark:text-emerald-200 font-bold px-3.5 py-2 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1 shadow-2xs"
-                            title="Schedule auto-approval with 5-minute countdown and email alert to hafezzargar987@gmail.com"
-                          >
-                            <span>⚡</span>
-                            <span>{actionLoading[activeDraft.id] === 'schedule_auto' ? 'Scheduling...' : 'Auto-Approve (5m Delay)'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!Boolean(checkedClaims[activeDraft.id]) || actionLoading[activeDraft.id] === 'approve'}
-                            onClick={() => handleApprove(activeDraft)}
-                            className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white dark:bg-emerald-400 dark:hover:bg-emerald-300 dark:text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-                          >
-                            {actionLoading[activeDraft.id] === 'approve' ? 'Publishing...' : 'Approve and publish'}
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
+                {activeDraft.status === 'rejected' && (
+                  <button
+                    type="button"
+                    disabled={actionLoading[activeDraft.id] === 'reopen'}
+                    onClick={async () => {
+                      await handleReopen(activeDraft.id);
+                      setIsDrawerOpen(false);
+                    }}
+                    className="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-4 py-2 text-xs transition cursor-pointer"
+                  >
+                    ↩ Restore to Ready
+                  </button>
+                )}
               </div>
             </div>
-          )}
+          </div>
+        </div>
+      )}
+
+      {/* 6. Rural Ingest Modal */}
+      {showRuralIngest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <span>📱</span> Ingest Rural Facebook / Social Wire
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRuralIngest(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-400 font-semibold">Source Desk / Page</label>
+                <input
+                  type="text"
+                  value={ruralSourceName}
+                  onChange={(e) => setRuralSourceName(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div>
+                <label className="text-slate-400 font-semibold">Post URL (Optional)</label>
+                <input
+                  type="text"
+                  value={ruralUrl}
+                  onChange={(e) => setRuralUrl(e.target.value)}
+                  placeholder="https://facebook.com/..."
+                  className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div>
+                <label className="text-slate-400 font-semibold">Raw Text / Ground Dispatch</label>
+                <textarea
+                  rows={4}
+                  value={ruralRawText}
+                  onChange={(e) => setRuralRawText(e.target.value)}
+                  placeholder="Paste the Hindi, Urdu, or English dispatch text here..."
+                  className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-slate-200 focus:outline-none focus:border-cyan-500 leading-relaxed"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowRuralIngest(false)}
+                className="rounded-xl border border-slate-800 px-3.5 py-1.5 text-xs text-slate-400 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isIngestingRural || !ruralRawText.trim()}
+                onClick={() => handleIngestRuralSocial()}
+                className="rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold px-4 py-1.5 text-xs transition disabled:opacity-50"
+              >
+                {isIngestingRural ? 'Ingesting...' : 'Ingest and Synthesize'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
