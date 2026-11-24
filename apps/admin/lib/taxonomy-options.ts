@@ -253,6 +253,172 @@ export const IMAGE_PRESETS = [
  * Normalizes any category string (including YouTube channel presets or legacy strings)
  * into a canonical category from the official KJIN database taxonomy.
  */
+export type GeographicalNewsScope = 'Local News' | 'National' | 'International';
+
+export interface ScopeClassificationResult {
+  scope: GeographicalNewsScope;
+  category: 'Local News' | 'Problems' | 'National' | 'International';
+  district: string | null;
+  dateline: string;
+  matchedReason: string;
+}
+
+/**
+ * 3-Tier Geographic Scope Classifier:
+ * - Local News: Srinagar, Kashmir, Jammu, Doda, Kishtwar, Bhaderwah, Ramban, Anantnag, Baramulla, and all J&K districts & civic problems.
+ * - National News: Rest of India (outside J&K) such as Delhi, Tamil Nadu, Mumbai, Punjab, Kerala, Parliament, Supreme Court.
+ * - International News: Outside India (US, Russia, Ukraine, Middle East, Gaza, China, Pakistan, Europe, etc.).
+ */
+export function classifyNewsGeographicalScope(
+  title: string = '',
+  content: string = '',
+  sourceName: string = '',
+  hintCategory?: string | null
+): ScopeClassificationResult {
+  const text = `${title} ${content} ${sourceName}`.toLowerCase();
+  const lowerHint = (hintCategory || '').toLowerCase();
+
+  // 1. Check for Civic / Problem keywords in J&K context
+  const isCivicProblem =
+    lowerHint.includes('problem') ||
+    text.includes('water supply') ||
+    text.includes('power outage') ||
+    text.includes('load shedding') ||
+    text.includes('pdd') ||
+    text.includes('jal shakti') ||
+    text.includes('broken road') ||
+    text.includes('pothole') ||
+    text.includes('hospital shortage') ||
+    text.includes('drainage') ||
+    text.includes('grievance');
+
+  // 2. Comprehensive Jammu & Kashmir & Ladakh location matchers
+  const jkKeywords: { term: string; district: string; dateline: string }[] = [
+    // Chenab Valley
+    { term: 'doda', district: 'doda', dateline: 'DODA —' },
+    { term: 'kishtwar', district: 'kishtwar', dateline: 'KISHTWAR —' },
+    { term: 'kistwar', district: 'kishtwar', dateline: 'KISHTWAR —' },
+    { term: 'bhaderwah', district: 'doda', dateline: 'BHADERWAH —' },
+    { term: 'bhadarwah', district: 'doda', dateline: 'BHADERWAH —' },
+    { term: 'bhadwerah', district: 'doda', dateline: 'BHADERWAH —' },
+    { term: 'ramban', district: 'ramban', dateline: 'RAMBAN —' },
+    { term: 'banihal', district: 'ramban', dateline: 'BANIHAL —' },
+    { term: 'batote', district: 'ramban', dateline: 'BATOTE —' },
+    { term: 'thathri', district: 'doda', dateline: 'THATHRI —' },
+    { term: 'gandoh', district: 'doda', dateline: 'GANDOH —' },
+    { term: 'padder', district: 'kishtwar', dateline: 'PADDER —' },
+    { term: 'sinthan', district: 'kishtwar', dateline: 'SINTHAN TOP —' },
+    { term: 'chenab valley', district: 'doda', dateline: 'CHENAB VALLEY —' },
+
+    // Kashmir Valley
+    { term: 'srinagar', district: 'srinagar', dateline: 'SRINAGAR —' },
+    { term: 'kashmir', district: 'srinagar', dateline: 'SRINAGAR —' },
+    { term: 'anantnag', district: 'anantnag', dateline: 'ANANTNAG —' },
+    { term: 'baramulla', district: 'baramulla', dateline: 'BARAMULLA —' },
+    { term: 'budgam', district: 'budgam', dateline: 'BUDGAM —' },
+    { term: 'pulwama', district: 'pulwama', dateline: 'PULWAMA —' },
+    { term: 'kupwara', district: 'kupwara', dateline: 'KUPWARA —' },
+    { term: 'shopian', district: 'shopian', dateline: 'SHOPIAN —' },
+    { term: 'ganderbal', district: 'ganderbal', dateline: 'GANDERBAL —' },
+    { term: 'bandipora', district: 'bandipora', dateline: 'BANDIPORA —' },
+    { term: 'kulgam', district: 'kulgam', dateline: 'KULGAM —' },
+    { term: 'pampore', district: 'pulwama', dateline: 'PAMPORE —' },
+    { term: 'gulmarg', district: 'baramulla', dateline: 'GULMARG —' },
+    { term: 'pahalgam', district: 'anantnag', dateline: 'PAHALGAM —' },
+    { term: 'sopore', district: 'baramulla', dateline: 'SOPORE —' },
+    { term: 'sonamarg', district: 'ganderbal', dateline: 'SONAMARG —' },
+    { term: 'dal lake', district: 'srinagar', dateline: 'SRINAGAR —' },
+    { term: 'lal chowk', district: 'srinagar', dateline: 'SRINAGAR —' },
+
+    // Jammu Division
+    { term: 'jammu', district: 'jammu', dateline: 'JAMMU —' },
+    { term: 'udhampur', district: 'udhampur', dateline: 'UDHAMPUR —' },
+    { term: 'kathua', district: 'kathua', dateline: 'KATHUA —' },
+    { term: 'rajouri', district: 'rajouri', dateline: 'RAJOURI —' },
+    { term: 'poonch', district: 'poonch', dateline: 'POONCH —' },
+    { term: 'reasi', district: 'reasi', dateline: 'REASI —' },
+    { term: 'samba', district: 'samba', dateline: 'SAMBA —' },
+    { term: 'katra', district: 'reasi', dateline: 'KATRA —' },
+    { term: 'vaishno devi', district: 'reasi', dateline: 'KATRA —' },
+    { term: 'akhnoor', district: 'jammu', dateline: 'AKHNOOR —' },
+
+    // Ladakh
+    { term: 'leh', district: 'leh', dateline: 'LEH —' },
+    { term: 'kargil', district: 'kargil', dateline: 'KARGIL —' },
+    { term: 'ladakh', district: 'leh', dateline: 'LEH —' },
+
+    // Broad J&K Identifiers
+    { term: 'j&k', district: 'srinagar', dateline: 'SRINAGAR —' },
+    { term: 'jammu and kashmir', district: 'srinagar', dateline: 'SRINAGAR —' },
+    { term: 'jammu & kashmir', district: 'srinagar', dateline: 'SRINAGAR —' },
+    { term: 'jk ut', district: 'srinagar', dateline: 'SRINAGAR —' },
+    { term: 'j&k administration', district: 'srinagar', dateline: 'SRINAGAR —' },
+  ];
+
+  for (const item of jkKeywords) {
+    const regex = new RegExp(`\\b${item.term.replace('&', '\\&')}\\b`, 'i');
+    if (regex.test(text)) {
+      return {
+        scope: 'Local News',
+        category: isCivicProblem ? 'Problems' : 'Local News',
+        district: item.district,
+        dateline: item.dateline,
+        matchedReason: `J&K local match: ${item.term}`,
+      };
+    }
+  }
+
+  // 3. International (Outside India)
+  const intlKeywords = [
+    'russia', 'ukraine', 'israel', 'gaza', 'palestine', 'libya', 'syria', 'lebanon',
+    'iran', 'iraq', 'yemen', 'china', 'beijing', 'taiwan', 'united states', 'usa',
+    'us', 'u.s.', 'white house', 'pentagon', 'trump', 'biden', 'europe', 'nato', 'united kingdom',
+    'britain', 'london', 'france', 'paris', 'germany', 'berlin', 'tokyo', 'japan',
+    'korea', 'seoul', 'pyongyang', 'congo', 'africa', 'sudan', 'bangladesh', 'dhaka',
+    'nepal', 'kathmandu', 'sri lanka', 'colombo', 'pakistan', 'islamabad', 'lahore',
+    'afghanistan', 'kabul', 'middle east', 'united nations', 'un security council'
+  ];
+
+  const isIntlSource =
+    sourceName.toLowerCase().includes('bbc') ||
+    sourceName.toLowerCase().includes('al jazeera') ||
+    sourceName.toLowerCase().includes('reuters') ||
+    sourceName.toLowerCase().includes('global');
+
+  for (const term of intlKeywords) {
+    const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escapedTerm}\\b`, 'i');
+    if (regex.test(text)) {
+      return {
+        scope: 'International',
+        category: 'International',
+        district: null,
+        dateline: 'GLOBAL DESK —',
+        matchedReason: `International entity: ${term}`,
+      };
+    }
+  }
+
+  if (isIntlSource || lowerHint === 'international') {
+    return {
+      scope: 'International',
+      category: 'International',
+      district: null,
+      dateline: 'GLOBAL DESK —',
+      matchedReason: `International source/hint`,
+    };
+  }
+
+  // 4. National News (India outside J&K)
+  return {
+    scope: 'National',
+    category: 'National',
+    district: null,
+    dateline: 'NEW DELHI —',
+    matchedReason: 'Indian national scope (outside J&K)',
+  };
+}
+
 export function getCanonicalCategory(
   rawCategory?: string | null,
   scope?: string | null

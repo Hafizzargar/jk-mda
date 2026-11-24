@@ -1,6 +1,6 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { generateSlug } from '@/lib/newsroom/gemini-drafter';
-import { getCanonicalCategory } from '@/lib/taxonomy-options';
+import { getCanonicalCategory, classifyNewsGeographicalScope } from '@/lib/taxonomy-options';
 import { runNewsIntelCycle, processDueAiDrafts, areNewsTitlesDuplicate, type NewsIntelItem } from '@/lib/newsroom/news-intel';
 import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from '@/lib/newsroom/email-notifier';
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
@@ -251,45 +251,18 @@ export async function POST(request: Request) {
         }
       }
 
-      // 2. Determine geographic scope for automatic category & dateline assignment
-      const fullTextToInspect = `${draft.source_title} ${draft.summary || ''} ${draft.source_name}`.toLowerCase();
-      const isInternational =
-        fullTextToInspect.includes('russia') ||
-        fullTextToInspect.includes('ukraine') ||
-        fullTextToInspect.includes('israel') ||
-        fullTextToInspect.includes('gaza') ||
-        fullTextToInspect.includes('libya') ||
-        fullTextToInspect.includes('syria') ||
-        fullTextToInspect.includes('lebanon') ||
-        fullTextToInspect.includes('iran') ||
-        fullTextToInspect.includes('china') ||
-        fullTextToInspect.includes('us ') ||
-        fullTextToInspect.includes('u.s.') ||
-        fullTextToInspect.includes('united states') ||
-        fullTextToInspect.includes('trump') ||
-        fullTextToInspect.includes('biden') ||
-        fullTextToInspect.includes('europe') ||
-        fullTextToInspect.includes('nato') ||
-        fullTextToInspect.includes('taiwan') ||
-        draft.source_name.toLowerCase().includes('bbc') ||
-        draft.source_name.toLowerCase().includes('al jazeera') ||
-        draft.source_name.toLowerCase().includes('global');
-
-      const isNational =
-        !isInternational &&
-        (fullTextToInspect.includes('delhi') ||
-         fullTextToInspect.includes('parliament') ||
-         fullTextToInspect.includes('supreme court') ||
-         fullTextToInspect.includes('bjp') ||
-         fullTextToInspect.includes('congress') ||
-         fullTextToInspect.includes('centre') ||
-         fullTextToInspect.includes('india') ||
-         fullTextToInspect.includes('tamil nadu') ||
-         fullTextToInspect.includes('kerala') ||
-         fullTextToInspect.includes('madurai') ||
-         fullTextToInspect.includes('chennai') ||
-         fullTextToInspect.includes('mumbai') ||
-         draft.source_name.toLowerCase().includes('national'));
+      // 2. Determine geographic scope with strict 3-tier classifier
+      // - Local News: J&K districts (Srinagar, Jammu, Doda, Kishtwar, Bhaderwah, etc.) and civic problems.
+      // - National News: Rest of India outside J&K.
+      // - International News: Outside India.
+      const geoClassification = classifyNewsGeographicalScope(
+        draft.source_title,
+        draft.summary || '',
+        draft.source_name,
+        draft.category
+      );
+      const isInternational = geoClassification.scope === 'International';
+      const isNational = geoClassification.scope === 'National';
 
       // Synthesize & rewrite with Gemini (fresh, simple, authoritative language)
       const prompt = `You are a senior investigative journalist writing for KJCPL Newsroom (Jammu & Kashmir).
@@ -332,8 +305,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       let convertedExcerpt = draft.summary?.slice(0, 200) || '';
       let convertedHi = draft.summary_hi;
       let convertedUr = draft.summary_ur;
-      let convertedCategory = isInternational ? 'International' : isNational ? 'National' : (draft.category || 'Local News');
-      let convertedDistrict = draft.district;
+      let convertedCategory = geoClassification.category;
+      let convertedDistrict = geoClassification.district || draft.district;
       let convertedTags = draft.tags || [];
       let convertedClaims = Array.isArray(draft.claims) ? draft.claims : [];
 
@@ -365,17 +338,23 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               
               if (parsed.category) {
                 const normCat = parsed.category.trim().toLowerCase();
-                if (normCat.includes('internation') || normCat.includes('global') || normCat.includes('world') || isInternational) {
+                if (normCat.includes('problem') || normCat.includes('civic') || geoClassification.category === 'Problems') {
+                  convertedCategory = 'Problems';
+                } else if (geoClassification.scope === 'Local News') {
+                  convertedCategory = 'Local News';
+                } else if (normCat.includes('internation') || normCat.includes('global') || normCat.includes('world') || isInternational) {
                   convertedCategory = 'International';
                 } else if (normCat.includes('nation') || isNational) {
                   convertedCategory = 'National';
-                } else if (normCat.includes('local') || convertedDistrict) {
-                  convertedCategory = 'Local News';
                 } else {
-                  convertedCategory = parsed.category;
+                  convertedCategory = geoClassification.category;
                 }
               }
-              if (parsed.district) convertedDistrict = String(parsed.district).toLowerCase();
+              if (geoClassification.district) {
+                convertedDistrict = geoClassification.district;
+              } else if (parsed.district) {
+                convertedDistrict = String(parsed.district).toLowerCase();
+              }
               if (Array.isArray(parsed.tags)) convertedTags = parsed.tags;
               if (Array.isArray(parsed.claims)) convertedClaims = parsed.claims;
               markKeySuccess(key);
