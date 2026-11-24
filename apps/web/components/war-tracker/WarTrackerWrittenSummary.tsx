@@ -13,8 +13,12 @@ export function WarTrackerWrittenSummary({
   lang = 'en',
   brandName = 'KJCPL Information Network',
 }: WarTrackerWrittenSummaryProps) {
-  // Sort events with latest first
-  const latestEvents = GLOBAL_CRISIS_EVENTS.slice().reverse();
+  // Sort events with latest first (New to Old)
+  const latestEvents = [...GLOBAL_CRISIS_EVENTS].sort((a, b) => {
+    const timeA = new Date(a.publishedAt || a.date).getTime();
+    const timeB = new Date(b.publishedAt || b.date).getTime();
+    return timeB - timeA;
+  });
 
   // Categorized counts
   const warEvents = GLOBAL_CRISIS_EVENTS.filter((e) => e.category === 'war');
@@ -33,7 +37,7 @@ export function WarTrackerWrittenSummary({
           </div>
 
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight">
-            Daily Global Crisis &amp; Frontline Dispatches Summary (23 November 2026)
+            Daily Global Crisis &amp; Frontline Dispatches Summary (24 November 2026)
           </h2>
 
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">

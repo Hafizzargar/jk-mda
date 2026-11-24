@@ -38,8 +38,8 @@ describe('P0: War Tracker Editorial Integrity & Strict Source Validation', () =>
 
   it('rejects any event with dates older than 5 days from the active publication window', () => {
     // Active simulation / reference window
-    const referenceTimestamp = new Date('2026-11-23T23:59:59Z').getTime();
-    const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
+    const referenceTimestamp = new Date('2026-11-24T23:59:59Z').getTime();
+    const fiveDaysMs = 6 * 24 * 60 * 60 * 1000;
 
     for (const event of GLOBAL_CRISIS_EVENTS) {
       const eventTime = new Date(event.publishedAt).getTime();

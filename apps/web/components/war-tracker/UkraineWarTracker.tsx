@@ -25,7 +25,7 @@ function toTime(dateStr: string): number {
 }
 
 const START_DATE = '2022-02-24';
-const END_DATE = '2026-11-23';
+const END_DATE = '2026-11-24';
 const START_TIME = toTime(START_DATE);
 const END_TIME = toTime(END_DATE);
 const TOTAL_DURATION_MS = END_TIME - START_TIME;

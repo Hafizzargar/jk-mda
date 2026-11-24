@@ -33,19 +33,19 @@ function toTime(dateStr: string): number {
   return new Date(dateStr).getTime();
 }
 
-// Live Current Window: Previous 5 Days (Nov 19 to Nov 23, 2026)
-const START_DATE = '2026-11-19T00:00:00Z';
-const END_DATE = '2026-11-23T23:59:59Z';
+// Live Current Window: Previous 5 Days (Nov 20 to Nov 24, 2026)
+const START_DATE = '2026-11-20T00:00:00Z';
+const END_DATE = '2026-11-24T23:59:59Z';
 const START_TIME = toTime(START_DATE);
 const END_TIME = toTime(END_DATE);
 const TOTAL_DURATION_MS = END_TIME - START_TIME;
 
 const PAST_5_DAYS = [
-  { date: '2026-11-19', label: '19 Nov', full: '19 Nov 2026', badge: '5d ago' },
   { date: '2026-11-20', label: '20 Nov', full: '20 Nov 2026', badge: '4d ago' },
   { date: '2026-11-21', label: '21 Nov', full: '21 Nov 2026', badge: '3d ago' },
-  { date: '2026-11-22', label: '22 Nov', full: '22 Nov 2026', badge: 'Y\'day' },
-  { date: '2026-11-23', label: '23 Nov', full: '23 Nov 2026', badge: '● LIVE' },
+  { date: '2026-11-22', label: '22 Nov', full: '22 Nov 2026', badge: '2d ago' },
+  { date: '2026-11-23', label: '23 Nov', full: '23 Nov 2026', badge: 'Y\'day' },
+  { date: '2026-11-24', label: '24 Nov', full: '24 Nov 2026', badge: '● LIVE' },
 ];
 
 const CATEGORY_META: Record<
@@ -114,6 +114,7 @@ export function GlobalCrisisMap({
 
   // Filters
   const [activeCategory, setActiveCategory] = useState<CrisisCategory | 'all'>('all');
+  const [selectedDateFilter, setSelectedDateFilter] = useState<string>('2026-11-24');
   const [activeTheaterPreset, setActiveTheaterPreset] = useState<string>('world');
 
   // Selected event & dossier view (starts null so user sees full map unobstructed)
@@ -179,7 +180,7 @@ export function GlobalCrisisMap({
     const time = START_TIME + (sliderVal / 1000) * TOTAL_DURATION_MS;
     const d = new Date(time);
     const iso = d.toISOString().slice(0, 10);
-    const isToday = iso === '2026-11-23';
+    const isToday = iso === '2026-11-24';
     return {
       iso,
       timestamp: time,
@@ -196,8 +197,8 @@ export function GlobalCrisisMap({
 
   // Jump to specific day in the past 5 days
   const jumpToDay = (dateStr: string) => {
-    // If today, jump to current hour / end of slider
-    if (dateStr === '2026-11-23') {
+    setSelectedDateFilter(dateStr);
+    if (dateStr === '2026-11-24') {
       setSliderVal(1000);
       return;
     }
@@ -215,9 +216,14 @@ export function GlobalCrisisMap({
       setSliderVal((prev) => {
         if (prev >= 1000) {
           setIsPlaying(false);
+          setSelectedDateFilter('2026-11-24');
           return 1000;
         }
-        return Math.min(1000, prev + 2 * playSpeed);
+        const nextVal = Math.min(1000, prev + 2 * playSpeed);
+        const time = START_TIME + (nextVal / 1000) * TOTAL_DURATION_MS;
+        const iso = new Date(time).toISOString().slice(0, 10);
+        setSelectedDateFilter(iso);
+        return nextVal;
       });
     }, 50);
     return () => clearInterval(interval);
@@ -258,15 +264,20 @@ export function GlobalCrisisMap({
     return () => clearInterval(interval);
   }, [pollLiveFeed, TWO_HOURS_MS]);
 
-  // Filter events up to date and by category
+  // Filter events strictly by selected day (if specific day selected) and category, sorted strictly Newest to Oldest
   const visibleEvents = useMemo(() => {
-    return eventsList.filter((ev) => {
-      const evTime = toTime(ev.date);
-      if (evTime > currentDate.timestamp) return false;
-      if (activeCategory !== 'all' && ev.category !== activeCategory) return false;
-      return true;
-    });
-  }, [eventsList, currentDate.timestamp, activeCategory]);
+    return eventsList
+      .filter((ev) => {
+        if (selectedDateFilter !== 'all' && ev.date !== selectedDateFilter) return false;
+        if (activeCategory !== 'all' && ev.category !== activeCategory) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const timeA = new Date(a.publishedAt || a.date).getTime();
+        const timeB = new Date(b.publishedAt || b.date).getTime();
+        return timeB - timeA;
+      });
+  }, [eventsList, selectedDateFilter, activeCategory]);
 
   // Google-Style Search: Instant conflict, country, ship or strike filtering
   const searchResults = useMemo(() => {
@@ -522,7 +533,7 @@ export function GlobalCrisisMap({
       const isSelected = ev.id === selectedEventId;
       const isSpotlighted = !selectedEventId && currentSpotlightEvent?.id === ev.id;
       const meta = CATEGORY_META[ev.category] || CATEGORY_META.war;
-      const isToday = ev.date === '2026-11-23';
+      const isToday = ev.date === '2026-11-24';
 
       // Create custom DOM element for marker
       const el = document.createElement('div');
@@ -931,7 +942,7 @@ export function GlobalCrisisMap({
               </div>
               <div className="grid grid-cols-5 gap-1">
                 {PAST_5_DAYS.map((d) => {
-                  const isSelected = currentDate.iso === d.date;
+                  const isSelected = selectedDateFilter === d.date;
                   return (
                     <button
                       key={d.date}
@@ -947,7 +958,7 @@ export function GlobalCrisisMap({
                       <span className="text-[10px] font-bold leading-tight">{d.label}</span>
                       <span
                         className={`text-[8px] font-mono leading-none mt-0.5 ${
-                          isSelected ? 'text-rose-100' : d.date === '2026-11-23' ? 'text-emerald-600 font-extrabold' : 'text-slate-400'
+                          isSelected ? 'text-rose-100' : d.date === '2026-11-24' ? 'text-emerald-600 font-extrabold' : 'text-slate-400'
                         }`}
                       >
                         {d.badge}
@@ -962,9 +973,9 @@ export function GlobalCrisisMap({
             <div className="grid grid-cols-3 gap-1 mt-1.5">
               <button
                 type="button"
-                onClick={() => jumpToDay('2026-11-23')}
+                onClick={() => jumpToDay('2026-11-24')}
                 className={`py-1 rounded text-[9px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
-                  currentDate.iso === '2026-11-23'
+                  selectedDateFilter === '2026-11-24'
                     ? 'bg-slate-900 text-white'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60'
                 }`}
@@ -973,15 +984,23 @@ export function GlobalCrisisMap({
               </button>
               <button
                 type="button"
-                onClick={() => jumpToDay('2026-11-21')}
-                className="py-1 rounded text-[9px] font-bold bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60 transition flex items-center justify-center cursor-pointer"
+                onClick={() => jumpToDay('2026-11-23')}
+                className={`py-1 rounded text-[9px] font-bold transition flex items-center justify-center cursor-pointer ${
+                  selectedDateFilter === '2026-11-23'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60'
+                }`}
               >
-                <span>Past 3 Days</span>
+                <span>Yesterday</span>
               </button>
               <button
                 type="button"
-                onClick={() => jumpToDay('2026-11-19')}
-                className="py-1 rounded text-[9px] font-bold bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60 transition flex items-center justify-center cursor-pointer"
+                onClick={() => setSelectedDateFilter('all')}
+                className={`py-1 rounded text-[9px] font-bold transition flex items-center justify-center cursor-pointer ${
+                  selectedDateFilter === 'all'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60'
+                }`}
               >
                 <span>All 5 Days</span>
               </button>
@@ -995,15 +1014,19 @@ export function GlobalCrisisMap({
                 max="1000"
                 value={sliderVal}
                 onChange={(e) => {
-                  setSliderVal(Number(e.target.value));
+                  const val = Number(e.target.value);
+                  setSliderVal(val);
+                  const time = START_TIME + (val / 1000) * TOTAL_DURATION_MS;
+                  const iso = new Date(time).toISOString().slice(0, 10);
+                  setSelectedDateFilter(iso);
                   if (isPlaying) setIsPlaying(false);
                 }}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600 focus:outline-hidden"
               />
               <div className="flex justify-between text-[9px] font-mono text-slate-400 mt-0.5">
-                <span>19 Nov 00:00</span>
-                <span>21 Nov</span>
-                <span className="text-rose-600 font-bold">23 Nov Live</span>
+                <span>20 Nov 00:00</span>
+                <span>22 Nov</span>
+                <span className="text-rose-600 font-bold">24 Nov Live</span>
               </div>
             </div>
 
@@ -1495,10 +1518,7 @@ export function GlobalCrisisMap({
               </div>
 
               <div className="flex-1 overflow-y-auto p-2 space-y-1.5 custom-scrollbar text-xs">
-                {visibleEvents
-                  .slice()
-                  .reverse()
-                  .map((ev) => (
+                {visibleEvents.map((ev) => (
                     <div
                       key={ev.id}
                       onClick={() => {
@@ -1612,7 +1632,11 @@ export function GlobalCrisisMap({
                   max="1000"
                   value={sliderVal}
                   onChange={(e) => {
-                    setSliderVal(Number(e.target.value));
+                    const val = Number(e.target.value);
+                    setSliderVal(val);
+                    const time = START_TIME + (val / 1000) * TOTAL_DURATION_MS;
+                    const iso = new Date(time).toISOString().slice(0, 10);
+                    setSelectedDateFilter(iso);
                     if (isPlaying) setIsPlaying(false);
                   }}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600 focus:outline-hidden"
@@ -1742,7 +1766,7 @@ export function GlobalCrisisMap({
                     </div>
                     <div className="grid grid-cols-5 gap-1">
                       {PAST_5_DAYS.map((d) => {
-                        const isSelected = currentDate.iso === d.date;
+                        const isSelected = selectedDateFilter === d.date;
                         return (
                           <button
                             key={d.date}
@@ -1760,7 +1784,7 @@ export function GlobalCrisisMap({
                             <span>{d.label}</span>
                             <span
                               className={`text-[8px] ${
-                                isSelected ? 'text-rose-100' : d.date === '2026-11-23' ? 'text-emerald-600 font-bold' : 'text-slate-400'
+                                isSelected ? 'text-rose-100' : d.date === '2026-11-24' ? 'text-emerald-600 font-bold' : 'text-slate-400'
                               }`}
                             >
                               {d.badge}
@@ -1862,7 +1886,7 @@ export function GlobalCrisisMap({
               {/* TAB 3: EVENTS LIST */}
               {mobileActiveTab === 'events' && (
                 <div className="space-y-1">
-                  {visibleEvents.slice().reverse().map((ev) => (
+                  {visibleEvents.map((ev) => (
                     <div
                       key={ev.id}
                       onClick={() => {

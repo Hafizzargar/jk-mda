@@ -581,9 +581,210 @@ export const CONFLICT_FRONTLINES_GEOJSON: FrontlineFeatureCollection = {
 
 // =======================================================================
 // COMPREHENSIVE RECENT GLOBAL CRISIS REGISTRY: PREVIOUS 5 DAYS
-// Scope: Nov 19, 2026 to Nov 23, 2026 (Live Current Intelligence)
+// Scope: Nov 20, 2026 to Nov 24, 2026 (Live Current Intelligence)
 // =======================================================================
 export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
+  // --- Today's Live 24 Nov 2026 Strategic Dispatches ---
+  {
+    "id": "gc-2026-11-24-lac-eastern-ladakh-winter-patrol",
+    "category": "war",
+    "severity": "high",
+    "theater": "south-asia",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "Eastern Ladakh LAC Coordinated Winter Patrol Verification",
+    "location": "Demchok & Depsang Plains, Ladakh",
+    "country": "India",
+    "coordinates": [
+      79.05,
+      34.25
+    ],
+    "description": "Indian Army and PLA mechanized battalions complete coordinated mutual verification patrols across the Depsang-Demchok buffer zones in sub-zero Himalayan conditions, maintaining operational disengagement protocols.",
+    "strategicImpact": "Stabilizes Himalayan frontier corridor following bilateral verification protocols; maintains sovereignty along the LAC.",
+    "weaponsOrMagnitude": "Tracked winter BMPs, high-altitude optical sensors, ground reconnaissance drones",
+    "casualtiesOrDamage": "Peaceful disengagement patrol verified without incident",
+    "publishedAt": "2026-11-24T06:30:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Indian Army & PLA Border Regiments",
+    "reportedImpact": "Mutual buffer disengagement verified according to bilateral agreement",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-24-pak-afghan-torkham-border-alert",
+    "category": "war",
+    "severity": "high",
+    "theater": "south-asia",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "Durand Line Frontier Security & Cross-Border Patrol Standoff",
+    "location": "Torkham & Spin Boldak, Durand Line",
+    "country": "Pakistan",
+    "coordinates": [
+      71.09,
+      34.12
+    ],
+    "description": "Frontier Corps and Afghan border guards hold tense standoff positions near the Torkham transit terminal following reports of overnight small-arms exchanges and cross-border security reviews.",
+    "strategicImpact": "Key commercial and transit gate linking Peshawar to Kabul; operational closure elevates regional geopolitical friction.",
+    "weaponsOrMagnitude": "Heavy machine guns, fortified border trenches, armored personnel carriers",
+    "casualtiesOrDamage": "Commercial truck traffic stalled; civilian movement restricted",
+    "publishedAt": "2026-11-24T08:15:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Frontier Corps & Afghan Border Forces",
+    "reportedImpact": "Crossing closed for commercial transport; defense readiness on high alert",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-24-red-sea-bab-el-mandeb-drone-intercept",
+    "category": "strike",
+    "severity": "critical",
+    "theater": "red-sea",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "Bab-el-Mandeb Commercial Lane Anti-Ship Drone Interception",
+    "location": "Southern Red Sea Maritime Corridor",
+    "country": "Yemen",
+    "coordinates": [
+      43.15,
+      12.85
+    ],
+    "description": "Naval coalition destroyer shoots down two one-way attack drones launched from western Yemen over international shipping lanes, preventing strikes on commercial container vessels.",
+    "strategicImpact": "Safeguards the primary maritime choke-point between Europe, Asia, and the Suez Canal route.",
+    "weaponsOrMagnitude": "SM-2 surface-to-air missile, Phalanx CIWS, one-way attack loitering drones",
+    "casualtiesOrDamage": "Two aerial UAV targets neutralized; commercial vessel convoy continued transit",
+    "publishedAt": "2026-11-24T07:45:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "International Maritime Task Force & Regional Insurgent Units",
+    "reportedImpact": "Maritime corridor secured without damage to merchant hulls",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-24-pokrovsk-donbas-fortified-salient",
+    "category": "war",
+    "severity": "critical",
+    "theater": "ukraine",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "Pokrovsk Defensive Artery Ground Assaults Repelled",
+    "location": "Pokrovsk-Myrnohrad Sector, Donetsk Oblast",
+    "country": "Ukraine",
+    "coordinates": [
+      37.18,
+      48.28
+    ],
+    "description": "Ukrainian mechanized brigades repel successive armored pushes east of Pokrovsk using FPV suicide drones and precision cluster artillery, keeping the main transit logistical corridor open.",
+    "strategicImpact": "Maintains Ukrainian defensive integrity of central Donbas rail and highway hubs.",
+    "weaponsOrMagnitude": "FPV attack drones, 155mm M777 howitzers, T-72 and BMP mechanized assets",
+    "casualtiesOrDamage": "Multiple armored fighting vehicles disabled along assault treelines",
+    "publishedAt": "2026-11-24T05:40:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Armed Forces of Ukraine & Russian Ground Forces",
+    "reportedImpact": "Frontline line of contact stabilized along railway embankment",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-24-armenia-azerbaijan-syunik-border-pacts",
+    "category": "treaty",
+    "severity": "medium",
+    "theater": "caucasus",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "Syunik Border Demarcation & Boundary Pillar Verification",
+    "location": "Kapan-Zangelan Border Sector, Syunik",
+    "country": "Armenia",
+    "coordinates": [
+      46.38,
+      39.21
+    ],
+    "description": "Bilateral boundary demarcation commissions conclude joint geodetic surveying of southern frontier sections, reviewing border infrastructure to prevent localized military friction.",
+    "strategicImpact": "Crucial diplomatic milestone toward finalizing comprehensive bilateral peace treaty in the South Caucasus.",
+    "weaponsOrMagnitude": "Geodetic boundary verification units, joint border commission protocols",
+    "casualtiesOrDamage": "Zero armed incidents reported; border survey completed peacefully",
+    "publishedAt": "2026-11-24T09:20:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Armenian & Azerbaijani Border Demarcation Commissions",
+    "reportedImpact": "Constructive demarcation progress logged along southern border sectors",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-24-sudan-el-fasher-hospital-zone-bombardment",
+    "category": "war",
+    "severity": "critical",
+    "theater": "africa",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "El Fasher Southern Perimeter Heavy Mortar Exchanges",
+    "location": "El Fasher Southern Defense Axis, North Darfur",
+    "country": "Sudan",
+    "coordinates": [
+      25.32,
+      13.58
+    ],
+    "description": "Sudanese Armed Forces infantry repel early-morning paramilitary assault on the southern water supply installations of El Fasher, with heavy mortar fire reported across the perimeter.",
+    "strategicImpact": "Protects civilian water and emergency supply corridors inside the besieged regional capital.",
+    "weaponsOrMagnitude": "Heavy 120mm mortars, armed technicals, sniper interdictions",
+    "casualtiesOrDamage": "Civilian infrastructure near southern wells damaged; emergency repairs initiated",
+    "publishedAt": "2026-11-24T07:10:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Sudanese Armed Forces & Rapid Support Forces",
+    "reportedImpact": "Defense line held; critical humanitarian access remains constrained",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-24-taiwan-strait-naval-task-group",
+    "category": "ship",
+    "severity": "high",
+    "theater": "asia-pacific",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "Taiwan Strait Median Line Naval Patrol & Radar Tracking",
+    "location": "Taiwan Strait Central Maritime Zone",
+    "country": "Taiwan",
+    "coordinates": [
+      119.65,
+      24.15
+    ],
+    "description": "Taiwan defense forces deploy surface missile frigates and coastal radar batteries to monitor eight naval vessels and aircraft staging combined combat patrols near the median line.",
+    "strategicImpact": "Key international transit waterway; continuous deterrence patrols prevent unilateral maritime status quo alterations.",
+    "weaponsOrMagnitude": "Guided-missile frigates, coastal Harpoon batteries, aerial reconnaissance aircraft",
+    "casualtiesOrDamage": "Standard standoff maneuvers logged; commercial traffic normal",
+    "publishedAt": "2026-11-24T04:45:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Taiwan Defense Forces & PLA Eastern Theater Command",
+    "reportedImpact": "Air defense identification zone (ADIZ) tracked with continuous telemetry",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-24-korea-dmz-border-surveillance",
+    "category": "war",
+    "severity": "medium",
+    "theater": "asia-pacific",
+    "date": "2026-11-24",
+    "formattedDate": "24 Nov 2026",
+    "title": "Korean DMZ Western Sector Electronic Warfare & Border Alert",
+    "location": "Panmunjom & Northern Limit Line",
+    "country": "South Korea",
+    "coordinates": [
+      126.68,
+      37.95
+    ],
+    "description": "South Korean and UNC forces maintain elevated watch along the western frontline after North Korean engineers resume fortification works and GPS interference along border maritime sectors.",
+    "strategicImpact": "High-density militarized frontier; early warning systems activated to prevent maritime miscalculation.",
+    "weaponsOrMagnitude": "Thermal surveillance sensors, K9 Thunder artillery on standby, EW jammers",
+    "casualtiesOrDamage": "Civilian vessel navigation warned of intermittent GPS spoofing",
+    "publishedAt": "2026-11-24T06:10:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "ROK Armed Forces, UNC & KPA Border Battalions",
+    "reportedImpact": "Heightened vigilance along the 38th parallel and maritime boundary",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
   // --- African Conflict Fronts (Sudan, DR Congo, Somalia) ---
   {
     "id": "gc-2026-11-23-sudan-el-fasher-standoff",
