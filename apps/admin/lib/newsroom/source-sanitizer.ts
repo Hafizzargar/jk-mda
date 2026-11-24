@@ -133,6 +133,10 @@ export function stripExternalSourcesFromText(text: string | null | undefined): s
     'ground reports confirm that'
   );
 
+  // 4b. Remove external journalist bylines (e.g. ", writes Frank Gardner.", "writes John Doe")
+  cleaned = cleaned.replace(/,?\s*\bwrites\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}\b\.?/gi, '.');
+  cleaned = cleaned.replace(/,?\s*\breported\s+by\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}\b\.?/gi, '.');
+
   // 5. Remove remaining direct competitor name mentions
   cleaned = cleaned.replace(COMPETITOR_REGEX, 'ground observers');
 

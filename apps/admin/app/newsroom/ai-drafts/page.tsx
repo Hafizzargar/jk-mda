@@ -341,6 +341,7 @@ export default function AIDraftsApprovalPage() {
           verifiedClaimsChecked: true,
           editedTitle: editedTitles[draft.id] || draft.source_title,
           editedSummary: editedSummaries[draft.id] || draft.summary,
+          editedCategory: editedCategories[draft.id] || draft.category,
         }),
       });
 
@@ -375,6 +376,7 @@ export default function AIDraftsApprovalPage() {
           draftId: draft.id,
           editedTitle: editedTitles[draft.id] || draft.source_title,
           editedSummary: editedSummaries[draft.id] || draft.summary,
+          editedCategory: editedCategories[draft.id] || draft.category,
         }),
       });
 
@@ -997,7 +999,13 @@ export default function AIDraftsApprovalPage() {
                         📍 {draft.district}
                       </span>
                     )}
-                    <span className="rounded-md bg-purple-950/60 text-purple-300 border border-purple-800/40 px-2 py-0.5 font-medium">
+                    <span className={`rounded-md px-2 py-0.5 font-medium border ${
+                      draft.category?.toLowerCase().includes('international')
+                        ? 'bg-blue-950/80 text-blue-300 border-blue-800/60'
+                        : draft.category?.toLowerCase().includes('national')
+                        ? 'bg-amber-950/80 text-amber-300 border-amber-800/60'
+                        : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/40'
+                    }`}>
                       {draft.category || 'General'}
                     </span>
                   </div>
@@ -1162,13 +1170,26 @@ export default function AIDraftsApprovalPage() {
                     {activeDraft.status}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsDrawerOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-                >
-                  ✕
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={actionLoading[activeDraft.id] === 'convert_with_gemini'}
+                    onClick={async () => {
+                      await handleConvertWithGemini(activeDraft.id);
+                    }}
+                    className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 text-white font-bold px-3 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                  >
+                    <span>✨</span>
+                    <span>{actionLoading[activeDraft.id] === 'convert_with_gemini' ? 'Writing Full Article...' : 'AI Write Full Article (3+ Paragraphs)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsDrawerOpen(false)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
               {/* Source & Original URL */}
@@ -1212,12 +1233,68 @@ export default function AIDraftsApprovalPage() {
                 />
               </div>
 
-              {/* Language Switcher Tabs */}
-              <div className="space-y-2">
+              {/* Category Dropdown */}
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Synthesized Body Content
+                    Category
                   </label>
+                  <span className="text-[11px] text-slate-500">
+                    International • National • Local News
+                  </span>
+                </div>
+                <select
+                  value={editedCategories[activeDraft.id] ?? activeDraft.category ?? 'International'}
+                  onChange={(e) => {
+                    setEditingDraftId(activeDraft.id);
+                    setEditedCategories((p) => ({ ...p, [activeDraft.id]: e.target.value }));
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-bold text-white focus:border-cyan-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="International">🌍 International (World, Foreign & Global News)</option>
+                  <option value="National">🇮🇳 National (India, Union Affairs & National News)</option>
+                  <option value="Local News">🏔️ Local News (Jammu & Kashmir Ground Bureau)</option>
+                  <option value="Politics">Politics (Governance & Assemblies)</option>
+                  <option value="Economy">Economy (Business, Markets & Trade)</option>
+                  <option value="Science & Technology">Science & Technology (Innovation & Digital)</option>
+                  <option value="Sports">Sports (Athletics & Regional)</option>
+                  <option value="Culture">Culture (Heritage & Arts)</option>
+                  <option value="Investigation">Investigation (Accountability Reporting)</option>
+                </select>
+              </div>
+
+              {/* Lead Summary / Excerpt */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Lead Summary / Excerpt
+                </label>
+                <textarea
+                  rows={2}
+                  value={
+                    editingDraftId === activeDraft.id && editedSummaries[activeDraft.id] !== undefined
+                      ? editedSummaries[activeDraft.id].slice(0, 280)
+                      : (activeDraft.claims?.excerpt || activeDraft.summary?.slice(0, 250) || '')
+                  }
+                  onChange={(e) => {
+                    setEditingDraftId(activeDraft.id);
+                  }}
+                  readOnly
+                  className="w-full rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs leading-relaxed text-slate-300 font-sans"
+                  placeholder="Lead summary preview..."
+                />
+              </div>
+
+              {/* Language Switcher Tabs & In-Depth Body */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      In-Depth Article Body (3+ Paragraphs)
+                    </label>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      ({(editedSummaries[activeDraft.id] ?? activeDraft.summary ?? '').split(/\s+/).filter(Boolean).length} words)
+                    </span>
+                  </div>
                   <div className="flex items-center rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs">
                     <button
                       type="button"
@@ -1252,6 +1329,22 @@ export default function AIDraftsApprovalPage() {
                     )}
                   </div>
                 </div>
+
+                {/* Short wire 1-line warning */}
+                {(editedSummaries[activeDraft.id] ?? activeDraft.summary ?? '').split(/\s+/).filter(Boolean).length < 45 && (
+                  <div className="rounded-xl border border-amber-800/60 bg-amber-950/40 p-3 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span>⚠️ Content is currently a 1-line wire summary. Generate full multi-paragraph article for high traffic.</span>
+                    <button
+                      type="button"
+                      disabled={actionLoading[activeDraft.id] === 'convert_with_gemini'}
+                      onClick={() => handleConvertWithGemini(activeDraft.id)}
+                      className="shrink-0 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 text-white font-bold px-3 py-1 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1 shadow-sm"
+                    >
+                      <span>✨</span>
+                      <span>Generate 3+ Paragraphs</span>
+                    </button>
+                  </div>
+                )}
 
                 {drawerLang === 'en' ? (
                   <textarea

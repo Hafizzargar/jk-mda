@@ -484,12 +484,24 @@ Text: ${snippet || title}`;
           ? `${dateline}${cleanSnippet}`
           : `${dateline}${title}. Administrative authorities and local bureaus are reviewing the latest developments.`;
 
+        const isInternationalFeed =
+          feed.name.includes('Al Jazeera') ||
+          feed.name.includes('BBC') ||
+          feed.name.includes('China') ||
+          feed.name.includes('Iran') ||
+          feed.name.includes('World') ||
+          feed.name.includes('Reuters') ||
+          feed.name.includes('Global');
+        const isNationalFeed =
+          feed.name.includes('AIR') ||
+          feed.name.includes('PIB') ||
+          feed.name.includes('DD News') ||
+          feed.name.includes('National');
+
         parsed = {
           headline: title,
           summary: fallbackSummary,
-          category: feed.name.includes('Al Jazeera') || feed.name.includes('BBC') || feed.name.includes('China') || feed.name.includes('Iran')
-            ? 'Politics'
-            : 'Local News',
+          category: isInternationalFeed ? 'International' : isNationalFeed ? 'National' : 'Local News',
           district: null,
           tags: ['breaking', 'news', 'dispatch'],
           claims: [title],

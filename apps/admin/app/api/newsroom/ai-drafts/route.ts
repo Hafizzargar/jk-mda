@@ -251,35 +251,84 @@ export async function POST(request: Request) {
         }
       }
 
-      // 2. Synthesize & rewrite with Gemini (fresh, simple, authoritative language)
-      const prompt = `You are an expert investigative journalist for KJCPL Newsroom (Jammu & Kashmir).
-Convert and rewrite the following news report into an ORIGINAL, engaging, professional news dispatch.
+      // 2. Determine geographic scope for automatic category & dateline assignment
+      const fullTextToInspect = `${draft.source_title} ${draft.summary || ''} ${draft.source_name}`.toLowerCase();
+      const isInternational =
+        fullTextToInspect.includes('russia') ||
+        fullTextToInspect.includes('ukraine') ||
+        fullTextToInspect.includes('israel') ||
+        fullTextToInspect.includes('gaza') ||
+        fullTextToInspect.includes('libya') ||
+        fullTextToInspect.includes('syria') ||
+        fullTextToInspect.includes('lebanon') ||
+        fullTextToInspect.includes('iran') ||
+        fullTextToInspect.includes('china') ||
+        fullTextToInspect.includes('us ') ||
+        fullTextToInspect.includes('u.s.') ||
+        fullTextToInspect.includes('united states') ||
+        fullTextToInspect.includes('trump') ||
+        fullTextToInspect.includes('biden') ||
+        fullTextToInspect.includes('europe') ||
+        fullTextToInspect.includes('nato') ||
+        fullTextToInspect.includes('taiwan') ||
+        draft.source_name.toLowerCase().includes('bbc') ||
+        draft.source_name.toLowerCase().includes('al jazeera') ||
+        draft.source_name.toLowerCase().includes('global');
+
+      const isNational =
+        !isInternational &&
+        (fullTextToInspect.includes('delhi') ||
+         fullTextToInspect.includes('parliament') ||
+         fullTextToInspect.includes('supreme court') ||
+         fullTextToInspect.includes('bjp') ||
+         fullTextToInspect.includes('congress') ||
+         fullTextToInspect.includes('centre') ||
+         fullTextToInspect.includes('india') ||
+         fullTextToInspect.includes('tamil nadu') ||
+         fullTextToInspect.includes('kerala') ||
+         fullTextToInspect.includes('madurai') ||
+         fullTextToInspect.includes('chennai') ||
+         fullTextToInspect.includes('mumbai') ||
+         draft.source_name.toLowerCase().includes('national'));
+
+      // Synthesize & rewrite with Gemini (fresh, simple, authoritative language)
+      const prompt = `You are a senior investigative journalist writing for KJCPL Newsroom (Jammu & Kashmir).
+Convert and rewrite the following news report into an IN-DEPTH, ORIGINAL, captivating news dispatch.
 
 STRICT EDITORIAL RULES:
-1. HEADLINE: Create a fresh, captivating, 100% original English headline in active voice. Never copy verbatim.
-2. COMPETITOR INTEGRITY: Look 100% like KJCPL Ground Bureau wrote it. NEVER mention external newspapers or wires (e.g. Greater Kashmir, Daily Excelsior, Tribune, PTI, ANI, BBC). Attribute directly to primary officials, authorities, or on-ground observers.
-3. IN-DEPTH 3-PARAGRAPH REPORT:
-   - Paragraph 1: Start immediately with an ALL-CAPS dateline (e.g. "SRINAGAR — ...", "DODA — ...", "JAMMU — ...", "NEW DELHI — ..."). State the breaking core event clearly.
-   - Paragraph 2: Factual depth, numbers, legal provisions, seized materials, or administrative details in flowing prose.
-   - Paragraph 3: Official statements, civic context, and future outlook.
-4. MULTILINGUAL OUTPUT:
-   - "summary_hi": Full professional Hindi translation in Devanagari script.
-   - "summary_ur": Full professional Urdu translation in Nastaliq script.
-5. CLAIMS & CATEGORY:
+1. HEADLINE: Create a fresh, compelling, 100% original English headline in active voice. Never copy verbatim.
+2. ZERO COMPETITOR & ZERO BYLINE INTEGRITY: Look 100% like KJCPL Ground Bureau wrote it. NEVER mention external newspapers or wires (e.g. Greater Kashmir, Daily Excelsior, Tribune, PTI, ANI, BBC) or external journalist bylines (e.g. "writes Frank Gardner"). Attribute directly to primary officials, authorities, or on-ground observers.
+3. IN-DEPTH 3-TO-4 PARAGRAPH ARTICLE BODY (MINIMUM 250 TO 400 WORDS):
+   - You MUST write a rich, multi-paragraph news article (NOT just 1 or 2 lines!).
+   - Even if the input wire text is very short (1-2 sentences), expand it thoroughly with the full military, political, or administrative context, background history, statements, and future outlook.
+   - Paragraph 1: Start immediately with an ALL-CAPS dateline ("GLOBAL DESK — ...", "NEW DELHI — ...", "SRINAGAR — ...", "JAMMU — ...", "DODA — ..."). State the breaking core event clearly.
+   - Paragraph 2: Factual depth, numbers, military/legal provisions, operational details, or ground actions in flowing prose.
+   - Paragraph 3: Official statements, geopolitical/civic context, and expert or diplomatic assessments.
+   - Paragraph 4: Future outlook, public impact, and strategic implications.
+   - Separate paragraphs cleanly with double newlines (\\n\\n).
+4. LEAD SUMMARY / EXCERPT:
+   - Provide a clean, punchy 2-to-3 sentence lead excerpt (40 to 60 words) highlighting the core development for previews.
+5. CATEGORY & SCOPE:
+   - If the story is outside India -> category MUST BE "International". Dateline must be "GLOBAL DESK —" or foreign capital.
+   - If the story is in India outside Jammu & Kashmir -> category MUST BE "National". Dateline must be "NEW DELHI —" or capital city.
+   - If the story is in Jammu & Kashmir or Ladakh -> category MUST BE "Local News". Dateline must be the J&K district (e.g. "SRINAGAR —", "DODA —").
+6. MULTILINGUAL OUTPUT:
+   - "summary_hi": Full professional Hindi translation of the complete multi-paragraph article in Devanagari script.
+   - "summary_ur": Full professional Urdu translation of the complete multi-paragraph article in Nastaliq script.
+7. CLAIMS:
    - "claims": Array of 3 to 5 verified factual sentences.
-   - "category": Politics, Economy, Environment, Local News, Culture, Science, Transit, Health & Science, or Investigation.
-   - "district": Primary district name (srinagar, doda, kishtwar, jammu, etc.) or null.
 
 Input Title: ${draft.source_title}
 Input Content: ${draft.summary || draft.source_title}
 
-Return valid JSON with keys: "headline", "summary", "category", "district", "tags", "claims", "summary_hi", "summary_ur".`;
+Return valid JSON with keys: "headline", "excerpt", "summary", "category", "district", "tags", "claims", "summary_hi", "summary_ur".`;
 
       let convertedHeadline = draft.source_title;
       let convertedSummary = draft.summary;
+      let convertedExcerpt = draft.summary?.slice(0, 200) || '';
       let convertedHi = draft.summary_hi;
       let convertedUr = draft.summary_ur;
-      let convertedCategory = draft.category || 'Local News';
+      let convertedCategory = isInternational ? 'International' : isNational ? 'National' : (draft.category || 'Local News');
       let convertedDistrict = draft.district;
       let convertedTags = draft.tags || [];
       let convertedClaims = Array.isArray(draft.claims) ? draft.claims : [];
@@ -306,9 +355,22 @@ Return valid JSON with keys: "headline", "summary", "category", "district", "tag
               const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
               if (parsed.headline) convertedHeadline = sanitizeHeadline(parsed.headline);
               if (parsed.summary) convertedSummary = stripExternalSourcesFromText(parsed.summary);
+              if (parsed.excerpt) convertedExcerpt = stripExternalSourcesFromText(parsed.excerpt);
               if (parsed.summary_hi) convertedHi = stripExternalSourcesFromText(parsed.summary_hi);
               if (parsed.summary_ur) convertedUr = stripExternalSourcesFromText(parsed.summary_ur);
-              if (parsed.category) convertedCategory = parsed.category;
+              
+              if (parsed.category) {
+                const normCat = parsed.category.trim().toLowerCase();
+                if (normCat.includes('internation') || normCat.includes('global') || normCat.includes('world') || isInternational) {
+                  convertedCategory = 'International';
+                } else if (normCat.includes('nation') || isNational) {
+                  convertedCategory = 'National';
+                } else if (normCat.includes('local') || convertedDistrict) {
+                  convertedCategory = 'Local News';
+                } else {
+                  convertedCategory = parsed.category;
+                }
+              }
               if (parsed.district) convertedDistrict = String(parsed.district).toLowerCase();
               if (Array.isArray(parsed.tags)) convertedTags = parsed.tags;
               if (Array.isArray(parsed.claims)) convertedClaims = parsed.claims;
@@ -357,6 +419,7 @@ Return valid JSON with keys: "headline", "summary", "category", "district", "tag
         featured_image_url: recImg?.featuredImage || null,
         ai_evaluation: aiEvaluation,
         original_claims: convertedClaims,
+        excerpt: convertedExcerpt,
         converted_at: new Date().toISOString(),
       };
 
@@ -807,7 +870,7 @@ Return valid JSON with keys: "headline", "summary", "category", "district", "tag
       }
 
       const finalSummary = stripExternalSourcesFromText((body.editedSummary || draft.summary || '').trim());
-      const rawCategory = body.category || draft.category || 'National';
+      const rawCategory = body.editedCategory || body.category || draft.category || 'National';
       const canonicalCat = getCanonicalCategory(rawCategory);
 
       // Resolve category ID
@@ -1024,7 +1087,7 @@ Return valid JSON with keys: "headline", "summary", "category", "district", "tag
       }
 
       const finalSummary = stripExternalSourcesFromText((body.editedSummary || draft.summary || '').trim());
-      const rawCategory = body.category || draft.category || 'National';
+      const rawCategory = body.editedCategory || body.category || draft.category || 'National';
       const canonicalCat = getCanonicalCategory(rawCategory);
 
       // Resolve category ID

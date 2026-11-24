@@ -259,38 +259,32 @@ export function getCanonicalCategory(
 ): { name: string; slug: string } {
   const raw = (rawCategory || '').trim().toLowerCase();
 
-  // 1. If scope is International, route to International unless specific thematic category is requested
+  // 1. If scope or category is International, route to International
   if (
     scope === 'International' ||
+    raw === 'international' ||
     raw.includes('internation') ||
     raw.includes('global') ||
     raw.includes('world') ||
     raw.includes('foreign') ||
     raw.includes('diplomacy')
   ) {
-    if (raw.includes('scienc') || raw.includes('tech')) return { name: 'Science & Technology', slug: 'science' };
-    if (raw.includes('econom') || raw.includes('trade')) return { name: 'Economy', slug: 'economy' };
-    if (raw.includes('investigat')) return { name: 'Investigation', slug: 'investigation' };
     return { name: 'International', slug: 'international' };
   }
 
-  // 2. If scope is National, route to National unless specific thematic category is requested
+  // 2. If scope or category is National, route to National
   if (
     scope === 'National' ||
+    raw === 'national' ||
     raw.includes('nation') ||
     raw === 'india'
   ) {
-    if (raw.includes('scienc') || raw.includes('tech')) return { name: 'Science & Technology', slug: 'science' };
-    if (raw.includes('econom') || raw.includes('trade') || raw.includes('business')) return { name: 'Economy', slug: 'economy' };
-    if (raw.includes('politic') || raw.includes('parliament') || raw.includes('debate')) return { name: 'Politics', slug: 'politics' };
-    if (raw.includes('cultur') || raw.includes('cinema') || raw.includes('bollywood') || raw.includes('film')) return { name: 'Culture', slug: 'culture' };
-    if (raw.includes('sport') || raw.includes('cricket')) return { name: 'Sports', slug: 'sports' };
-    if (raw.includes('investigat')) return { name: 'Investigation', slug: 'investigation' };
     return { name: 'National', slug: 'national' };
   }
 
   // 3. Exact mappings for Regional / Local J&K
   if (
+    scope === 'Local News (J&K)' ||
     raw === 'local' ||
     raw === 'local news' ||
     raw.includes('state news') ||
