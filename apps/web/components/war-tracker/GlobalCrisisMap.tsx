@@ -93,6 +93,152 @@ const CATEGORY_META: Record<
   },
 };
 
+function getProjectileVisual(traj: StrikeTrajectory) {
+  const color = traj.color || '#ef4444';
+
+  switch (traj.type) {
+    case 'drone':
+      return {
+        label: 'DRONE',
+        typeBadgeBg: '#f59e0b',
+        svg: `
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" style="filter: drop-shadow(0 0 8px ${color}); overflow: visible;">
+            <!-- Twin Boom / Fuselage Structure -->
+            <path d="M16 3 L18 11 L18 24 L16 28 L14 24 L14 11 Z" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.3"/>
+            <!-- Forward Infrared Camera Gimbal -->
+            <circle cx="16" cy="5" r="2.2" fill="${color}" stroke="#ffffff" stroke-width="0.8"/>
+            <circle cx="16" cy="5" r="0.9" fill="#ffffff"/>
+            <!-- Delta Swept Strike Wings with Weapon Hardpoints -->
+            <path d="M16 11 L31 22 L29 24.5 L18 19 L14 19 L3 24.5 L1 22 Z" fill="#1e293b" stroke="#e2e8f0" stroke-width="1.3"/>
+            <!-- Underwing Miniature Glide Ordnance -->
+            <rect x="7" y="21" width="1.6" height="4" rx="0.8" fill="${color}"/>
+            <rect x="23.4" y="21" width="1.6" height="4" rx="0.8" fill="${color}"/>
+            <!-- Twin V-Tail Fins -->
+            <path d="M14 23 L7 28 L8.5 29.5 L15 26" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+            <path d="M18 23 L25 28 L23.5 29.5 L17 26" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+            <!-- Wingtip Navigation Strobes -->
+            <circle cx="2" cy="22.5" r="1.3" fill="#22c55e" style="filter: drop-shadow(0 0 4px #22c55e);"/>
+            <circle cx="30" cy="22.5" r="1.3" fill="#ef4444" style="filter: drop-shadow(0 0 4px #ef4444);"/>
+            <!-- Center Avionics & Turbine Core -->
+            <rect x="15" y="13" width="2" height="7" rx="1" fill="#38bdf8"/>
+          </svg>
+        `,
+        flare: `
+          <div style="display: flex; flex-direction: column; align-items: center; margin-top: -2px;">
+            <div style="width: 8px; height: 3px; background: linear-gradient(to bottom, #38bdf8, transparent); border-radius: 9999px;"></div>
+          </div>
+        `,
+      };
+
+    case 'jet':
+      return {
+        label: 'JET',
+        typeBadgeBg: '#e11d48',
+        svg: `
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none" style="filter: drop-shadow(0 0 9px ${color}); overflow: visible;">
+            <!-- Sharp Supersonic Needle Fuselage -->
+            <path d="M16 1 L18.8 8.5 L18.8 24 L16 29 L13.2 24 L13.2 8.5 Z" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.3"/>
+            <!-- Cockpit Tinted Canopy -->
+            <ellipse cx="16" cy="8" rx="2" ry="4.5" fill="#38bdf8" opacity="0.95" stroke="#ffffff" stroke-width="0.8"/>
+            <!-- Main Swept Wings -->
+            <path d="M16 10 L31 20 L30 22.5 L18.8 19 L13.2 19 L2 22.5 L1 20 Z" fill="#1e293b" stroke="#f8fafc" stroke-width="1.3"/>
+            <!-- Wingtip Missiles -->
+            <rect x="0.8" y="18" width="1.4" height="6.5" rx="0.7" fill="${color}" stroke="#ffffff" stroke-width="0.5"/>
+            <rect x="29.8" y="18" width="1.4" height="6.5" rx="0.7" fill="${color}" stroke="#ffffff" stroke-width="0.5"/>
+            <!-- Twin Vertical Stabilizer Fins -->
+            <path d="M14 21 L10 27 L11.5 28.5 L15 25" fill="#334155" stroke="#94a3b8" stroke-width="0.9"/>
+            <path d="M18 21 L22 27 L20.5 28.5 L17 25" fill="#334155" stroke="#94a3b8" stroke-width="0.9"/>
+          </svg>
+        `,
+        flare: `
+          <div style="display: flex; gap: 4px; margin-top: -3px;">
+            <div style="width: 5px; height: 9px; background: linear-gradient(to bottom, #ffffff 10%, #38bdf8 40%, #ef4444 80%, transparent 100%); border-radius: 9999px; filter: drop-shadow(0 0 6px #f59e0b);"></div>
+            <div style="width: 5px; height: 9px; background: linear-gradient(to bottom, #ffffff 10%, #38bdf8 40%, #ef4444 80%, transparent 100%); border-radius: 9999px; filter: drop-shadow(0 0 6px #f59e0b);"></div>
+          </div>
+        `,
+      };
+
+    case 'ship':
+      return {
+        label: 'SHIP',
+        typeBadgeBg: '#0284c7',
+        svg: `
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none" style="filter: drop-shadow(0 0 8px ${color}); overflow: visible;">
+            <!-- Hydrodynamic Bow Wake Spray Lines -->
+            <path d="M8 8 C 5 13, 4 21, 2 27" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2" opacity="0.85"/>
+            <path d="M24 8 C 27 13, 28 21, 30 27" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2" opacity="0.85"/>
+            <!-- Warship / USV Angular Stealth Hull -->
+            <path d="M16 2 L22.5 10 L21.5 27.5 L10.5 27.5 L9.5 10 Z" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.4"/>
+            <!-- Deck Bow Gun Cannon -->
+            <circle cx="16" cy="9" r="2.2" fill="#334155" stroke="#94a3b8" stroke-width="0.9"/>
+            <line x1="16" y1="9" x2="16" y2="4" stroke="#e2e8f0" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- Bridge Superstructure & Phased Array Mast -->
+            <rect x="13" y="13" width="6" height="7.5" rx="1.5" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+            <line x1="16" y1="14" x2="16" y2="19" stroke="${color}" stroke-width="2"/>
+            <circle cx="16" cy="15" r="1.5" fill="${color}"/>
+            <!-- Stern Flight / Missile Silo Deck -->
+            <rect x="12" y="22" width="8" height="4.5" fill="#334155" stroke="#94a3b8" stroke-width="0.9"/>
+            <line x1="14" y1="24.2" x2="18" y2="24.2" stroke="#f8fafc" stroke-width="1.2"/>
+          </svg>
+        `,
+        flare: `
+          <div style="width: 14px; height: 5px; background: radial-gradient(circle, #e0f2fe 30%, #38bdf8 70%, transparent 100%); border-radius: 9999px; margin-top: -2px; opacity: 0.85;"></div>
+        `,
+      };
+
+    case 'ballistic_missile':
+      return {
+        label: 'MISSILE',
+        typeBadgeBg: '#dc2626',
+        svg: `
+          <svg viewBox="0 0 32 32" width="27" height="27" fill="none" style="filter: drop-shadow(0 0 9px ${color}); overflow: visible;">
+            <!-- Conical Warhead Nosecone -->
+            <path d="M16 1 L19.2 8.5 L12.8 8.5 Z" fill="${color}" stroke="#ffffff" stroke-width="1"/>
+            <!-- Heavy Ballistic Booster Stage -->
+            <rect x="13.2" y="8.5" width="5.6" height="17" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.3"/>
+            <!-- Guidance Roll Band Markings -->
+            <rect x="13.2" y="11" width="5.6" height="2" fill="#ef4444"/>
+            <rect x="13.2" y="16" width="5.6" height="2" fill="#ffffff"/>
+            <!-- Heavy Hypersonic Grid Steering Fins -->
+            <polygon points="13.2,21 8.5,27.5 13.2,26" fill="#334155" stroke="#cbd5e1" stroke-width="0.9"/>
+            <polygon points="18.8,21 23.5,27.5 18.8,26" fill="#334155" stroke="#cbd5e1" stroke-width="0.9"/>
+            <!-- Rocket Nozzle -->
+            <rect x="14.2" y="25.5" width="3.6" height="2.5" fill="#f59e0b"/>
+          </svg>
+        `,
+        flare: `
+          <div style="width: 8px; height: 14px; background: linear-gradient(to bottom, #ffffff 10%, #fbbf24 40%, #ef4444 80%, transparent 100%); border-radius: 9999px; filter: drop-shadow(0 0 8px #f59e0b); margin-top: -3px;"></div>
+        `,
+      };
+
+    case 'cruise_missile':
+    default:
+      return {
+        label: 'MISSILE',
+        typeBadgeBg: '#ef4444',
+        svg: `
+          <svg viewBox="0 0 32 32" width="27" height="27" fill="none" style="filter: drop-shadow(0 0 8px ${color}); overflow: visible;">
+            <!-- Aerodynamic Pointed Radome -->
+            <path d="M16 1 C17 3, 18 6, 18 8.5 L14 8.5 C14 6, 15 3, 16 1 Z" fill="${color}" stroke="#ffffff" stroke-width="1"/>
+            <!-- Slender Cruise Missile Fuselage -->
+            <rect x="14" y="8.5" width="4" height="17" rx="1" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.3"/>
+            <!-- Deployed Mid-Wings -->
+            <polygon points="14,14 2,19.5 3,21 14,16.5" fill="#334155" stroke="#cbd5e1" stroke-width="0.9"/>
+            <polygon points="18,14 30,19.5 29,21 18,16.5" fill="#334155" stroke="#cbd5e1" stroke-width="0.9"/>
+            <!-- Cruciform Tail Guidance Fins -->
+            <polygon points="14,22 9.5,27.5 11,28 14,25.5" fill="${color}" stroke="#cbd5e1" stroke-width="0.9"/>
+            <polygon points="18,22 22.5,27.5 21,28 18,25.5" fill="${color}" stroke="#cbd5e1" stroke-width="0.9"/>
+            <!-- Turbofan Air Intake -->
+            <rect x="15" y="17.5" width="2" height="4.5" fill="#38bdf8"/>
+          </svg>
+        `,
+        flare: `
+          <div style="width: 6px; height: 11px; background: linear-gradient(to bottom, #ffffff 10%, #fbbf24 45%, #ef4444 85%, transparent 100%); border-radius: 9999px; filter: drop-shadow(0 0 7px #ef4444); margin-top: -3px;"></div>
+        `,
+      };
+  }
+}
+
 export function GlobalCrisisMap({
   lang = 'en',
   brandName = 'KJCPL Information Network',
@@ -915,19 +1061,23 @@ export function GlobalCrisisMap({
 
           projectileMarker.setLngLat([currentLng, currentLat]);
 
+          const visual = getProjectileVisual(traj);
+
           projEl.innerHTML = `
             <div style="display: flex; flex-direction: column; align-items: center; position: relative;">
-              <!-- Animated Missile / Drone with Engine Flare -->
-              <div style="display: flex; align-items: center; justify-content: center; transform: rotate(${90 - angle}deg);">
-                <div style="font-size: 19px; filter: drop-shadow(0 0 6px ${traj.color});">
-                  ${traj.icon}
-                </div>
-                <!-- Exhaust Flare -->
-                <div style="width: 12px; height: 3px; background: linear-gradient(to right, #f59e0b, #ef4444); border-radius: 9999px; margin-left: 2px;"></div>
+              <!-- Authentic Rotated Combat Asset (Drone / Jet / Ship / Missile) -->
+              <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(${90 - angle}deg); transform-origin: center center;">
+                ${visual.svg}
+                ${visual.flare}
               </div>
-              <!-- Clean Minimal Tag (Origin → Target) -->
-              <div style="background: rgba(15,23,42,0.92); color: #ffffff; font-size: 8px; font-weight: 800; padding: 1.5px 5px; border-radius: 4px; white-space: nowrap; border: 1px solid rgba(255,255,255,0.25); box-shadow: 0 2px 6px rgba(0,0,0,0.4); margin-top: 2px;">
-                ${traj.weaponName} • ${traj.originCountry} → ${traj.targetCountry}
+              <!-- Clean Minimal Tag (Origin → Target) with Asset Type Badge -->
+              <div style="background: rgba(15,23,42,0.92); color: #ffffff; font-size: 8px; font-weight: 800; padding: 1.5px 5px; border-radius: 4px; white-space: nowrap; border: 1px solid rgba(255,255,255,0.25); box-shadow: 0 2px 6px rgba(0,0,0,0.4); margin-top: 3px; display: flex; align-items: center; gap: 3.5px;">
+                <span style="background: ${visual.typeBadgeBg}; color: #ffffff; font-size: 7px; font-weight: 900; padding: 0.5px 3px; border-radius: 2px; text-transform: uppercase;">
+                  ${visual.label}
+                </span>
+                <span>${traj.weaponName}</span>
+                <span style="opacity: 0.5;">•</span>
+                <span>${traj.originCountry} → ${traj.targetCountry}</span>
               </div>
             </div>
           `;

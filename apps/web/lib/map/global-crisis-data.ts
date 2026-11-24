@@ -180,7 +180,7 @@ export interface StrikeTrajectory {
   associatedEventId: string;
   date?: string;
   name: string;
-  type: 'cruise_missile' | 'ballistic_missile' | 'drone';
+  type: 'cruise_missile' | 'ballistic_missile' | 'drone' | 'jet' | 'ship';
   originCountry: string;
   originName: string;
   originCoords: [number, number]; // [lng, lat]
@@ -190,7 +190,7 @@ export interface StrikeTrajectory {
   weaponName: string;
   flightDescription: string;
   color: string;
-  icon: '🚀' | '🛸';
+  icon?: string;
   durationSeconds: number;
 }
 
@@ -253,7 +253,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     associatedEventId: 'gc-2026-11-24-kursk-border-salient-artillery-clashes',
     date: '2026-11-24',
     name: 'Russian Su-34 Precision Glider Salvo → Sudzha Salient',
-    type: 'cruise_missile',
+    type: 'jet',
     originCountry: 'Russian Federation',
     originName: 'Voronezh Baltimor Air Base',
     originCoords: [39.1400, 51.6200],
@@ -263,7 +263,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     weaponName: 'FAB-1500 UMPK Heavy Glide Bombs',
     flightDescription: 'Precision standoff tactical bombers drop heavy winged guided ordnance along the contested border salient.',
     color: '#e11d48',
-    icon: '🚀',
+    icon: '✈️',
     durationSeconds: 4.2,
   },
   {
@@ -271,7 +271,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     associatedEventId: 'gc-2026-11-24-black-sea-novorossiysk-naval-drone-sweep',
     date: '2026-11-24',
     name: 'Ukrainian Magura V5 Maritime Drone Sweep → Novorossiysk Roadstead',
-    type: 'drone',
+    type: 'ship',
     originCountry: 'Ukraine',
     originName: 'Odesa Coastal Vector',
     originCoords: [30.7500, 46.4500],
@@ -281,7 +281,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     weaponName: 'Magura V5 Autonomous Maritime Drones',
     flightDescription: 'Autonomous uncrewed sea surface vessels navigate across the Black Sea toward eastern naval anchorages.',
     color: '#0284c7',
-    icon: '🛸',
+    icon: '🚢',
     durationSeconds: 5.0,
   },
   {
@@ -299,7 +299,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     weaponName: 'Bober Long-Range Strike UAVs',
     flightDescription: 'Long-range autonomous loitering munitions flying deep into the lower Volga industrial logistics corridor.',
     color: '#f59e0b',
-    icon: '🛸',
+    icon: '🛩️',
     durationSeconds: 5.2,
   },
   {
@@ -307,7 +307,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     associatedEventId: 'gc-2026-11-24-red-sea-bab-el-mandeb-drone-intercept',
     date: '2026-11-24',
     name: 'Red Sea Bab-el-Mandeb Destroyer Missile Interception',
-    type: 'ballistic_missile',
+    type: 'ship',
     originCountry: 'Yemen (Houthi Ansarallah)',
     originName: 'Hodeidah Coastal Launch Site',
     originCoords: [42.9500, 14.8000],
@@ -317,7 +317,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     weaponName: 'Anti-Ship Ballistic Missiles & SM-2 Interceptors',
     flightDescription: 'Naval air defense systems engage anti-ship projectiles traversing commercial maritime lanes.',
     color: '#38bdf8',
-    icon: '🚀',
+    icon: '🚢',
     durationSeconds: 3.8,
   },
   {
@@ -325,7 +325,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     associatedEventId: 'gc-2026-11-24-beirut-dahiyeh-suburbs-airstrike-wave',
     date: '2026-11-24',
     name: 'Precision Standoff Salvo → Southern Beirut / Dahiyeh',
-    type: 'cruise_missile',
+    type: 'jet',
     originCountry: 'State of Israel',
     originName: 'Ramat David Tactical Vector',
     originCoords: [35.1800, 32.6600],
@@ -335,7 +335,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     weaponName: 'GBU-39 Small Diameter Munitions',
     flightDescription: 'Fighter aircraft deploy standoff precision-guided munitions into coastal command compounds.',
     color: '#dc2626',
-    icon: '🚀',
+    icon: '✈️',
     durationSeconds: 3.5,
   },
 
@@ -411,7 +411,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     weaponName: 'Shahed-136 / Geran-2 Drone Swarms',
     flightDescription: 'Low-altitude wave of autonomous kamikaze drones skimming over the Black Sea targeting maritime logistics.',
     color: '#f97316',
-    icon: '🛸',
+    icon: '🛩️',
     durationSeconds: 5.0,
   },
   {
@@ -429,7 +429,7 @@ export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
     weaponName: 'Liutyi Autonomous Strike UAV',
     flightDescription: 'Long-range autonomous UAV flies behind Russian air-defense lines targeting forward missile storage facilities.',
     color: '#3b82f6',
-    icon: '🛸',
+    icon: '🛩️',
     durationSeconds: 5.2,
   },
 
