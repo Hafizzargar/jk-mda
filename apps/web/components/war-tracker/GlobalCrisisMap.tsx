@@ -1129,7 +1129,11 @@ export function GlobalCrisisMap({
         >
           {/* AUTOMATED LIVE INCIDENT RADAR SPOTLIGHT: Automatically reveals and cycles without requiring user clicks */}
           {currentSpotlightEvent && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl bg-slate-950/92 hover:bg-slate-950 backdrop-blur-md text-white rounded-xl border border-slate-700/80 p-2 sm:px-3 sm:py-2.5 shadow-2xl transition-all select-none">
+            <div
+              className={`absolute ${
+                mobileDockState === 'standard' ? 'bottom-20 md:bottom-3' : 'bottom-12 md:bottom-3'
+              } left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl bg-slate-950/92 hover:bg-slate-950 backdrop-blur-md text-white rounded-xl border border-slate-700/80 p-2 sm:px-3 sm:py-2.5 shadow-2xl transition-all select-none`}
+            >
               <div className="flex items-center justify-between gap-2 mb-1">
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="relative flex h-2 w-2">
