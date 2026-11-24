@@ -48,11 +48,13 @@ export default function EditArticlePage() {
   const [article, setArticle] = useState<Article | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Controlled title, slug, and excerpt state for AI enhancement
+  // Controlled title, slug, excerpt, and body content state for AI enhancement
   const [titleValue, setTitleValue] = useState('');
   const [excerptValue, setExcerptValue] = useState('');
   const [slugValue, setSlugValue] = useState('');
+  const [contentValue, setContentValue] = useState('');
   const [isEnhancing, setIsEnhancing] = useState(false);
+  const [isEnhancingBody, setIsEnhancingBody] = useState(false);
   const [enhancedSuggestions, setEnhancedSuggestions] = useState<Array<{ style: string; title: string; excerpt: string }>>([]);
   const [showEnhanceModal, setShowEnhanceModal] = useState(false);
 
@@ -142,6 +144,7 @@ export default function EditArticlePage() {
       setTitleValue(a.title || '');
       setExcerptValue(a.excerpt || '');
       setSlugValue(a.slug || '');
+      setContentValue(a.content || '');
       setHasFeaturedImage(Boolean(a.featured_image_url));
       setImageUrl(a.featured_image_url ?? '');
       setSelectedCategory(a.category || 'General');
@@ -296,6 +299,50 @@ export default function EditArticlePage() {
     }
   };
 
+  const handleEnhanceBodyWithAI = async () => {
+    if (!titleValue && !contentValue && !excerptValue) {
+      toast.error('Please enter a headline, excerpt, or notes first');
+      return;
+    }
+    setIsEnhancingBody(true);
+    const toastId = toast.loading('Gemini AI is writing an in-depth, structured news article...');
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      const res = await fetch('/api/newsroom/enhance-body', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: titleValue,
+          excerpt: excerptValue,
+          content: contentValue || article?.content,
+          category: selectedCategory,
+          district: selectedDistrict,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to generate body content', { id: toastId });
+        return;
+      }
+
+      if (data.content && typeof data.content === 'string') {
+        setContentValue(data.content);
+        toast.success('✨ Full in-depth story generated and formatted!', { id: toastId });
+      } else {
+        toast.error('No content returned from AI', { id: toastId });
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error connecting to AI service', { id: toastId });
+    } finally {
+      setIsEnhancingBody(false);
+    }
+  };
+
   const applySuggestion = (s: { title: string; excerpt: string }) => {
     setTitleValue(s.title);
     setExcerptValue(s.excerpt);
@@ -410,16 +457,27 @@ export default function EditArticlePage() {
         <form id="edit-article-form" onSubmit={handleSubmit} className="space-y-6">
           {/* Card 1: Core Content */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
-            <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800/80">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 dark:bg-cyan-950/60 dark:text-cyan-400 font-bold text-base">
-                ✍️
-              </span>
-              <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">Core Content</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Headline, permanent URL identifier, and full story body.
-                </p>
+            <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800/80 flex-wrap">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 dark:bg-cyan-950/60 dark:text-cyan-400 font-bold text-base">
+                  ✍️
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">Core Content</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Headline, permanent URL identifier, and full story body.
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={handleEnhanceBodyWithAI}
+                disabled={isEnhancingBody}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+                title="AI transforms rough notes or brief into a full, captivating 500-750 word news story"
+              >
+                <span>{isEnhancingBody ? '⏳ Writing Story...' : '✨ AI Write Full Story Body'}</span>
+              </button>
             </div>
 
             <div className="space-y-5">
@@ -503,10 +561,29 @@ export default function EditArticlePage() {
               </label>
 
               <div className="block">
-                <span className="block mb-2 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Body Content <span className="text-rose-500">*</span>
-                </span>
-                <RichTextEditor name="content" defaultValue={article.content} required />
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Body Content <span className="text-rose-500">*</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleEnhanceBodyWithAI}
+                    disabled={isEnhancingBody}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+                    title="AI writes a rich, comprehensive, multi-paragraph news story with headings and key highlights"
+                  >
+                    <span>{isEnhancingBody ? '⏳ Writing Story...' : '✨ AI Generate & Format Full Story'}</span>
+                  </button>
+                </div>
+                <RichTextEditor
+                  name="content"
+                  defaultValue={article.content}
+                  value={contentValue}
+                  onChange={setContentValue}
+                  onAiEnhance={handleEnhanceBodyWithAI}
+                  isAiLoading={isEnhancingBody}
+                  required
+                />
               </div>
             </div>
           </div>

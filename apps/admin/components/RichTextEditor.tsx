@@ -8,21 +8,28 @@ import Link from '@tiptap/extension-link';
 interface RichTextEditorProps {
   name: string;
   defaultValue?: string;
+  value?: string;
   placeholder?: string;
   required?: boolean;
   minHeight?: string;
   onChange?: (html: string) => void;
+  onAiEnhance?: () => void;
+  isAiLoading?: boolean;
 }
 
 export function RichTextEditor({
   name,
   defaultValue = '',
+  value,
   placeholder = 'Write article body content...',
   required = false,
   minHeight = '360px',
   onChange,
+  onAiEnhance,
+  isAiLoading = false,
 }: RichTextEditorProps) {
-  const [contentHtml, setContentHtml] = useState(defaultValue);
+  const initialContent = value !== undefined ? value : defaultValue;
+  const [contentHtml, setContentHtml] = useState(initialContent);
   const [mode, setMode] = useState<'visual' | 'code'>('visual');
   const [isMounted, setIsMounted] = useState(false);
 
@@ -48,7 +55,7 @@ export function RichTextEditor({
         },
       }),
     ],
-    content: defaultValue,
+    content: initialContent,
     editorProps: {
       attributes: {
         class:
@@ -65,13 +72,14 @@ export function RichTextEditor({
     },
   });
 
-  // Keep editor in sync if external defaultValue changes (e.g. async fetch)
+  // Keep editor in sync if external value or defaultValue changes
   useEffect(() => {
-    if (editor && defaultValue && editor.getHTML() !== defaultValue) {
-      editor.commands.setContent(defaultValue, { emitUpdate: false });
-      setContentHtml(defaultValue);
+    const target = value !== undefined ? value : defaultValue;
+    if (editor && target !== undefined && editor.getHTML() !== target) {
+      editor.commands.setContent(target, { emitUpdate: false });
+      setContentHtml(target);
     }
-  }, [editor, defaultValue]);
+  }, [editor, value, defaultValue]);
 
   const handleRawCodeChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const raw = e.target.value;
@@ -286,32 +294,47 @@ export function RichTextEditor({
           </div>
         )}
 
-        {/* Mode Switcher: Visual Editor (Default) vs HTML Code */}
-        <div className="flex items-center rounded-lg bg-slate-200/80 dark:bg-slate-950 p-1 border border-slate-300/80 dark:border-slate-800 text-xs">
-          <button
-            type="button"
-            onClick={() => setMode('visual')}
-            className={`rounded-[6px] px-3 py-1 font-medium transition flex items-center gap-1.5 ${
-              mode === 'visual'
-                ? 'bg-white text-slate-900 font-bold shadow-xs dark:bg-cyan-500 dark:text-slate-950'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <span>✨</span>
-            <span>Visual Editor</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('code')}
-            className={`rounded-[6px] px-3 py-1 font-medium transition flex items-center gap-1.5 ${
-              mode === 'code'
-                ? 'bg-white text-slate-900 font-bold shadow-xs dark:bg-slate-800 dark:text-white'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <span>‹/›</span>
-            <span>HTML Code</span>
-          </button>
+        {/* Mode Switcher & AI Actions */}
+        <div className="flex items-center gap-2">
+          {onAiEnhance && (
+            <button
+              type="button"
+              onClick={onAiEnhance}
+              disabled={isAiLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+              title="Transform notes or brief into a full, captivating 500-750 word news story with AI"
+            >
+              <span>{isAiLoading ? '⏳ Writing Story...' : '✨ AI Write Full Story'}</span>
+            </button>
+          )}
+
+          {/* Mode Switcher: Visual Editor (Default) vs HTML Code */}
+          <div className="flex items-center rounded-lg bg-slate-200/80 dark:bg-slate-950 p-1 border border-slate-300/80 dark:border-slate-800 text-xs">
+            <button
+              type="button"
+              onClick={() => setMode('visual')}
+              className={`rounded-[6px] px-3 py-1 font-medium transition flex items-center gap-1.5 ${
+                mode === 'visual'
+                  ? 'bg-white text-slate-900 font-bold shadow-xs dark:bg-cyan-500 dark:text-slate-950'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <span>✨</span>
+              <span>Visual Editor</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('code')}
+              className={`rounded-[6px] px-3 py-1 font-medium transition flex items-center gap-1.5 ${
+                mode === 'code'
+                  ? 'bg-white text-slate-900 font-bold shadow-xs dark:bg-slate-800 dark:text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <span>‹/›</span>
+              <span>HTML Code</span>
+            </button>
+          </div>
         </div>
       </div>
 

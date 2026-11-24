@@ -98,3 +98,28 @@ test('Facebook & Website Deduplication: areNewsTitlesDuplicate', () => {
   const distinctB = 'Kashmir Horticulture Exports Cross Historic 1000 Crore Mark';
   assert.ok(!areNewsTitlesDuplicate(distinctA, distinctB), 'Distinct stories must not be flagged as duplicates');
 });
+
+test('AI Body Content: HTML Cleansing & Brand Integrity', () => {
+  const dirtyAiBody = `
+<p><strong>SRINAGAR —</strong> The Jammu and Kashmir High Court on Monday issued a significant ruling regarding academic bail petitions.</p>
+
+<div class="my-4 rounded-xl border border-cyan-200 bg-cyan-50/70 p-4">
+  <p class="font-bold">Key Highlights</p>
+  <ul>
+    <li>According to Greater Kashmir, the bench examined trial records.</li>
+    <li>Bail was granted subject to surety bonds (With inputs from PTI).</li>
+  </ul>
+</div>
+
+<h2>Case Background</h2>
+<p>The Daily Excelsior reported that the dispute was settled amicably between the parties.</p>
+`;
+
+  const cleaned = stripExternalSourcesFromText(dirtyAiBody);
+  assert.ok(!cleaned.includes('Greater Kashmir'), 'Competitor Greater Kashmir must be removed from body HTML');
+  assert.ok(!cleaned.includes('Daily Excelsior'), 'Competitor Daily Excelsior must be removed from body HTML');
+  assert.ok(!cleaned.includes('PTI'), 'Agency PTI must be removed from body HTML');
+  assert.ok(cleaned.includes('SRINAGAR —'), 'Lead dateline must be preserved');
+  assert.ok(cleaned.includes('Key Highlights'), 'Key highlights must be preserved');
+});
+
