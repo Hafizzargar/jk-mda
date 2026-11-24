@@ -91,6 +91,7 @@ function ArticlesPageContent() {
   });
   const [pendingAiDraftsCount, setPendingAiDraftsCount] = useState(0);
   const [isImportingAiDrafts, setIsImportingAiDrafts] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const loadStatusCounts = async () => {
     try {
@@ -513,7 +514,7 @@ function ArticlesPageContent() {
             </div>
 
             {/* Thumbnail Box */}
-            <div className="w-16 h-12 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-center shrink-0 overflow-hidden text-slate-400">
+            <div className="w-14 h-11 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 flex items-center justify-center shrink-0 overflow-hidden text-slate-400">
               {article.featured_image_url ? (
                 <img
                   src={article.featured_image_url}
@@ -521,8 +522,8 @@ function ArticlesPageContent() {
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium select-none">
-                  No image
+                <span className="text-sm opacity-60 select-none">
+                  🖼️
                 </span>
               )}
             </div>
@@ -535,27 +536,35 @@ function ArticlesPageContent() {
               >
                 {article.title}
               </Link>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono">
-                /{article.slug.replace(/^\//, '')}
-              </p>
 
-              {/* Badges row */}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              {/* Badges row with inline slug */}
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                 {article.category && (
-                  <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border ${
+                      article.category.toLowerCase().includes('international')
+                        ? 'bg-blue-950/70 text-blue-300 border-blue-800/60'
+                        : article.category.toLowerCase().includes('national')
+                        ? 'bg-amber-950/70 text-amber-300 border-amber-800/60'
+                        : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
+                    }`}
+                  >
                     {article.category}
                   </span>
                 )}
                 {article.district && (
-                  <span className="text-xs text-slate-600 dark:text-slate-300 font-medium capitalize">
-                    {article.district}
+                  <span className="rounded-md bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 text-[10px] font-medium capitalize">
+                    📍 {article.district}
                   </span>
                 )}
                 {ai && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-950/40 dark:border-purple-800 dark:text-purple-300">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-purple-950/50 border border-purple-800/60 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
                     <span>🤖</span> AI-assisted
                   </span>
                 )}
+                <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                  /{article.slug.replace(/^\//, '')}
+                </span>
               </div>
             </div>
           </div>
@@ -988,49 +997,36 @@ function ArticlesPageContent() {
                 >
                   {tab.count}
                 </span>
-                {tab.id === 'draft' && pendingAiDraftsCount > 0 && (
-                  <span
-                    className="rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/80 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-800 text-[10px] font-bold px-1.5 py-0.2"
-                    title={`${pendingAiDraftsCount} AI drafts waiting in Newsroom`}
-                  >
-                    +{pendingAiDraftsCount} AI
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
 
-        {/* Pending AI Drafts Notice / 1-Click Import Banner */}
-        {pendingAiDraftsCount > 0 && (
-          <div className="mb-4 rounded-xl border border-cyan-300/80 bg-cyan-50/80 p-3.5 dark:border-cyan-800/80 dark:bg-cyan-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-2.5">
-              <span className="text-xl">🤖</span>
-              <div>
-                <p className="text-xs font-bold text-cyan-950 dark:text-cyan-200">
-                  {pendingAiDraftsCount} Pending AI Dispatch{pendingAiDraftsCount > 1 ? 'es' : ''} in Newsroom Queue
-                </p>
-                <p className="text-[11px] text-cyan-800 dark:text-cyan-400">
-                  Import them directly into Draft Articles so you can edit text, categories, and districts before publishing.
-                </p>
-              </div>
+        {/* Compact, Dismissible AI Drafts Notification */}
+        {!bannerDismissed && pendingAiDraftsCount > 0 && (
+          <div className="mb-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-4 py-2 flex items-center justify-between gap-3 text-xs shadow-2xs">
+            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+              <span className="text-base">🤖</span>
+              <span>
+                <strong>{pendingAiDraftsCount} AI drafts</strong> waiting in newsroom pipeline.
+              </span>
             </div>
-            <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-              <button
-                type="button"
-                onClick={handleImportAiDraftsToArticles}
-                disabled={isImportingAiDrafts}
-                className="rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-3 py-1.5 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-              >
-                <span>📥</span>
-                <span>{isImportingAiDrafts ? 'Importing...' : `Import All to Drafts (${pendingAiDraftsCount})`}</span>
-              </button>
+            <div className="flex items-center gap-3 shrink-0">
               <Link
                 href="/newsroom/ai-drafts"
-                className="rounded-lg border border-cyan-400 dark:border-cyan-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-cyan-900 dark:text-cyan-200 hover:bg-cyan-50 dark:hover:bg-cyan-950/60 transition"
+                className="font-semibold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1"
               >
-                Review in AI Drafts →
+                <span>Review in AI Drafts</span>
+                <span>→</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => setBannerDismissed(true)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+                title="Dismiss banner"
+              >
+                ✕
+              </button>
             </div>
           </div>
         )}
