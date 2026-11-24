@@ -93,7 +93,7 @@ export default function AIDraftsApprovalPage() {
   const [editedSummaries, setEditedSummaries] = useState<Record<string, string>>({});
   const [editedCategories, setEditedCategories] = useState<Record<string, string>>({});
   const [editedDistricts, setEditedDistricts] = useState<Record<string, string>>({});
-  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | 'schedule_auto' | null>>({});
+  const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | 'schedule_auto' | 'rewrite_ai' | null>>({});
   const [activeLangTab, setActiveLangTab] = useState<Record<string, 'en' | 'hi' | 'ur'>>({});
 
   // 1-second live countdown ticker
@@ -424,7 +424,7 @@ export default function AIDraftsApprovalPage() {
 
   async function handleRewriteDraftWithAI(draft: AIDraft) {
     try {
-      setActionLoading((prev) => ({ ...prev, [draft.id]: 'rewrite_ai' as any }));
+      setActionLoading((prev) => ({ ...prev, [draft.id]: 'rewrite_ai' }));
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) {
         toast.error('Session expired. Please log in.');
