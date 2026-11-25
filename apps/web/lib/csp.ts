@@ -41,6 +41,8 @@ export function buildCspHeader(options: CspOptions): string {
     'https://c.basemaps.cartocdn.com',
     'https://d.basemaps.cartocdn.com',
     'https://tile.openstreetmap.org',
+    'https://server.arcgisonline.com',
+    'https://services.arcgisonline.com',
     'https://i.ytimg.com',
     'https://i1.ytimg.com',
     'https://i2.ytimg.com',
@@ -61,6 +63,8 @@ export function buildCspHeader(options: CspOptions): string {
     'https://c.basemaps.cartocdn.com',
     'https://d.basemaps.cartocdn.com',
     'https://tile.openstreetmap.org',
+    'https://server.arcgisonline.com',
+    'https://services.arcgisonline.com',
     'https://earthquake.usgs.gov',
     'https://api.open-meteo.com',
   ];

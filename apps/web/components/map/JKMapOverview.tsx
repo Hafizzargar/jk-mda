@@ -115,29 +115,36 @@ export function JKMapOverview({
       }
     }
 
-    // Carto Positron: Clean light editorial cartography strictly locked to Indian J&K and Ladakh (100% resilient across Brave Shields & adblockers)
+    // ESRI World Light Gray Canvas: Clean light editorial cartography strictly locked to Indian J&K and Ladakh (Zero watermark, 100% free)
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: {
         version: 8,
         sources: {
-          'carto-basemap': {
+          'esri-light-base': {
             type: 'raster',
-            tiles: [
-              'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-              'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-              'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-              'https://d.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-            ],
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
             tileSize: 256,
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+            attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+          },
+          'esri-light-ref': {
+            type: 'raster',
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
+            tileSize: 256,
           },
         },
         layers: [
           {
-            id: 'carto-basemap-layer',
+            id: 'esri-light-base-layer',
             type: 'raster',
-            source: 'carto-basemap',
+            source: 'esri-light-base',
+            minzoom: 0,
+            maxzoom: 20,
+          },
+          {
+            id: 'esri-light-ref-layer',
+            type: 'raster',
+            source: 'esri-light-ref',
             minzoom: 0,
             maxzoom: 20,
           },

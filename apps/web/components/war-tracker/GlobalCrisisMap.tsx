@@ -505,37 +505,80 @@ export function GlobalCrisisMap({
     }
 
     const getBasemapStyle = (sty: 'positron' | 'liberty' | 'bright'): maplibregl.StyleSpecification => {
-      const tileUrl =
-        sty === 'liberty'
-          ? 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'
-          : sty === 'bright'
-          ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-          : 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
+      if (sty === 'liberty') {
+        return {
+          version: 8,
+          sources: {
+            'esri-street': {
+              type: 'raster',
+              tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],
+              tileSize: 256,
+              attribution: 'Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS',
+            },
+          },
+          layers: [
+            {
+              id: 'esri-street-layer',
+              type: 'raster',
+              source: 'esri-street',
+              minzoom: 0,
+              maxzoom: 20,
+            },
+          ],
+        };
+      }
 
-      const tileUrls = tileUrl.includes('{s}')
-        ? [tileUrl]
-        : [
-            tileUrl.replace('https://a.', 'https://a.'),
-            tileUrl.replace('https://a.', 'https://b.'),
-            tileUrl.replace('https://a.', 'https://c.'),
-            tileUrl.replace('https://a.', 'https://d.'),
-          ];
+      if (sty === 'bright') {
+        return {
+          version: 8,
+          sources: {
+            'osm-tiles': {
+              type: 'raster',
+              tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+              tileSize: 256,
+              attribution: '&copy; OpenStreetMap contributors',
+            },
+          },
+          layers: [
+            {
+              id: 'osm-layer',
+              type: 'raster',
+              source: 'osm-tiles',
+              minzoom: 0,
+              maxzoom: 19,
+            },
+          ],
+        };
+      }
 
+      // Default Tactical Positron: ESRI World Light Gray Base + Reference (Zero watermark, completely free)
       return {
         version: 8,
         sources: {
-          'carto-basemap': {
+          'esri-light-base': {
             type: 'raster',
-            tiles: tileUrls,
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
             tileSize: 256,
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+            attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+          },
+          'esri-light-ref': {
+            type: 'raster',
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
+            tileSize: 256,
           },
         },
         layers: [
           {
-            id: 'carto-basemap-layer',
+            id: 'esri-light-base-layer',
             type: 'raster',
-            source: 'carto-basemap',
+            source: 'esri-light-base',
+            minzoom: 0,
+            maxzoom: 20,
+          },
+          {
+            id: 'esri-light-ref-layer',
+            type: 'raster',
+            source: 'esri-light-ref',
             minzoom: 0,
             maxzoom: 20,
           },
