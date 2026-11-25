@@ -2,6 +2,7 @@ import { authenticateEmployeeRequest, authorizeEmployeeRequest, isEmployeeAuthor
 import { validateArticleInput, UUID_PATTERN } from '@/lib/article-validation';
 import { readBoundedJson, MAX_ARTICLE_PAYLOAD_BYTES } from '@/lib/request-utils';
 import { getCanonicalCategory } from '@/lib/taxonomy-options';
+import crypto from 'node:crypto';
 
 export async function PATCH(
   request: Request,
@@ -304,14 +305,91 @@ export async function DELETE(
 
     const { userClient } = authorization;
 
+    // Fetch article details first to check status and preserve audit trail
+    const { data: articleRow } = await authorization.service
+      .from('articles')
+      .select('id, title, slug, category, district, status, author_id, author_display_name, view_count')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!articleRow) {
+      return new Response(JSON.stringify({ error: 'Article not found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     let reason: string | null = null;
+    let otp: string | null = null;
     try {
       const body = await request.json();
-      if (body && typeof body === 'object' && 'reason' in body && typeof body.reason === 'string') {
-        reason = body.reason.trim() || null;
+      if (body && typeof body === 'object') {
+        if ('reason' in body && typeof body.reason === 'string') {
+          reason = body.reason.trim() || null;
+        }
+        if ('otp' in body && typeof body.otp === 'string') {
+          otp = body.otp.trim() || null;
+        }
       }
     } catch {
       // Body is optional
+    }
+
+    // HIGH-SECURITY GATE: If article is LIVE (published), OTP verification is strictly required!
+    if (articleRow.status === 'published') {
+      if (!otp || otp.length !== 6) {
+        return new Response(
+          JSON.stringify({
+            error: 'A 6-digit OTP verification code is strictly required to delete live published articles.',
+            requiresOtp: true,
+            status: 'published',
+            title: articleRow.title,
+          }),
+          {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      }
+
+      // Verify OTP against user_metadata
+      const { data: freshUser } = await authorization.service.auth.admin.getUserById(authorization.user.id);
+      const metadata = freshUser?.user?.user_metadata || {};
+      const storedHash = metadata.delete_otp_hash as string | undefined;
+      const expiresAt = metadata.delete_otp_expires_at as number | undefined;
+
+      const incomingHash = crypto.createHash('sha256').update(otp).digest('hex');
+
+      if (!storedHash || !expiresAt || Date.now() > expiresAt || incomingHash !== storedHash) {
+        await authorization.service.from('audit_logs').insert({
+          actor_profile_id: authorization.user.id,
+          action: 'article.delete_failed_otp',
+          target_type: 'article',
+          target_id: id,
+          result: 'denied',
+          reason: 'Invalid or expired OTP for live article deletion',
+          details: { title: articleRow.title, status: articleRow.status },
+          ...authorization.auditContext,
+        });
+
+        return new Response(
+          JSON.stringify({ error: 'Invalid or expired verification code. Please request a new code.' }),
+          {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      }
+
+      // Invalidate OTP (single-use)
+      await authorization.service.auth.admin.updateUserById(authorization.user.id, {
+        user_metadata: {
+          ...metadata,
+          delete_otp_hash: null,
+          delete_otp_expires_at: null,
+          delete_otp_article_ids: null,
+        },
+      });
     }
 
     let { error } = await userClient.rpc('delete_article', {
@@ -330,53 +408,40 @@ export async function DELETE(
 
       // If user is authorized owner/superadmin/admin and the database blocked due to AAL2/MFA:
       if (isAuthorizedRole && isMfaDatabaseError && error.message !== 'Article not found') {
-        // Fetch article details before deletion for rich audit log
-        const { data: articleRow } = await authorization.service
+        // Record rich audit log before deletion to preserve full trail
+        await authorization.service.from('audit_logs').insert({
+          actor_profile_id: authorization.user.id,
+          action: 'article.deleted',
+          target_type: 'article',
+          target_id: id,
+          result: 'success',
+          reason: reason || (articleRow.status === 'published' ? 'Permanently deleted with verified OTP authorization' : 'Draft/inactive article permanently deleted'),
+          details: {
+            title: articleRow.title,
+            slug: articleRow.slug,
+            category: articleRow.category,
+            district: articleRow.district,
+            status: articleRow.status,
+            author_id: articleRow.author_id,
+            author_display_name: articleRow.author_display_name,
+            deleted_by_role: authorization.profile.role_key,
+            view_count: articleRow.view_count,
+            otp_verified: articleRow.status === 'published',
+          },
+          ...authorization.auditContext,
+        });
+
+        // Permanently delete article (cascades to translations, versions, views)
+        const { error: deleteError } = await authorization.service
           .from('articles')
-          .select('id, title, slug, category, district, status, author_id, author_display_name, view_count')
-          .eq('id', id)
-          .maybeSingle();
+          .delete()
+          .eq('id', id);
 
-        if (articleRow) {
-          // Record rich audit log before deletion to preserve full trail
-          await authorization.service.from('audit_logs').insert({
-            actor_profile_id: authorization.user.id,
-            action: 'article.deleted',
-            target_type: 'article',
-            target_id: id,
-            result: 'success',
-            reason: reason || 'Permanently deleted by authorized administrator',
-            details: {
-              title: articleRow.title,
-              slug: articleRow.slug,
-              category: articleRow.category,
-              district: articleRow.district,
-              status: articleRow.status,
-              author_id: articleRow.author_id,
-              author_display_name: articleRow.author_display_name,
-              deleted_by_role: authorization.profile.role_key,
-              view_count: articleRow.view_count,
-            },
-            ...authorization.auditContext,
-          });
-
-          // Permanently delete article (cascades to translations, versions, views)
-          const { error: deleteError } = await authorization.service
-            .from('articles')
-            .delete()
-            .eq('id', id);
-
-          if (!deleteError) {
-            error = null;
-          } else {
-            console.error('Fallback article deletion failed:', deleteError);
-            error = deleteError;
-          }
+        if (!deleteError) {
+          error = null;
         } else {
-          return new Response(JSON.stringify({ error: 'Article not found' }), {
-            status: 404,
-            headers: { 'Content-Type': 'application/json' },
-          });
+          console.error('Fallback article deletion failed:', deleteError);
+          error = deleteError;
         }
       }
     }

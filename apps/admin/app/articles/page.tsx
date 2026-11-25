@@ -144,6 +144,16 @@ function ArticlesPageContent() {
   const [reactivateArticleTarget, setReactivateArticleTarget] = useState<Article | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Deletion & OTP Security States
+  const [deleteTargetArticles, setDeleteTargetArticles] = useState<Article[]>([]);
+  const [isDeleteOtpModalOpen, setIsDeleteOtpModalOpen] = useState(false);
+  const [isDeleteDraftModalOpen, setIsDeleteDraftModalOpen] = useState(false);
+  const [deleteOtpCode, setDeleteOtpCode] = useState('');
+  const [deleteOtpCountdown, setDeleteOtpCountdown] = useState(0);
+  const [deleteOtpSending, setDeleteOtpSending] = useState(false);
+  const [deleteOtpMaskedEmail, setDeleteOtpMaskedEmail] = useState('');
+  const [deleteReasonInput, setDeleteReasonInput] = useState('');
+
   const can = (permission: string) => permissions.includes(permission);
 
   // Load Auth
@@ -337,39 +347,108 @@ function ArticlesPageContent() {
     }
   };
 
-  // Handle Delete Confirm
-  const handleDeleteSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!deleteArticle) return;
-    if (confirmDeleteInput.trim() !== 'DELETE') {
-      const msg = 'Please type DELETE in capital letters to confirm permanent deletion.';
-      toast.warning(msg);
-      return;
-    }
-    setIsSubmitting(true);
-    const toastId = toast.loading('Permanently purging article from database...');
+  // OTP Countdown timer
+  useEffect(() => {
+    if (deleteOtpCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setDeleteOtpCountdown((c) => (c > 0 ? c - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [deleteOtpCountdown]);
+
+  // Request & Dispatch OTP for live article deletion
+  const sendDeleteOtp = async (targets: Article[]) => {
     try {
+      setDeleteOtpSending(true);
       const { data: session } = await supabase.auth.getSession();
-      const response = await fetch(`/api/articles/${deleteArticle.id}`, {
-        method: 'DELETE',
+      const token = session.session?.access_token;
+      if (!token) {
+        toast.error('Authentication expired. Please sign in again.');
+        return;
+      }
+
+      const res = await fetch('/api/articles/otp/send', {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session?.session?.access_token}`,
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ reason: 'Permanently deleted by newsroom editorial action' }),
+        body: JSON.stringify({ articleIds: targets.map((a) => a.id) }),
       });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || 'Failed to delete article.');
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to dispatch verification code.');
+        return;
       }
-      const successMsg = `Article "${deleteArticle.title}" and revision history permanently deleted.`;
-      toast.success(successMsg, { id: toastId, title: 'Article Deleted' });
-      setDeleteArticle(null);
-      setConfirmDeleteInput('');
-      await loadArticles();
+
+      setDeleteOtpMaskedEmail(data.maskedEmail || 'your registered email');
+      setDeleteOtpCountdown(data.expiresInSeconds || 300);
+      toast.success(data.message || 'Verification code dispatched to your email.');
+    } catch (err) {
+      console.error('Error dispatching deletion OTP:', err);
+      toast.error('Network error requesting authorization code.');
+    } finally {
+      setDeleteOtpSending(false);
+    }
+  };
+
+  // Open deletion modal: Routes to OTP modal if ANY target is live, or to Direct Confirm if all are drafts/archived
+  const handleRequestDelete = async (targets: Article[]) => {
+    if (!targets || targets.length === 0) return;
+    setDeleteTargetArticles(targets);
+    setDeleteOtpCode('');
+    setDeleteReasonInput('');
+
+    const hasLive = targets.some((a) => a.status === 'published');
+    if (hasLive) {
+      setIsDeleteOtpModalOpen(true);
+      await sendDeleteOtp(targets);
+    } else {
+      setIsDeleteDraftModalOpen(true);
+    }
+  };
+
+  // Execute article deletion
+  const handleExecuteDelete = async (withOtp = false) => {
+    if (deleteTargetArticles.length === 0) return;
+    setIsSubmitting(true);
+    const toastId = toast.loading('Purging selected article(s)...');
+
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) {
+        throw new Error('Authentication expired. Please log in again.');
+      }
+
+      const res = await fetch('/api/articles/bulk-delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          articleIds: deleteTargetArticles.map((a) => a.id),
+          otp: withOtp ? deleteOtpCode.trim() : undefined,
+          reason: deleteReasonInput.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Deletion failed.');
+      }
+
+      toast.success(data.message || 'Article(s) permanently purged from database.', { id: toastId });
+      setIsDeleteOtpModalOpen(false);
+      setIsDeleteDraftModalOpen(false);
+      setDeleteTargetArticles([]);
+      setSelectedArticleIds([]);
+      await Promise.all([loadArticles(), loadStatusCounts()]);
     } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      toast.error(errorMsg, { id: toastId });
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(msg, { id: toastId });
     } finally {
       setIsSubmitting(false);
     }
@@ -720,12 +799,9 @@ function ArticlesPageContent() {
             {canDelete && (
               <button
                 type="button"
-                onClick={() => {
-                  setDeleteArticle(article);
-                  setConfirmDeleteInput('');
-                }}
+                onClick={() => handleRequestDelete([article])}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
-                title="Permanently Delete"
+                title={article.status === 'published' ? 'Permanently Delete (OTP Required)' : 'Permanently Delete Draft'}
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -905,12 +981,9 @@ function ArticlesPageContent() {
             {canDelete && (
               <button
                 type="button"
-                onClick={() => {
-                  setDeleteArticle(article);
-                  setConfirmDeleteInput('');
-                }}
+                onClick={() => handleRequestDelete([article])}
                 className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs hover:bg-rose-50 hover:text-rose-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition"
-                title="Permanently Delete"
+                title={article.status === 'published' ? 'Permanently Delete (OTP Required)' : 'Permanently Delete Draft'}
               >
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -1079,18 +1152,57 @@ function ArticlesPageContent() {
 
         {/* Selected Articles Toolbar */}
         {selectedArticleIds.length > 0 && (
-          <div className="mb-3 flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-2 text-xs font-semibold text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200">
-            <div className="flex items-center gap-2">
-              <span>✓ {selectedArticleIds.length} article{selectedArticleIds.length > 1 ? 's' : ''} selected</span>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 border border-slate-700/80 px-4 py-3 shadow-lg">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold border border-emerald-500/40">
+                {selectedArticleIds.length}
+              </span>
+              <span className="text-xs font-semibold text-slate-200">
+                article{selectedArticleIds.length > 1 ? 's' : ''} selected
+              </span>
+              {(() => {
+                const selectedItems = articles.filter((a) => selectedArticleIds.includes(a.id));
+                const liveCount = selectedItems.filter((a) => a.status === 'published').length;
+                const draftCount = selectedItems.length - liveCount;
+                return (
+                  <div className="hidden sm:flex items-center gap-1.5 text-[11px]">
+                    {liveCount > 0 && (
+                      <span className="rounded-md bg-rose-950/60 text-rose-300 border border-rose-800/60 px-2 py-0.5 font-medium">
+                        🛡️ {liveCount} Live (OTP Required)
+                      </span>
+                    )}
+                    {draftCount > 0 && (
+                      <span className="rounded-md bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 font-medium">
+                        📝 {draftCount} Draft/Archived (Direct Delete)
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedArticleIds([])}
-                className="text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white underline text-xs"
+                className="text-slate-400 hover:text-white text-xs px-2 py-1 transition cursor-pointer"
               >
-                Clear selection
+                Clear
               </button>
+              {can('article.delete') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targets = articles.filter((a) => selectedArticleIds.includes(a.id));
+                    handleRequestDelete(targets);
+                  }}
+                  className="flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs px-3.5 py-1.5 shadow-md shadow-rose-950/40 transition cursor-pointer"
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                  Delete Selected ({selectedArticleIds.length})
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1238,73 +1350,172 @@ function ArticlesPageContent() {
           </div>
         )}
 
-        {/* Permanent Delete Modal */}
-        {deleteArticle && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true">
-            <div className="w-full max-w-lg rounded-2xl border border-rose-300 bg-white p-6 shadow-2xl dark:border-rose-500/50 dark:bg-slate-900">
-              <div className="flex items-start justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+        {/* High-Security OTP Deletion Modal (Required when deleting ANY Live/Published article) */}
+        {isDeleteOtpModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true">
+            <div className="w-full max-w-lg rounded-2xl border border-rose-500/60 bg-slate-900 p-6 shadow-2xl text-white">
+              <div className="flex items-start justify-between border-b border-slate-800 pb-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span className="text-rose-500">🗑️</span> Permanent Article Deletion
+                  <h2 className="text-xl font-bold flex items-center gap-2 text-rose-400">
+                    <span>🛡️</span> Security Authorization Required
                   </h2>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                    Purging <strong className="text-slate-900 dark:text-white">{deleteArticle.title}</strong>
+                  <p className="mt-1 text-xs text-slate-400">
+                    High-consequence action: Authorizing permanent deletion of <strong>{deleteTargetArticles.length}</strong> article(s)
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setDeleteArticle(null)}
+                  onClick={() => setIsDeleteOtpModalOpen(false)}
                   disabled={isSubmitting}
-                  className="rounded-[8px] p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
 
-              <form onSubmit={handleDeleteSubmit} className="mt-5 space-y-4">
-                <div className="rounded-[8px] border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900 space-y-2 dark:border-rose-500/50 dark:bg-red-950/40 dark:text-red-200">
-                  <p className="font-bold text-rose-800 dark:text-red-300 uppercase tracking-wide">⚠️ IRREVERSIBLE DATABASE ACTION</p>
-                  <p>
-                    This will permanently delete this article, all associated versions, and translations from the database. This action CANNOT be undone.
-                  </p>
-                  <p className="text-slate-600 dark:text-slate-300">
-                    If this article was fake or inaccurate, you can also use <strong>Inactivate</strong> instead of deleting if you want to keep an audit trail of the retraction.
+              <div className="mt-4 space-y-4">
+                <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 text-xs space-y-2">
+                  <div className="flex items-center gap-2 text-rose-300 font-bold uppercase tracking-wide">
+                    <span>⚠️</span>
+                    <span>Contains {deleteTargetArticles.filter((a) => a.status === 'published').length} LIVE Public Article(s)</span>
+                  </div>
+                  <p className="text-rose-200/90 leading-relaxed">
+                    Published articles are live on the public web and indexed by search engines. To prevent accidental or unauthorized destruction of news, enter the 6-digit verification code dispatched to <strong className="text-white font-mono">{deleteOtpMaskedEmail || 'your verified email'}</strong>.
                   </p>
                 </div>
 
-                <label className="block text-sm text-slate-700 dark:text-slate-300">
-                  To confirm deletion, please type <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">DELETE</span> below:
+                {deleteTargetArticles.length <= 3 && (
+                  <div className="rounded-lg bg-slate-950/60 border border-slate-800 p-3 space-y-1 text-xs">
+                    <span className="text-slate-400 font-semibold block">Target articles:</span>
+                    {deleteTargetArticles.map((a) => (
+                      <p key={a.id} className="text-slate-200 truncate font-serif">
+                        &bull; {a.title} {a.status === 'published' ? <span className="text-rose-400 font-sans font-bold">(Live)</span> : <span className="text-slate-400 font-sans">({a.status})</span>}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Enter 6-Digit Email Authorization Code:
+                  </label>
                   <input
                     type="text"
-                    required
-                    value={confirmDeleteInput}
-                    onChange={(e) => setConfirmDeleteInput(e.target.value)}
-                    placeholder="DELETE"
-                    className="mt-1.5 w-full rounded-[8px] border border-rose-300 bg-white px-3 py-2 text-sm text-slate-900 font-mono placeholder-slate-400 focus:border-rose-500 focus:outline-none dark:border-rose-500/50 dark:bg-slate-950 dark:text-white dark:placeholder-slate-600"
+                    maxLength={6}
+                    autoFocus
+                    value={deleteOtpCode}
+                    onChange={(e) => setDeleteOtpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="123456"
+                    className="w-full text-center tracking-[8px] font-mono font-bold text-2xl py-2.5 rounded-xl border border-rose-500/50 bg-slate-950 text-rose-300 placeholder-slate-700 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
                   />
-                </label>
+                  <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
+                    <span>
+                      {deleteOtpCountdown > 0 ? (
+                        <span className="text-amber-400 font-mono">
+                          ⏱️ Code expires in {Math.floor(deleteOtpCountdown / 60)}:{String(deleteOtpCountdown % 60).padStart(2, '0')}
+                        </span>
+                      ) : (
+                        <span className="text-rose-400">Code expired. Please request a new code.</span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={deleteOtpSending || isSubmitting}
+                      onClick={() => sendDeleteOtp(deleteTargetArticles)}
+                      className="text-cyan-400 hover:text-cyan-300 font-semibold underline disabled:opacity-50 cursor-pointer"
+                    >
+                      {deleteOtpSending ? 'Sending...' : 'Resend Code'}
+                    </button>
+                  </div>
+                </div>
 
-                <div className="flex justify-end gap-3 pt-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">
+                    Editorial Justification / Reason (Recorded in Audit Trail):
+                  </label>
+                  <input
+                    type="text"
+                    value={deleteReasonInput}
+                    onChange={(e) => setDeleteReasonInput(e.target.value)}
+                    placeholder="e.g., Retracted by editorial board / duplicate wire entry"
+                    className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:border-slate-700 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
                   <Button
                     type="button"
                     variant="secondary"
                     size="md"
-                    onClick={() => setDeleteArticle(null)}
+                    onClick={() => setIsDeleteOtpModalOpen(false)}
                     disabled={isSubmitting}
                   >
                     Cancel
                   </Button>
                   <Button
-                    type="submit"
+                    type="button"
                     variant="danger"
                     size="md"
-                    disabled={isSubmitting || confirmDeleteInput.trim() !== 'DELETE'}
+                    disabled={isSubmitting || deleteOtpCode.trim().length !== 6}
                     isLoading={isSubmitting}
+                    onClick={() => handleExecuteDelete(true)}
                   >
-                    Permanently Delete from DB
+                    Authorize &amp; Purge from DB
                   </Button>
                 </div>
-              </form>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Low-Risk Draft / Inactive Deletion Modal (Zero OTP Required) */}
+        {isDeleteDraftModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true">
+            <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl text-white">
+              <div className="flex items-start justify-between border-b border-slate-800 pb-3">
+                <h2 className="text-lg font-bold flex items-center gap-2 text-slate-100">
+                  <span>🗑️</span> Confirm Draft Deletion
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteDraftModalOpen(false)}
+                  disabled={isSubmitting}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-4">
+                <p className="text-sm text-slate-300">
+                  Are you sure you want to permanently delete <strong className="text-white">{deleteTargetArticles.length}</strong> draft/archived article{deleteTargetArticles.length > 1 ? 's' : ''}?
+                </p>
+                <p className="text-xs text-slate-400">
+                  Because these articles are internal drafts (not live), no OTP is required. They will be immediately purged from the database.
+                </p>
+
+                <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setIsDeleteDraftModalOpen(false)}
+                    disabled={isSubmitting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="md"
+                    disabled={isSubmitting}
+                    isLoading={isSubmitting}
+                    onClick={() => handleExecuteDelete(false)}
+                  >
+                    Permanently Delete
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
         )}

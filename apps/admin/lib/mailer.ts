@@ -683,5 +683,85 @@ export async function sendLoginOtpEmail(params: SendLoginOtpEmailParams): Promis
   }
 }
 
+export interface SendArticleDeleteOtpEmailParams {
+  to: string;
+  displayName: string;
+  code: string;
+  articleCount: number;
+  liveArticleCount: number;
+  sampleTitles?: string[];
+}
+
+export async function sendArticleDeleteOtpEmail(params: SendArticleDeleteOtpEmailParams): Promise<MailerResult> {
+  const transporter = getMailTransporter();
+  if (!transporter) {
+    return { success: false, error: 'SMTP transporter not configured' };
+  }
+
+  const fromAddress = process.env.SMTP_FROM || `"KJCPL Security Desk" <${process.env.SMTP_USER || 'hafezzargar987@gmail.com'}>`;
+  const subject = `CRITICAL ACTION: Authorization Code ${params.code} to Delete Live News Article(s)`;
+
+  const titlesListText = params.sampleTitles && params.sampleTitles.length > 0
+    ? `\nTarget article(s):\n${params.sampleTitles.map((t) => ` - "${t}"`).join('\n')}`
+    : '';
+
+  const textContent = `SECURITY ALERT\n\nHello ${params.displayName},\n\nA request has been submitted to PERMANENTLY DELETE ${params.articleCount} article(s) (${params.liveArticleCount} LIVE on the public website) from the KJCPL Newsroom database.${titlesListText}\n\nYour 6-digit authorization code is:\n\n${params.code}\n\nThis single-use code is valid for 5 minutes.\n\nIf you did NOT initiate this permanent deletion, DO NOT enter this code and immediately alert the technical desk.\n\nKJCPL Security Desk`;
+
+  const titlesListHtml = params.sampleTitles && params.sampleTitles.length > 0
+    ? `<div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(244, 63, 94, 0.2); border-radius: 8px; padding: 12px; margin: 16px 0; font-size: 13px; color: #cbd5e1;">
+        <span style="color: #fda4af; font-weight: 600;">Target Article(s):</span>
+        <ul style="margin: 6px 0 0 0; padding-left: 20px; line-height: 1.5;">
+          ${params.sampleTitles.map((t) => `<li style="margin-bottom: 4px;">${t}</li>`).join('')}
+        </ul>
+      </div>`
+    : '';
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Live Article Deletion Authorization</title></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #060a12; padding: 32px 16px; color: #f8fafc; margin: 0;">
+  <div style="max-width: 520px; margin: 0 auto; background: #0f172a; border-radius: 16px; border: 1px solid rgba(239, 68, 68, 0.4); padding: 32px; box-shadow: 0 20px 40px rgba(0,0,0,0.6);">
+    <div style="display: flex; align-items: center; margin-bottom: 20px;">
+      <span style="font-weight: 800; font-size: 18px; color: #f43f5e; letter-spacing: -0.02em;">KJCPL NEWSROOM SECURITY DESK</span>
+    </div>
+    <div style="background: rgba(225, 29, 72, 0.15); border: 1px solid rgba(225, 29, 72, 0.4); border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;">
+      <h3 style="color: #ff4d6d; margin: 0 0 4px 0; font-size: 15px; font-weight: 700;">⚠️ HIGH-CONSEQUENCE IRREVERSIBLE ACTION</h3>
+      <p style="color: #fecdd3; font-size: 13px; margin: 0; line-height: 1.4;">
+        Permanent deletion of <strong>${params.articleCount}</strong> article(s), including <strong>${params.liveArticleCount} LIVE published article(s)</strong>.
+      </p>
+    </div>
+    <p style="color: #94a3b8; font-size: 14px; margin: 0 0 16px 0; line-height: 1.5;">
+      Hello <strong>${params.displayName}</strong>,<br>
+      To authorize this permanent deletion from the public website and database, enter this single-use authorization code:
+    </p>
+    <div style="background: rgba(15, 23, 42, 0.9); border: 2px solid rgba(244, 63, 94, 0.6); border-radius: 12px; padding: 20px; text-align: center; margin: 20px 0;">
+      <span style="font-size: 38px; font-weight: 900; font-family: ui-monospace, monospace; letter-spacing: 10px; color: #fb7185;">${params.code}</span>
+      <p style="font-size: 12px; color: #f43f5e; margin: 10px 0 0 0; font-weight: 600;">Valid for 5 minutes only &bull; Single-use authorization</p>
+    </div>
+    ${titlesListHtml}
+    <p style="font-size: 12px; color: #64748b; line-height: 1.6; margin: 24px 0 0 0; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 16px;">
+      Never share this code. If you did NOT attempt this deletion, do not share or enter this code. Your articles remain completely secure.
+    </p>
+  </div>
+</body>
+</html>
+  `.trim();
+
+  try {
+    const info = await transporter.sendMail({
+      from: fromAddress,
+      to: params.to,
+      subject,
+      text: textContent,
+      html: htmlContent,
+    });
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown mailer error';
+    return { success: false, error: errorMessage };
+  }
+}
+
 
 

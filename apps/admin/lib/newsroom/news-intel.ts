@@ -726,6 +726,16 @@ export async function processDueAiDrafts(
           summary = sanitizeDateline(summary, geoResult.dateline, geoResult.scope);
         }
 
+        // Strict Anti-Copy Gate: Never auto-publish un-rewritten wire news!
+        // If headline is identical to the raw wire source title, hold in pending_review.
+        const normalizedWire = (d.source_title || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const normalizedHead = headline.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (normalizedWire && normalizedHead === normalizedWire) {
+          console.warn(`[processDueAiDrafts] Draft ${d.id} matches verbatim wire title. Holding in pending review.`);
+          errors.push(`Draft ${d.id} requires Gemini / editorial transformation before publishing.`);
+          continue;
+        }
+
         const rawSlugBase = generateSlug(headline);
         const randomSuffix = Date.now().toString(36).slice(-4).toLowerCase().replace(/[^a-z0-9]/g, 'x');
         const cleanSlug = `${rawSlugBase}-${randomSuffix}`.replace(/-+/g, '-').replace(/^-|-$/g, '');
