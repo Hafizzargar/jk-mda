@@ -504,16 +504,48 @@ export function GlobalCrisisMap({
       }
     }
 
-    const styleUrl =
-      mapStyle === 'liberty'
-        ? 'https://tiles.openfreemap.org/styles/liberty'
-        : mapStyle === 'bright'
-        ? 'https://tiles.openfreemap.org/styles/bright'
-        : 'https://tiles.openfreemap.org/styles/positron';
+    const getBasemapStyle = (sty: 'positron' | 'liberty' | 'bright'): maplibregl.StyleSpecification => {
+      const tileUrl =
+        sty === 'liberty'
+          ? 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'
+          : sty === 'bright'
+          ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+          : 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
+
+      const tileUrls = tileUrl.includes('{s}')
+        ? [tileUrl]
+        : [
+            tileUrl.replace('https://a.', 'https://a.'),
+            tileUrl.replace('https://a.', 'https://b.'),
+            tileUrl.replace('https://a.', 'https://c.'),
+            tileUrl.replace('https://a.', 'https://d.'),
+          ];
+
+      return {
+        version: 8,
+        sources: {
+          'carto-basemap': {
+            type: 'raster',
+            tiles: tileUrls,
+            tileSize: 256,
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          },
+        },
+        layers: [
+          {
+            id: 'carto-basemap-layer',
+            type: 'raster',
+            source: 'carto-basemap',
+            minzoom: 0,
+            maxzoom: 20,
+          },
+        ],
+      };
+    };
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: styleUrl,
+      style: getBasemapStyle(mapStyle),
       center: [-10, 20],
       zoom: 1.35,
       minZoom: 1.0,

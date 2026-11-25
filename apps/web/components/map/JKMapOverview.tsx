@@ -115,10 +115,34 @@ export function JKMapOverview({
       }
     }
 
-    // OpenFreeMap Positron: Clean light editorial cartography strictly locked to Indian J&K and Ladakh
+    // Carto Positron: Clean light editorial cartography strictly locked to Indian J&K and Ladakh (100% resilient across Brave Shields & adblockers)
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: 'https://tiles.openfreemap.org/styles/positron',
+      style: {
+        version: 8,
+        sources: {
+          'carto-basemap': {
+            type: 'raster',
+            tiles: [
+              'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+              'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+              'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+              'https://d.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+            ],
+            tileSize: 256,
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          },
+        },
+        layers: [
+          {
+            id: 'carto-basemap-layer',
+            type: 'raster',
+            source: 'carto-basemap',
+            minzoom: 0,
+            maxzoom: 20,
+          },
+        ],
+      },
       center: JK_CENTER,
       zoom: DEFAULT_ZOOM,
       minZoom: 6.2,
