@@ -1,5 +1,6 @@
 import { authenticateEmployeeRequest, authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { UUID_PATTERN } from '@/lib/article-validation';
+import { unbroadcastArticleFromSocial } from '@/lib/social/registry';
 import crypto from 'node:crypto';
 
 export async function POST(request: Request) {
@@ -153,6 +154,11 @@ export async function POST(request: Request) {
     if (deleteErr) {
       console.error('Bulk article deletion failed:', deleteErr);
       return Response.json({ error: 'Failed to delete articles from database.' }, { status: 500 });
+    }
+
+    // Clean up social broadcasts from Facebook & Instagram for deleted articles
+    for (const a of targetArticles) {
+      unbroadcastArticleFromSocial(authorization.service, a.id).catch(() => {});
     }
 
     return Response.json({

@@ -1,5 +1,6 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization, requireRecentAuthentication } from '@/lib/employee-server';
 import { UUID_PATTERN } from '@/lib/article-validation';
+import { unbroadcastArticleFromSocial } from '@/lib/social/registry';
 
 export async function POST(
   request: Request,
@@ -115,6 +116,11 @@ export async function POST(
         headers: { 'Content-Type': 'application/json' },
       });
     }
+
+    // If article was live on Facebook or Instagram, delete posts upon inactivate
+    unbroadcastArticleFromSocial(service, id).catch((socErr) => {
+      console.warn('[Social Cleanup] Non-blocking cleanup warning on archive:', socErr?.message);
+    });
 
     return new Response(JSON.stringify(data), {
       status: 200,

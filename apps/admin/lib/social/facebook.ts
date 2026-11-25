@@ -10,12 +10,14 @@ export interface FacebookSettings {
   include_link_in_post: boolean;
   last_tested_at?: string | null;
   page_name?: string | null;
+  force?: boolean;
 }
 
 export interface FacebookPostResult {
   success: boolean;
   postId?: string;
   permalink?: string;
+  skipped?: boolean;
   error?: string;
 }
 
@@ -131,6 +133,28 @@ export async function postArticleToFacebook(
     };
   }
 
+  // Duplicate prevention guard: if this article is already live on Facebook Page, skip!
+  if (!config.force && article.id) {
+    try {
+      const { data } = await supabase
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'social_broadcast_registry')
+        .maybeSingle();
+
+      if (data?.value?.[article.id]?.facebook?.live && data?.value?.[article.id]?.facebook?.postId) {
+        console.log(`[Facebook Publisher] Article "${article.title}" is already live on Facebook (Post ID: ${data.value[article.id].facebook.postId}). Skipping duplicate.`);
+        return {
+          success: true,
+          postId: data.value[article.id].facebook.postId,
+          skipped: true,
+        };
+      }
+    } catch {
+      // Continue if registry lookup fails
+    }
+  }
+
   // Automatically resolve the official Page Access Token if a user token was provided
   let effectiveToken = config.access_token;
   try {
@@ -221,5 +245,62 @@ export async function postArticleToFacebook(
   } catch (err: any) {
     console.error('[Facebook Publisher] Exception:', err);
     return { success: false, error: err?.message || 'Network exception connecting to Meta Facebook Graph API' };
+  }
+}
+
+/**
+ * Deletes a post from the Facebook Page using Meta Graph API.
+ */
+export async function deleteFacebookPost(
+  supabase: SupabaseClient,
+  postId: string,
+  overrideSettings?: Partial<FacebookSettings>
+): Promise<{ success: boolean; error?: string }> {
+  const cleanPostId = (postId || '').trim();
+  if (!cleanPostId) return { success: false, error: 'Post ID is required' };
+
+  const config = {
+    ...(await getFacebookSettings(supabase)),
+    ...overrideSettings,
+  };
+
+  if (!config.page_id || !config.access_token) {
+    return { success: false, error: 'Facebook credentials not configured' };
+  }
+
+  let effectiveToken = config.access_token;
+  try {
+    const pageTokenRes = await fetch(
+      `https://graph.facebook.com/v19.0/${encodeURIComponent(config.page_id)}?fields=access_token&access_token=${encodeURIComponent(config.access_token)}`
+    );
+    const pageTokenData = await pageTokenRes.json();
+    if (pageTokenData.access_token) {
+      effectiveToken = pageTokenData.access_token;
+    }
+  } catch {
+    // Fall back to config.access_token
+  }
+
+  try {
+    const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanPostId)}?access_token=${encodeURIComponent(effectiveToken)}`;
+    const res = await fetch(url, {
+      method: 'DELETE',
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await res.json().catch(() => ({}));
+
+    // If HTTP 200 with { success: true } or code 100/33 (already deleted/not found)
+    if (res.ok || data.success || data.error?.code === 100 || data.error?.code === 33) {
+      console.log(`[Facebook Publisher] Successfully deleted/verified removal of post ${cleanPostId}`);
+      return { success: true };
+    }
+
+    return {
+      success: false,
+      error: data.error?.message || `Failed to delete Facebook post (HTTP ${res.status})`,
+    };
+  } catch (err: any) {
+    console.warn(`[Facebook Publisher] Error deleting post ${cleanPostId}:`, err?.message);
+    return { success: false, error: err?.message || 'Network error deleting Facebook post' };
   }
 }

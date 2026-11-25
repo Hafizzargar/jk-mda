@@ -9,12 +9,14 @@ export interface InstagramSettings {
   include_link_in_caption: boolean;
   last_tested_at?: string | null;
   account_username?: string | null;
+  force?: boolean;
 }
 
 export interface InstagramPostResult {
   success: boolean;
   postId?: string;
   permalink?: string;
+  skipped?: boolean;
   error?: string;
 }
 
@@ -152,6 +154,28 @@ export async function postArticleToInstagram(
     };
   }
 
+  // Duplicate prevention guard: if this article is already live on Instagram, skip!
+  if (!config.force && article.id) {
+    try {
+      const { data } = await supabase
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'social_broadcast_registry')
+        .maybeSingle();
+
+      if (data?.value?.[article.id]?.instagram?.live && data?.value?.[article.id]?.instagram?.postId) {
+        console.log(`[Instagram Publisher] Article "${article.title}" is already live on Instagram (Post ID: ${data.value[article.id].instagram.postId}). Skipping duplicate.`);
+        return {
+          success: true,
+          postId: data.value[article.id].instagram.postId,
+          skipped: true,
+        };
+      }
+    } catch {
+      // Continue if registry lookup fails
+    }
+  }
+
   // Generate KJCPL Branded News Card Image (with Headline, Branding & Urgency Theme stamped on image)
   const cardImageUrl = await getOrUploadSocialCard(supabase, article);
 
@@ -225,5 +249,49 @@ export async function postArticleToInstagram(
   } catch (err: any) {
     console.error('[Instagram Publisher] Exception:', err);
     return { success: false, error: err?.message || 'Network exception connecting to Meta Instagram Graph API' };
+  }
+}
+
+/**
+ * Deletes media from the Instagram account using Meta Graph API.
+ */
+export async function deleteInstagramPost(
+  supabase: SupabaseClient,
+  mediaId: string,
+  overrideSettings?: Partial<InstagramSettings>
+): Promise<{ success: boolean; error?: string }> {
+  const cleanMediaId = (mediaId || '').trim();
+  if (!cleanMediaId) return { success: false, error: 'Media ID is required' };
+
+  const config = {
+    ...(await getInstagramSettings(supabase)),
+    ...overrideSettings,
+  };
+
+  if (!config.account_id || !config.access_token) {
+    return { success: false, error: 'Instagram credentials not configured' };
+  }
+
+  try {
+    const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanMediaId)}?access_token=${encodeURIComponent(config.access_token)}`;
+    const res = await fetch(url, {
+      method: 'DELETE',
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await res.json().catch(() => ({}));
+
+    // If HTTP 200 with { success: true } or code 100/33 (already deleted/not found)
+    if (res.ok || data.success || data.error?.code === 100 || data.error?.code === 33) {
+      console.log(`[Instagram Publisher] Successfully deleted media ${cleanMediaId} from Instagram`);
+      return { success: true };
+    }
+
+    return {
+      success: false,
+      error: data.error?.message || `Failed to delete Instagram media (HTTP ${res.status})`,
+    };
+  } catch (err: any) {
+    console.warn(`[Instagram Publisher] Error deleting media ${cleanMediaId}:`, err?.message);
+    return { success: false, error: err?.message || 'Network error deleting Instagram media' };
   }
 }

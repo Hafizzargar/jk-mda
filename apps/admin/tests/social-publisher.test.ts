@@ -138,4 +138,62 @@ describe('Social Media Publishing & Distribution', () => {
       assert.ok(response.headers.get('Cache-Control')?.includes('public'));
     });
   });
+
+  describe('Social Broadcast De-duplication & Automated Deletion', () => {
+    it('fails fast on empty post ID when calling deleteFacebookPost', async () => {
+      const { deleteFacebookPost } = await import('../lib/social/facebook');
+      const fakeSupabase = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) } as any;
+      const res = await deleteFacebookPost(fakeSupabase, '');
+      assert.equal(res.success, false);
+      assert.match(res.error || '', /required/i);
+    });
+
+    it('fails fast on empty media ID when calling deleteInstagramPost', async () => {
+      const { deleteInstagramPost } = await import('../lib/social/instagram');
+      const fakeSupabase = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) } as any;
+      const res = await deleteInstagramPost(fakeSupabase, '');
+      assert.equal(res.success, false);
+      assert.match(res.error || '', /required/i);
+    });
+
+    it('accurately identifies already-broadcasted articles to prevent duplicate posts', async () => {
+      const { isAlreadyBroadcasted, recordSocialBroadcast, removeSocialBroadcast } = await import('../lib/social/registry');
+      
+      const mockStorage: Record<string, any> = {
+        'art-dup-1': {
+          facebook: { live: true, postId: 'fb-post-123', publishedAt: new Date().toISOString() },
+        },
+      };
+
+      const mockSupabase = {
+        from: (table: string) => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: { value: mockStorage } }),
+            }),
+            in: () => ({
+              order: () => ({
+                limit: async () => ({ data: [] }),
+              }),
+            }),
+          }),
+          upsert: async ({ value }: any) => {
+            Object.assign(mockStorage, value);
+            return { error: null };
+          },
+        }),
+      } as any;
+
+      const isLiveFb = await isAlreadyBroadcasted(mockSupabase, 'art-dup-1', 'facebook');
+      const isLiveIg = await isAlreadyBroadcasted(mockSupabase, 'art-dup-1', 'instagram');
+
+      assert.equal(isLiveFb, true, 'Article 1 should be recognized as live on Facebook');
+      assert.equal(isLiveIg, false, 'Article 1 should not be live on Instagram');
+
+      // Test removal on inactivate
+      await removeSocialBroadcast(mockSupabase, { articleId: 'art-dup-1', platform: 'facebook' });
+      const afterRemoval = await isAlreadyBroadcasted(mockSupabase, 'art-dup-1', 'facebook');
+      assert.equal(afterRemoval, false, 'Article 1 should be inactive after removal');
+    });
+  });
 });
