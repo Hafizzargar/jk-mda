@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/Button';
 import { toast } from '@/components/Toast';
-import { DEFAULT_FACEBOOK_HASHTAGS } from '@/lib/social/facebook';
+import { DEFAULT_FACEBOOK_HASHTAGS } from '@/lib/social/constants';
 
 interface FacebookFormState {
   page_id: string;

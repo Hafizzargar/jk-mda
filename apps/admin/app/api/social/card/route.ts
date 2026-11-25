@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const date = searchParams.get('date');
   const typeParam = searchParams.get('type') as NewsCardTemplateType | null;
 
-  return generateSocialCardResponse({
+  return await generateSocialCardResponse({
     title,
     category,
     district,

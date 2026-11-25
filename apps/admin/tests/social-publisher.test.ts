@@ -125,8 +125,8 @@ describe('Social Media Publishing & Distribution', () => {
       assert.equal(element.type, 'div');
     });
 
-    it('generates a valid ImageResponse with image/png content type', () => {
-      const response = generateSocialCardResponse({
+    it('generates a valid ImageResponse with image/png content type', async () => {
+      const response = await generateSocialCardResponse({
         title: 'Kathua DC Bows at Dashmesh Nagar Gurpurab Congregation',
         category: 'Local News',
         district: 'Kathua',

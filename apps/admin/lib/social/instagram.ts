@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
+import { DEFAULT_INSTAGRAM_HASHTAGS } from './constants';
+
+export { DEFAULT_INSTAGRAM_HASHTAGS };
 
 export interface InstagramSettings {
   account_id: string;
@@ -19,9 +22,6 @@ export interface InstagramPostResult {
   skipped?: boolean;
   error?: string;
 }
-
-export const DEFAULT_INSTAGRAM_HASHTAGS =
-  '#JammuKashmir #ChenabValley #PirPanjal #KashmirNews #BreakingNews #KJCPL #GroundReport';
 
 export function resolvePublicImageUrl(rawUrl?: string | null): string {
   const fallback = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200&q=80';

@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
+import { DEFAULT_FACEBOOK_HASHTAGS } from './constants';
+
+export { DEFAULT_FACEBOOK_HASHTAGS };
 
 export interface FacebookSettings {
   page_id: string;
@@ -20,9 +23,6 @@ export interface FacebookPostResult {
   skipped?: boolean;
   error?: string;
 }
-
-export const DEFAULT_FACEBOOK_HASHTAGS =
-  '#JammuKashmir #ChenabValley #PirPanjal #KashmirNews #BreakingNews #KJCPL #GroundReport';
 
 export async function getFacebookSettings(supabase: SupabaseClient): Promise<FacebookSettings> {
   let settings: FacebookSettings = {

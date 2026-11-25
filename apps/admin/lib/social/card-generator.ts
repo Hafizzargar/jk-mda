@@ -1,5 +1,4 @@
 import React from 'react';
-import { ImageResponse } from 'next/og';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
 
@@ -612,8 +611,10 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
 
 /**
  * Returns a Next.js ImageResponse for the social news card.
+ * Dynamically imports next/og to prevent webpack from resolving Node 'fs' in client bundles.
  */
-export function generateSocialCardResponse(options: SocialCardOptions): ImageResponse {
+export async function generateSocialCardResponse(options: SocialCardOptions): Promise<Response> {
+  const { ImageResponse } = await import('next/og');
   const element = renderSocialCardElement(options);
   return new ImageResponse(element, {
     width: 1080,
@@ -629,7 +630,7 @@ export function generateSocialCardResponse(options: SocialCardOptions): ImageRes
  * Generates PNG buffer for the news card.
  */
 export async function generateSocialCardBuffer(options: SocialCardOptions): Promise<Buffer> {
-  const res = generateSocialCardResponse(options);
+  const res = await generateSocialCardResponse(options);
   const arrayBuffer = await res.arrayBuffer();
   return Buffer.from(arrayBuffer);
 }

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/Button';
 import { toast } from '@/components/Toast';
-import { DEFAULT_INSTAGRAM_HASHTAGS } from '@/lib/social/instagram';
+import { DEFAULT_INSTAGRAM_HASHTAGS } from '@/lib/social/constants';
 
 interface InstagramFormState {
   account_id: string;
