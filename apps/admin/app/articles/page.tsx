@@ -143,6 +143,7 @@ function ArticlesPageContent() {
   const [confirmDeleteInput, setConfirmDeleteInput] = useState('');
   const [reactivateArticleTarget, setReactivateArticleTarget] = useState<Article | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [togglingArticleId, setTogglingArticleId] = useState<string | null>(null);
 
   // Deletion & OTP Security States
   const [deleteTargetArticles, setDeleteTargetArticles] = useState<Article[]>([]);
@@ -273,6 +274,123 @@ function ArticlesPageContent() {
     loadArticles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthorized, search, statusFilter, topicFilter, categoryFilter, districtFilter, page, pageSize]);
+
+  // Instant Row-Level Toggle Active ⟷ Inactive
+  const handleToggleActive = async (article: Article) => {
+    if (togglingArticleId) return;
+    setTogglingArticleId(article.id);
+    const isCurrentlyActive = article.status === 'published';
+    const toastId = toast.loading(
+      isCurrentlyActive
+        ? `Deactivating "${article.title.slice(0, 30)}..."`
+        : `Activating "${article.title.slice(0, 30)}..." live`
+    );
+
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) throw new Error('Session expired. Please log in again.');
+
+      if (isCurrentlyActive) {
+        // Archive / Deactivate (pull offline)
+        const res = await fetch(`/api/articles/${article.id}/archive`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ reason: 'Toggled offline from newsroom dashboard' }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to deactivate article.');
+        toast.success(`Story taken offline (Inactive). ⏸️`, { id: toastId });
+      } else if (article.status === 'archived') {
+        // Reactivate archived story
+        const res = await fetch(`/api/articles/${article.id}/reactivate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ target_status: 'published' }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to reactivate article.');
+        toast.success(`Story published live! ✨`, { id: toastId });
+      } else {
+        // Draft or review article -> publish live
+        const res = await fetch(`/api/articles/${article.id}/publish`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to publish draft.');
+        toast.success(`Draft published live! ✨`, { id: toastId });
+      }
+
+      await Promise.all([loadArticles(), loadStatusCounts()]);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(msg, { id: toastId });
+    } finally {
+      setTogglingArticleId(null);
+    }
+  };
+
+  // Bulk Toggle Active ⟷ Inactive for Selected Articles
+  const handleBulkToggle = async (targetStatus: 'published' | 'archived') => {
+    if (selectedArticleIds.length === 0) return;
+    const isActivating = targetStatus === 'published';
+    const toastId = toast.loading(
+      isActivating
+        ? `Activating ${selectedArticleIds.length} article(s)...`
+        : `Deactivating ${selectedArticleIds.length} article(s)...`
+    );
+
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) throw new Error('Session expired. Please log in again.');
+
+      const promises = selectedArticleIds.map((id) => {
+        if (isActivating) {
+          return fetch(`/api/articles/${id}/reactivate`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ target_status: 'published' }),
+          });
+        } else {
+          return fetch(`/api/articles/${id}/archive`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ reason: 'Bulk deactivated from editorial dashboard' }),
+          });
+        }
+      });
+
+      const results = await Promise.allSettled(promises);
+      const successful = results.filter((r) => r.status === 'fulfilled' && r.value.ok).length;
+
+      toast.success(
+        `Successfully ${isActivating ? 'activated' : 'deactivated'} ${successful} of ${selectedArticleIds.length} article(s).`,
+        { id: toastId }
+      );
+      setSelectedArticleIds([]);
+      await Promise.all([loadArticles(), loadStatusCounts()]);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(msg, { id: toastId });
+    }
+  };
 
   // Handle Quick Reactivate
   const handleReactivate = (article: Article) => {
@@ -769,42 +887,83 @@ function ArticlesPageContent() {
     },
     {
       key: 'status',
-      header: '',
-      width: '100px',
+      header: 'Status',
+      width: '130px',
       render: (article) => {
         const isLive = article.status === 'published';
-        const isReview = article.status === 'review';
         const isArchived = article.status === 'archived';
+        const isReview = article.status === 'review';
+        const isDraft = article.status === 'draft';
+        const isToggling = togglingArticleId === article.id;
+        const isRestrictedStaff = !!userRole && ['editor', 'author'].includes(userRole);
 
-        if (isLive) {
-          return (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Live
-            </span>
-          );
-        }
-        if (isReview) {
-          return (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-              In Review
-            </span>
-          );
-        }
-        if (isArchived) {
-          return (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300 whitespace-nowrap">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-              Inactive
-            </span>
-          );
-        }
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-            Draft
-          </span>
+          <div className="flex items-center gap-2">
+            {/* Interactive Toggle Switch */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isLive}
+              disabled={isToggling || isRestrictedStaff}
+              onClick={() => handleToggleActive(article)}
+              title={
+                isLive
+                  ? 'Active / Live — Click to Deactivate (take offline)'
+                  : isArchived
+                  ? 'Inactive — Click to Reactivate Live'
+                  : 'Draft — Click to Publish Live'
+              }
+              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-hidden focus:ring-2 focus:ring-cyan-500 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                isLive
+                  ? 'bg-emerald-500 shadow-xs shadow-emerald-500/40'
+                  : isArchived
+                  ? 'bg-slate-300 dark:bg-slate-700'
+                  : 'bg-amber-400'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
+                  isLive ? 'translate-x-4.5' : 'translate-x-0.5'
+                } ${isToggling ? 'animate-pulse' : ''}`}
+              />
+            </button>
+
+            {/* Status Label (also clickable) */}
+            <button
+              type="button"
+              disabled={isToggling || isRestrictedStaff}
+              onClick={() => handleToggleActive(article)}
+              className="text-left select-none cursor-pointer group"
+              title={isLive ? 'Click to deactivate' : 'Click to activate'}
+            >
+              <span
+                className={`text-xs font-semibold block transition-colors ${
+                  isLive
+                    ? 'text-emerald-700 dark:text-emerald-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300'
+                    : isArchived
+                    ? 'text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
+                    : isReview
+                    ? 'text-amber-600 dark:text-amber-400 group-hover:text-amber-500'
+                    : 'text-slate-600 dark:text-slate-400 group-hover:text-cyan-400'
+                }`}
+              >
+                {isToggling ? (
+                  <span className="flex items-center gap-1 text-[11px] text-cyan-400">
+                    <span className="h-2 w-2 animate-spin rounded-full border border-cyan-400 border-t-transparent" />
+                    Updating
+                  </span>
+                ) : isLive ? (
+                  'Live'
+                ) : isArchived ? (
+                  'Inactive'
+                ) : isReview ? (
+                  'In Review'
+                ) : (
+                  'Draft'
+                )}
+              </span>
+            </button>
+          </div>
         );
       },
     },
@@ -852,36 +1011,6 @@ function ArticlesPageContent() {
               </Link>
             )}
 
-            {/* Inactivate / Reactivate */}
-            {article.status === 'published' && can('article.archive') && !isRestrictedStaff ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setRetractArticle(article);
-                  setRetractionPreset(RETRACTION_REASON_PRESETS[0]);
-                  setRetractionNotes('');
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
-                title="Deactivate / Pull Offline"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-                  <line x1="12" y1="2" x2="12" y2="12" />
-                </svg>
-              </button>
-            ) : article.status === 'archived' && !isRestrictedStaff && (can('article.publish') || can('article.review')) ? (
-              <button
-                type="button"
-                onClick={() => handleReactivate(article)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-emerald-600 shadow-2xs hover:bg-emerald-50 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 transition"
-                title="Reactivate Live"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-                  <line x1="12" y1="2" x2="12" y2="12" />
-                </svg>
-              </button>
-            ) : null}
 
             {/* Broadcast to Facebook */}
             {article.status === 'published' && (
@@ -951,33 +1080,9 @@ function ArticlesPageContent() {
       (article.status === 'draft' && can('article.create'));
     const isDeletePrivileged = !userRole || ['owner', 'superadmin', 'admin'].includes(userRole);
     const canDelete = isDeletePrivileged || can('article.delete');
-
-    const tagClass =
-      article.status === 'review'
-        ? 'bg-amber-50 text-amber-950 border-amber-300 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-700'
-        : article.status === 'published'
-        ? 'bg-emerald-50 text-emerald-950 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-700'
-        : article.status === 'archived'
-        ? 'bg-red-50 text-red-950 border-red-300 font-bold dark:bg-red-950/40 dark:text-red-200 dark:border-red-700'
-        : 'bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700';
-
-    const dotClass =
-      article.status === 'published'
-        ? 'bg-emerald-500'
-        : article.status === 'archived'
-        ? 'bg-red-500'
-        : article.status === 'review'
-        ? 'bg-amber-500'
-        : 'bg-slate-500';
-
-    const statusLabel =
-      article.status === 'archived'
-        ? 'Inactive'
-        : article.status === 'published'
-        ? 'Live'
-        : article.status === 'review'
-        ? 'In Review'
-        : 'Draft';
+    const isLive = article.status === 'published';
+    const isArchived = article.status === 'archived';
+    const isToggling = togglingArticleId === article.id;
 
     const author = article.author_display_name;
     const isGenericOrOwnerAuthor =
@@ -1003,12 +1108,51 @@ function ArticlesPageContent() {
           ? 'border-l-4 border-l-rose-500'
           : 'border-l-4 border-l-slate-300 dark:border-l-slate-700'
       }`}>
-        {/* Top: Status & Relative Time */}
+        {/* Top: Status Toggle & Relative Time */}
         <div className="flex items-center justify-between gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold capitalize ${tagClass}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
-            {statusLabel}
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isLive}
+              disabled={isToggling || isRestrictedStaff}
+              onClick={() => handleToggleActive(article)}
+              title={
+                isLive
+                  ? 'Active / Live — Tap to de-activate'
+                  : isArchived
+                  ? 'Inactive — Tap to make live'
+                  : 'Draft — Tap to publish live'
+              }
+              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out ${
+                isLive
+                  ? 'bg-emerald-500 shadow-xs shadow-emerald-500/40'
+                  : isArchived
+                  ? 'bg-slate-700'
+                  : 'bg-amber-500'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
+                  isLive ? 'translate-x-4.5' : 'translate-x-0.5'
+                } ${isToggling ? 'animate-pulse' : ''}`}
+              />
+            </button>
+            <span
+              onClick={() => !isRestrictedStaff && handleToggleActive(article)}
+              className={`text-xs font-bold cursor-pointer ${
+                isLive
+                  ? 'text-emerald-400'
+                  : isArchived
+                  ? 'text-slate-400'
+                  : article.status === 'review'
+                  ? 'text-amber-400'
+                  : 'text-slate-300'
+              }`}
+            >
+              {isToggling ? 'Updating...' : isLive ? 'Live' : isArchived ? 'Inactive' : article.status === 'review' ? 'In Review' : 'Draft'}
+            </span>
+          </div>
           <span className="text-[11px] text-slate-400 font-mono">
             {formatRelativeTime(article.published_at || article.updated_at || article.created_at)}
           </span>
@@ -1086,23 +1230,6 @@ function ArticlesPageContent() {
               </Link>
             )}
 
-            {article.status === 'published' && can('article.archive') && !isRestrictedStaff ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setRetractArticle(article);
-                  setRetractionPreset(RETRACTION_REASON_PRESETS[0]);
-                  setRetractionNotes('');
-                }}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs hover:bg-amber-50 hover:text-amber-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition"
-                title="Deactivate / Pull Offline"
-              >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-                  <line x1="12" y1="2" x2="12" y2="12" />
-                </svg>
-              </button>
-            ) : null}
 
             {/* Broadcast to Facebook */}
             {article.status === 'published' && (
@@ -1356,6 +1483,28 @@ function ArticlesPageContent() {
               >
                 Clear
               </button>
+              {/* Bulk Inactivate */}
+              {can('article.archive') && (
+                <button
+                  type="button"
+                  onClick={() => handleBulkToggle('archived')}
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 transition cursor-pointer"
+                  title="Pull selected articles offline"
+                >
+                  ⏸️ Inactivate Selected
+                </button>
+              )}
+              {/* Bulk Activate */}
+              {can('article.publish') && (
+                <button
+                  type="button"
+                  onClick={() => handleBulkToggle('published')}
+                  className="flex items-center gap-1.5 rounded-lg border border-emerald-800/60 bg-emerald-950/40 hover:bg-emerald-900/50 text-emerald-300 text-xs px-3 py-1.5 transition cursor-pointer"
+                  title="Publish selected articles live"
+                >
+                  ⚡ Activate Selected
+                </button>
+              )}
               {(!userRole || ['owner', 'superadmin', 'admin'].includes(userRole) || can('article.delete')) && (
                 <button
                   type="button"
