@@ -125,6 +125,44 @@ describe('Social Media Publishing & Distribution', () => {
       assert.equal(element.type, 'div');
     });
 
+    it('renders card with official logo and website link', () => {
+      const element = renderSocialCardElement({
+        title: 'Digital Highway Surveillance Project Launched in Ramban',
+        category: 'Infrastructure',
+        district: 'Ramban',
+        websiteDomain: 'kjcpl.com',
+      });
+
+      assert.ok(element);
+      const str = JSON.stringify(element);
+      assert.ok(str.includes('kjcpl.com'), 'Card must contain official website link');
+      assert.ok(str.includes('READ FULL STORY'), 'Card must contain prominent call to action');
+      assert.ok(str.includes('logo-img') || str.includes('kjcpl-emblem'), 'Card must contain official emblem logo');
+    });
+
+    it('supports dynamic background color variations and random palettes', () => {
+      const elementViolet = renderSocialCardElement({
+        title: 'Special Report on Pahalgam Winter Tourism Rush',
+        category: 'Culture',
+        colorTheme: 'violet',
+      });
+      const elementEmerald = renderSocialCardElement({
+        title: 'Special Report on Pahalgam Winter Tourism Rush',
+        category: 'Culture',
+        colorTheme: 'emerald',
+      });
+      const elementRandom = renderSocialCardElement({
+        title: 'Special Report on Pahalgam Winter Tourism Rush',
+        category: 'Culture',
+        colorTheme: 'random',
+      });
+
+      assert.ok(elementViolet);
+      assert.ok(elementEmerald);
+      assert.ok(elementRandom);
+      assert.notEqual(JSON.stringify(elementViolet), JSON.stringify(elementEmerald));
+    });
+
     it('generates a valid ImageResponse with image/png content type', async () => {
       const response = await generateSocialCardResponse({
         title: 'Kathua DC Bows at Dashmesh Nagar Gurpurab Congregation',

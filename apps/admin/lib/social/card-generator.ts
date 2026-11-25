@@ -12,6 +12,9 @@ export interface SocialCardOptions {
   date?: string | null;
   articleId?: string | null;
   templateType?: NewsCardTemplateType | 'auto';
+  colorTheme?: string | null;
+  logoUrl?: string | null;
+  websiteDomain?: string | null;
 }
 
 /**
@@ -184,76 +187,210 @@ export function formatDateline(dateStr?: string | null): string {
   }
 }
 
-interface TemplateThemeConfig {
+export interface ColorPaletteConfig {
+  name: string;
   accentColor: string;
   badgeBg: string;
   badgeBorder: string;
   badgeText: string;
-  badgeLabel: string;
-  tagline: string;
   taglineColor: string;
   bannerBorderColor: string;
+  ambientGlowColor: string;
+  meshBackground: string;
   overlayGradient: string;
+}
+
+export const DYNAMIC_CARD_PALETTES: ColorPaletteConfig[] = [
+  // 1. Cyber Emerald & Mint (Civic / Environment / Nature / Agriculture)
+  {
+    name: 'emerald',
+    accentColor: '#34d399',
+    badgeBg: '#047857',
+    badgeBorder: 'rgba(52, 211, 153, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#6ee7b7',
+    bannerBorderColor: 'rgba(16, 185, 129, 0.6)',
+    ambientGlowColor: 'rgba(16, 185, 129, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #021a12 0%, #063826 40%, #03150e 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(2, 22, 16, 0.94) 0%, rgba(2, 22, 16, 0.45) 25%, rgba(2, 22, 16, 0.35) 45%, rgba(2, 18, 13, 0.96) 75%, rgba(1, 10, 7, 1) 100%)',
+  },
+  // 2. Midnight Royal Sapphire & Cyan (National / Governance / Fast Wire)
+  {
+    name: 'sapphire',
+    accentColor: '#38bdf8',
+    badgeBg: '#0284c7',
+    badgeBorder: 'rgba(56, 189, 248, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#7dd3fc',
+    bannerBorderColor: 'rgba(56, 189, 248, 0.6)',
+    ambientGlowColor: 'rgba(14, 165, 233, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #030d22 0%, #08204d 40%, #020815 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(3, 13, 34, 0.94) 0%, rgba(3, 13, 34, 0.45) 25%, rgba(3, 13, 34, 0.35) 45%, rgba(2, 8, 22, 0.96) 75%, rgba(1, 4, 12, 1) 100%)',
+  },
+  // 3. Deep Amethyst & Electric Violet (Culture / Cinema / Lifestyle / Features)
+  {
+    name: 'violet',
+    accentColor: '#c084fc',
+    badgeBg: '#7c3aed',
+    badgeBorder: 'rgba(192, 132, 252, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#d8b4fe',
+    bannerBorderColor: 'rgba(147, 51, 234, 0.6)',
+    ambientGlowColor: 'rgba(147, 51, 234, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #130424 0%, #290b4d 40%, #0c0217 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(19, 4, 36, 0.94) 0%, rgba(19, 4, 36, 0.45) 25%, rgba(19, 4, 36, 0.35) 45%, rgba(12, 2, 23, 0.96) 75%, rgba(6, 1, 12, 1) 100%)',
+  },
+  // 4. Crimson Ruby & Coral (Breaking / High Alert / Fast News)
+  {
+    name: 'crimson',
+    accentColor: '#fb7185',
+    badgeBg: '#be123c',
+    badgeBorder: 'rgba(251, 113, 133, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#fda4af',
+    bannerBorderColor: 'rgba(225, 29, 72, 0.6)',
+    ambientGlowColor: 'rgba(225, 29, 72, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #20040a 0%, #460917 40%, #150206 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(32, 4, 10, 0.94) 0%, rgba(32, 4, 10, 0.45) 25%, rgba(32, 4, 10, 0.35) 45%, rgba(20, 2, 6, 0.96) 75%, rgba(10, 1, 3, 1) 100%)',
+  },
+  // 5. Sunset Amber & Gold (Public Advisory / Weather / Caution)
+  {
+    name: 'amber',
+    accentColor: '#fbbf24',
+    badgeBg: '#d97706',
+    badgeBorder: 'rgba(251, 191, 36, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#fde68a',
+    bannerBorderColor: 'rgba(245, 158, 11, 0.6)',
+    ambientGlowColor: 'rgba(245, 158, 11, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #220f03 0%, #4d2307 40%, #160a02 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(34, 15, 3, 0.94) 0%, rgba(34, 15, 3, 0.45) 25%, rgba(34, 15, 3, 0.35) 45%, rgba(22, 10, 2, 0.96) 75%, rgba(11, 5, 1, 1) 100%)',
+  },
+  // 6. Abyssal Ocean Teal (Economy / Trade / Horticulture / Global)
+  {
+    name: 'teal',
+    accentColor: '#2dd4bf',
+    badgeBg: '#0f766e',
+    badgeBorder: 'rgba(45, 212, 191, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#5eead4',
+    bannerBorderColor: 'rgba(20, 184, 166, 0.6)',
+    ambientGlowColor: 'rgba(20, 184, 166, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #021a1b 0%, #063739 40%, #011213 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(2, 26, 27, 0.94) 0%, rgba(2, 26, 27, 0.45) 25%, rgba(2, 26, 27, 0.35) 45%, rgba(1, 17, 18, 0.96) 75%, rgba(1, 9, 10, 1) 100%)',
+  },
+  // 7. Electric Neon Cyan (Modern Broadsheet / Youth Fast Wire)
+  {
+    name: 'cyan',
+    accentColor: '#22d3ee',
+    badgeBg: '#0891b2',
+    badgeBorder: 'rgba(34, 211, 238, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#67e8f9',
+    bannerBorderColor: 'rgba(6, 182, 212, 0.6)',
+    ambientGlowColor: 'rgba(6, 182, 212, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #021722 0%, #07354c 40%, #011018 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(2, 23, 34, 0.94) 0%, rgba(2, 23, 34, 0.45) 25%, rgba(2, 23, 34, 0.35) 45%, rgba(1, 15, 23, 0.96) 75%, rgba(1, 8, 12, 1) 100%)',
+  },
+  // 8. Sunset Copper & Orange (Special Investigations / Exclusive)
+  {
+    name: 'copper',
+    accentColor: '#fb923c',
+    badgeBg: '#c2410c',
+    badgeBorder: 'rgba(251, 146, 60, 0.7)',
+    badgeText: '#ffffff',
+    taglineColor: '#fdba74',
+    bannerBorderColor: 'rgba(234, 88, 12, 0.6)',
+    ambientGlowColor: 'rgba(234, 88, 12, 0.35)',
+    meshBackground: 'linear-gradient(135deg, #210d04 0%, #491f0a 40%, #170902 100%)',
+    overlayGradient:
+      'linear-gradient(180deg, rgba(33, 13, 4, 0.94) 0%, rgba(33, 13, 4, 0.45) 25%, rgba(33, 13, 4, 0.35) 45%, rgba(21, 9, 2, 0.96) 75%, rgba(11, 4, 1, 1) 100%)',
+  },
+];
+
+interface TemplateThemeConfig extends ColorPaletteConfig {
+  badgeLabel: string;
+  tagline: string;
   hazardBar?: boolean;
 }
 
-function getTemplateTheme(template: NewsCardTemplateType): TemplateThemeConfig {
+function selectPalette(
+  template: NewsCardTemplateType,
+  title: string,
+  explicitTheme?: string | null
+): ColorPaletteConfig {
+  if (explicitTheme && explicitTheme.toLowerCase() === 'random') {
+    const randIndex = Math.floor(Math.random() * DYNAMIC_CARD_PALETTES.length);
+    return DYNAMIC_CARD_PALETTES[randIndex];
+  }
+  if (explicitTheme) {
+    const found = DYNAMIC_CARD_PALETTES.find(
+      (p) => p.name === explicitTheme.toLowerCase()
+    );
+    if (found) return found;
+  }
+  if (template === 'warning') {
+    return DYNAMIC_CARD_PALETTES.find((p) => p.name === 'amber')!;
+  }
+  if (template === 'breaking') {
+    return DYNAMIC_CARD_PALETTES.find((p) => p.name === 'crimson')!;
+  }
+  if (template === 'civic') {
+    return DYNAMIC_CARD_PALETTES.find((p) => p.name === 'emerald')!;
+  }
+
+  // Standard template: deterministic hash on title so each article gets a unique vibrant theme
+  let hash = 0;
+  for (let i = 0; i < title.length; i++) {
+    hash = (hash << 5) - hash + title.charCodeAt(i);
+    hash |= 0;
+  }
+  const idx = Math.abs(hash) % DYNAMIC_CARD_PALETTES.length;
+  return DYNAMIC_CARD_PALETTES[idx];
+}
+
+function getTemplateTheme(
+  template: NewsCardTemplateType,
+  title: string,
+  colorTheme?: string | null
+): TemplateThemeConfig {
+  const palette = selectPalette(template, title, colorTheme);
+
   switch (template) {
     case 'warning':
       return {
-        accentColor: '#f59e0b',
-        badgeBg: '#dc2626',
-        badgeBorder: 'rgba(245, 158, 11, 0.7)',
-        badgeText: '#ffffff',
+        ...palette,
         badgeLabel: '⚠️ URGENT ADVISORY',
         tagline: 'PUBLIC SAFETY & EMERGENCY DESK',
-        taglineColor: '#fbbf24',
-        bannerBorderColor: 'rgba(239, 68, 68, 0.6)',
-        overlayGradient:
-          'linear-gradient(180deg, rgba(30, 10, 10, 0.94) 0%, rgba(15, 7, 7, 0.5) 25%, rgba(15, 7, 7, 0.4) 45%, rgba(15, 7, 7, 0.96) 75%, rgba(10, 4, 4, 1) 100%)',
         hazardBar: true,
       };
     case 'breaking':
       return {
-        accentColor: '#ef4444',
-        badgeBg: '#b91c1c',
-        badgeBorder: 'rgba(239, 68, 68, 0.8)',
-        badgeText: '#ffffff',
+        ...palette,
         badgeLabel: '🚨 BREAKING NEWS',
         tagline: 'JAMMU & KASHMIR FAST WIRE',
-        taglineColor: '#f87171',
-        bannerBorderColor: 'rgba(239, 68, 68, 0.7)',
-        overlayGradient:
-          'linear-gradient(180deg, rgba(20, 6, 6, 0.94) 0%, rgba(15, 5, 5, 0.45) 25%, rgba(15, 5, 5, 0.4) 45%, rgba(15, 5, 5, 0.96) 75%, rgba(8, 2, 2, 1) 100%)',
         hazardBar: false,
       };
     case 'civic':
       return {
-        accentColor: '#10b981',
-        badgeBg: '#047857',
-        badgeBorder: 'rgba(52, 211, 153, 0.6)',
-        badgeText: '#ffffff',
+        ...palette,
         badgeLabel: '🏛️ CIVIC DISPATCH',
         tagline: 'REGIONAL GOVERNANCE & VOICES',
-        taglineColor: '#6ee7b7',
-        bannerBorderColor: 'rgba(16, 185, 129, 0.5)',
-        overlayGradient:
-          'linear-gradient(180deg, rgba(6, 18, 14, 0.94) 0%, rgba(4, 14, 10, 0.45) 25%, rgba(4, 14, 10, 0.4) 45%, rgba(4, 14, 10, 0.96) 75%, rgba(2, 8, 6, 1) 100%)',
         hazardBar: false,
       };
     case 'standard':
     default:
       return {
-        accentColor: '#38bdf8',
-        badgeBg: '#0284c7',
-        badgeBorder: 'rgba(56, 189, 248, 0.5)',
-        badgeText: '#ffffff',
+        ...palette,
         badgeLabel: '● VERIFIED REPORT',
         tagline: 'JAMMU & KASHMIR BROADSHEET',
-        taglineColor: '#38bdf8',
-        bannerBorderColor: 'rgba(56, 189, 248, 0.4)',
-        overlayGradient:
-          'linear-gradient(180deg, rgba(3, 7, 18, 0.92) 0%, rgba(3, 7, 18, 0.45) 25%, rgba(3, 7, 18, 0.35) 45%, rgba(3, 7, 18, 0.95) 75%, rgba(3, 7, 18, 1) 100%)',
         hazardBar: false,
       };
   }
@@ -264,7 +401,17 @@ function getTemplateTheme(template: NewsCardTemplateType): TemplateThemeConfig {
  * using pure React.createElement for zero-transpilation compatibility.
  */
 export function renderSocialCardElement(options: SocialCardOptions): React.ReactElement {
-  const { title, category, district, imageUrl, date, templateType } = options;
+  const {
+    title,
+    category,
+    district,
+    imageUrl,
+    date,
+    templateType,
+    colorTheme,
+    logoUrl,
+    websiteDomain,
+  } = options;
   const bgImage = resolvePublicImageUrl(imageUrl);
   const dateline = formatDateline(date);
   const cleanTitle = (title || 'KJCPL News Network Report').trim();
@@ -276,11 +423,49 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
       ? detectNewsCardTemplate(cleanTitle, category)
       : templateType;
 
-  const theme = getTemplateTheme(resolvedTemplate);
+  const theme = getTemplateTheme(resolvedTemplate, cleanTitle, colorTheme);
+
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+  const activeLogo = logoUrl || `${siteUrl}/kjcpl-emblem.png`;
+  const cleanDomain = (websiteDomain || 'kjcpl.com')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
 
   const children: React.ReactNode[] = [];
 
-  // 1. Background image
+  // 1. Dynamic Ambient Radial Glows (adds atmospheric depth to background)
+  children.push(
+    React.createElement('div', {
+      key: 'ambient-glow-top',
+      style: {
+        position: 'absolute',
+        top: '-140px',
+        right: '-140px',
+        width: '650px',
+        height: '650px',
+        borderRadius: '9999px',
+        background: `radial-gradient(circle, ${theme.ambientGlowColor} 0%, rgba(0, 0, 0, 0) 70%)`,
+        opacity: 0.8,
+        display: 'flex',
+      },
+    }),
+    React.createElement('div', {
+      key: 'ambient-glow-bottom',
+      style: {
+        position: 'absolute',
+        bottom: '80px',
+        left: '-140px',
+        width: '580px',
+        height: '580px',
+        borderRadius: '9999px',
+        background: `radial-gradient(circle, ${theme.ambientGlowColor} 0%, rgba(0, 0, 0, 0) 70%)`,
+        opacity: 0.55,
+        display: 'flex',
+      },
+    })
+  );
+
+  // 2. Background image (if present)
   if (bgImage) {
     children.push(
       React.createElement('img', {
@@ -301,7 +486,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     );
   }
 
-  // 2. Layered contrast gradient scrim
+  // 3. Layered contrast gradient scrim
   children.push(
     React.createElement('div', {
       key: 'scrim',
@@ -318,7 +503,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     })
   );
 
-  // 3. Warning hazard accent bar
+  // 4. Warning hazard accent bar
   if (theme.hazardBar) {
     children.push(
       React.createElement('div', {
@@ -337,44 +522,56 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     );
   }
 
-  // 4. Masthead Top Bar
+  // 5. Masthead Top Bar with Official Logo & Verified Brand
   const mastheadLeft = React.createElement(
     'div',
     { style: { display: 'flex', alignItems: 'center', gap: '16px' } },
-    React.createElement(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '56px',
-          height: '56px',
-          borderRadius: '14px',
-          backgroundColor: resolvedTemplate === 'warning' ? '#dc2626' : '#0284c7',
-          color: '#ffffff',
-          fontWeight: 900,
-          fontSize: '32px',
-          boxShadow: `0 8px 24px ${theme.bannerBorderColor}`,
-        },
+    React.createElement('img', {
+      key: 'logo-img',
+      src: activeLogo,
+      width: 58,
+      height: 58,
+      alt: 'KJCPL Emblem',
+      style: {
+        width: '58px',
+        height: '58px',
+        borderRadius: '16px',
+        objectFit: 'contain',
+        backgroundColor: 'rgba(255, 255, 255, 0.12)',
+        padding: '4px',
+        border: `1.5px solid ${theme.bannerBorderColor}`,
+        boxShadow: `0 8px 24px ${theme.bannerBorderColor}`,
       },
-      'K'
-    ),
+    }),
     React.createElement(
       'div',
       { style: { display: 'flex', flexDirection: 'column' } },
       React.createElement(
-        'span',
-        {
-          style: {
-            fontSize: '24px',
-            fontWeight: 900,
-            letterSpacing: '0.14em',
-            color: '#f8fafc',
-            textTransform: 'uppercase',
+        'div',
+        { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+        React.createElement(
+          'span',
+          {
+            style: {
+              fontSize: '26px',
+              fontWeight: 900,
+              letterSpacing: '0.12em',
+              color: '#ffffff',
+              textTransform: 'uppercase',
+            },
           },
-        },
-        'KJCPL NEWS'
+          'KJCPL NEWS'
+        ),
+        React.createElement(
+          'span',
+          {
+            style: {
+              fontSize: '14px',
+              color: '#38bdf8',
+            },
+          },
+          '✓'
+        )
       ),
       React.createElement(
         'span',
@@ -393,6 +590,28 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
   );
 
   const mastheadRightBadges: React.ReactNode[] = [
+    React.createElement(
+      'div',
+      {
+        key: 'badge-website',
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          backgroundColor: 'rgba(15, 23, 42, 0.85)',
+          border: `1.5px solid ${theme.bannerBorderColor}`,
+          color: '#ffffff',
+          padding: '8px 18px',
+          borderRadius: '9999px',
+          fontSize: '13px',
+          fontWeight: 800,
+          letterSpacing: '0.08em',
+          boxShadow: `0 4px 16px rgba(0, 0, 0, 0.4)`,
+        },
+      },
+      React.createElement('span', { style: { color: theme.accentColor } }, '🌐'),
+      React.createElement('span', null, cleanDomain)
+    ),
     React.createElement(
       'div',
       {
@@ -467,7 +686,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     )
   );
 
-  // 5. Lower Headline Card
+  // 6. Lower Headline Card & Call-To-Action
   const categoryAccent = React.createElement(
     'div',
     {
@@ -531,7 +750,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
         alignItems: 'center',
         justifyContent: 'space-between',
         width: '100%',
-        paddingTop: '22px',
+        paddingTop: '24px',
         borderTop: '1px solid rgba(255, 255, 255, 0.16)',
       },
     },
@@ -541,7 +760,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
         style: {
           display: 'flex',
           alignItems: 'center',
-          gap: '10px',
+          gap: '12px',
           color: '#cbd5e1',
           fontSize: '15px',
           fontWeight: 700,
@@ -550,7 +769,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
       },
       React.createElement('span', null, `📅 ${dateline}`),
       React.createElement('span', { style: { color: '#64748b' } }, '•'),
-      React.createElement('span', null, 'KJCPL NEWSROOM')
+      React.createElement('span', null, districtLabel ? `📍 ${districtLabel}` : 'JAMMU & KASHMIR')
     ),
     React.createElement(
       'div',
@@ -558,18 +777,21 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
         style: {
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
-          padding: '6px 18px',
-          borderRadius: '8px',
-          backgroundColor: 'rgba(255, 255, 255, 0.08)',
-          border: `1px solid ${theme.bannerBorderColor}`,
-          color: theme.accentColor,
-          fontSize: '15px',
-          fontWeight: 800,
-          letterSpacing: '0.1em',
+          gap: '10px',
+          padding: '10px 24px',
+          borderRadius: '12px',
+          backgroundColor: theme.badgeBg,
+          border: `1.5px solid ${theme.accentColor}`,
+          color: '#ffffff',
+          fontSize: '16px',
+          fontWeight: 900,
+          letterSpacing: '0.12em',
+          textTransform: 'uppercase',
+          boxShadow: `0 4px 20px ${theme.bannerBorderColor}`,
         },
       },
-      React.createElement('span', null, '🌐 kjcpl.com')
+      React.createElement('span', null, 'READ FULL STORY ➔'),
+      React.createElement('span', { style: { color: theme.accentColor } }, cleanDomain)
     )
   );
 
@@ -592,17 +814,41 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     )
   );
 
+  // 7. Watermark in bottom corner
+  children.push(
+    React.createElement(
+      'div',
+      {
+        key: 'watermark',
+        style: {
+          position: 'absolute',
+          bottom: '14px',
+          right: '56px',
+          display: 'flex',
+          fontSize: '11px',
+          fontWeight: 700,
+          letterSpacing: '0.18em',
+          color: 'rgba(255, 255, 255, 0.35)',
+          textTransform: 'uppercase',
+        },
+      },
+      `${cleanDomain} • Jammu & Kashmir News Network`
+    )
+  );
+
   return React.createElement(
     'div',
     {
       style: {
         display: 'flex',
         flexDirection: 'column',
-        width: '100%',
-        height: '100%',
-        backgroundColor: '#030712',
         position: 'relative',
-        fontFamily: 'sans-serif',
+        width: '1080px',
+        height: '1080px',
+        backgroundColor: '#030712',
+        backgroundImage: theme.meshBackground,
+        overflow: 'hidden',
+        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       },
     },
     ...children

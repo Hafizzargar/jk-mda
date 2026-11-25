@@ -12,6 +12,13 @@ export async function GET(request: NextRequest) {
   const imageUrl = searchParams.get('image');
   const date = searchParams.get('date');
   const typeParam = searchParams.get('type') as NewsCardTemplateType | null;
+  const colorParam = searchParams.get('color') || searchParams.get('theme');
+  const website = searchParams.get('website') || searchParams.get('domain');
+  const logo = searchParams.get('logo');
+  const isRandom =
+    searchParams.get('random') === 'true' ||
+    searchParams.get('random') === '1' ||
+    colorParam === 'random';
 
   return await generateSocialCardResponse({
     title,
@@ -20,5 +27,8 @@ export async function GET(request: NextRequest) {
     imageUrl,
     date,
     templateType: typeParam || 'auto',
+    colorTheme: isRandom ? 'random' : colorParam,
+    websiteDomain: website,
+    logoUrl: logo,
   });
 }
