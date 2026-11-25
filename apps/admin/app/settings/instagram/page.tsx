@@ -33,6 +33,12 @@ export default function InstagramSettingsPage() {
     followers_count?: number;
   } | null>(null);
 
+  const [tokenMeta, setTokenMeta] = useState<{
+    is_never_expiring?: boolean;
+    expires_in_hours?: number | null;
+    warning?: string;
+  } | null>(null);
+
   const [form, setForm] = useState<InstagramFormState>({
     account_id: '',
     access_token: '',
@@ -127,13 +133,24 @@ export default function InstagramSettingsPage() {
       const json = await res.json();
 
       if (res.ok && json.success) {
-        toast.success(json.message || 'Instagram connection verified successfully!');
         setConnectedAccount(json.account);
+        setTokenMeta({
+          is_never_expiring: json.account?.is_never_expiring,
+          expires_in_hours: json.account?.expires_in_hours,
+          warning: json.account?.warning,
+        });
         setForm((prev) => ({
           ...prev,
           account_username: json.account?.username,
           last_tested_at: new Date().toISOString(),
         }));
+        if (json.account?.is_never_expiring) {
+          toast.success(`Connected to @${json.account.username}! Token NEVER expires (Permanent) ✅`);
+        } else if (json.account?.warning) {
+          toast.warning(json.account.warning);
+        } else {
+          toast.success(json.message || `Connected to Instagram @${json.account?.username}!`);
+        }
       } else {
         toast.error(json.error || 'Failed to authenticate with Meta Graph API.');
       }
@@ -247,7 +264,7 @@ export default function InstagramSettingsPage() {
               </svg>
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-bold text-white">
                   {connectedAccount?.username ? `@${connectedAccount.username}` : form.account_username ? `@${form.account_username}` : 'Instagram Account'}
                 </span>
@@ -259,6 +276,16 @@ export default function InstagramSettingsPage() {
                   <span className={`h-1.5 w-1.5 rounded-full ${isConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`} />
                   {isConfigured ? 'Ready to Publish' : 'Not Connected'}
                 </span>
+                {tokenMeta?.is_never_expiring && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold text-blue-300 border border-blue-500/30">
+                    ⚡ NEVER EXPIRES
+                  </span>
+                )}
+                {tokenMeta?.expires_in_hours !== undefined && tokenMeta.expires_in_hours !== null && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30">
+                    ⚠️ EXPIRES IN {tokenMeta.expires_in_hours}H
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 {isConfigured
@@ -444,10 +471,10 @@ export default function InstagramSettingsPage() {
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500/20 text-cyan-400 font-mono font-bold text-[11px]">
                 3
               </span>
-              <span className="font-bold text-white">Generate Access Token</span>
+              <span className="font-bold text-white">Generate Never-Expiring Token</span>
             </div>
             <p className="text-slate-400 leading-relaxed text-[11px]">
-              Visit <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer" className="text-cyan-400 underline">Meta Graph API Explorer</a> ➔ select your App ➔ request <code className="text-pink-300 font-mono">instagram_content_publish</code> permission ➔ copy the token into the field above.
+              In <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer" className="text-cyan-400 underline font-semibold">Graph API Explorer</a>, select Page ➔ copy token ➔ extend via <a href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noreferrer" className="text-cyan-400 underline font-semibold">Token Debugger</a> for <strong className="text-emerald-400">Expires: Never</strong> (or generate from <a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noreferrer" className="text-cyan-400 underline font-semibold">System Users</a> with &apos;Never&apos; expiration).
             </p>
           </div>
         </div>

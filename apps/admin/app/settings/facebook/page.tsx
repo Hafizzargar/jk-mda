@@ -34,6 +34,12 @@ export default function FacebookSettingsPage() {
     followers_count?: number;
   } | null>(null);
 
+  const [tokenMeta, setTokenMeta] = useState<{
+    is_never_expiring?: boolean;
+    expires_in_hours?: number | null;
+    warning?: string;
+  } | null>(null);
+
   const [form, setForm] = useState<FacebookFormState>({
     page_id: '',
     access_token: '',
@@ -137,12 +143,23 @@ export default function FacebookSettingsPage() {
 
       if (res.ok && json.success) {
         setConnectedPage(json.page);
+        setTokenMeta({
+          is_never_expiring: json.page.is_never_expiring,
+          expires_in_hours: json.page.expires_in_hours,
+          warning: json.page.warning,
+        });
         setForm((prev) => ({
           ...prev,
           page_name: json.page.name,
           last_tested_at: new Date().toISOString(),
         }));
-        toast.success(`Successfully connected to Facebook Page "${json.page.name}"!`);
+        if (json.page.is_never_expiring) {
+          toast.success(`Connected to "${json.page.name}"! Token NEVER expires (Permanent) ✅`);
+        } else if (json.page.warning) {
+          toast.warning(json.page.warning);
+        } else {
+          toast.success(`Successfully connected to Facebook Page "${json.page.name}"!`);
+        }
       } else {
         toast.error(json.error || 'Failed to authenticate with Facebook Page API.');
       }
@@ -275,10 +292,22 @@ export default function FacebookSettingsPage() {
                   {connectedPage?.name ? `Page: "${connectedPage.name}"` : 'Facebook Page Integration'}
                 </h2>
                 {isConfigured ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    CONNECTED
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      CONNECTED
+                    </span>
+                    {tokenMeta?.is_never_expiring && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold text-blue-300 border border-blue-500/30">
+                        ⚡ NEVER EXPIRES
+                      </span>
+                    )}
+                    {tokenMeta?.expires_in_hours !== undefined && tokenMeta.expires_in_hours !== null && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30">
+                        ⚠️ EXPIRES IN {tokenMeta.expires_in_hours}H
+                      </span>
+                    )}
+                  </div>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30">
                     NOT CONFIGURED
@@ -466,26 +495,83 @@ export default function FacebookSettingsPage() {
         </div>
       </form>
 
-      {/* Guide Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 space-y-3 text-xs text-slate-400">
-        <h4 className="font-bold text-white flex items-center gap-2 text-sm">
-          <span>📖</span>
-          <span>How to get your Facebook Page Access Token</span>
-        </h4>
-        <ol className="list-decimal list-inside space-y-1.5 pl-1 text-[12px] leading-relaxed">
-          <li>
-            Visit <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer" className="text-cyan-400 underline">Meta Graph API Explorer</a>.
-          </li>
-          <li>
-            Under <strong>Permissions</strong>, add <code className="text-cyan-300 bg-slate-950 px-1 py-0.5 rounded">pages_manage_posts</code> and <code className="text-cyan-300 bg-slate-950 px-1 py-0.5 rounded">pages_read_engagement</code>.
-          </li>
-          <li>
-            In the <strong>User or Page</strong> dropdown, choose your Facebook Page (e.g. <em>KJCPL News</em>). The token generated in the field is your <strong>Page Access Token</strong>.
-          </li>
-          <li>
-            Paste the Page ID and Token above, click <strong>⚡ Test Connection</strong> to verify, and save.
-          </li>
-        </ol>
+      {/* Guide Card for Permanent Never-Expiring Token */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 space-y-5 text-xs text-slate-400">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h4 className="font-bold text-white flex items-center gap-2 text-sm">
+            <span>🛡️</span>
+            <span>How to Get a Permanent (Never-Expiring) Facebook Page Access Token</span>
+          </h4>
+          <span className="rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-mono font-bold">
+            NO EXPIRATION (FOREVER)
+          </span>
+        </div>
+
+        <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3.5 text-[11px] text-amber-200 leading-relaxed">
+          <strong>Why did my previous token expire?</strong> By default, Meta&apos;s Graph API Explorer generates short-lived developer tokens that expire in 1 to 2 hours. To prevent expiration errors permanently, follow either Method A or Method B below to obtain a Never-Expiring token.
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Method A: Debugger Extension */}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-500/20 text-blue-400 font-bold text-[11px]">
+                A
+              </span>
+              <h5 className="font-bold text-white text-xs">Method 1: Meta Access Token Debugger (2 mins)</h5>
+            </div>
+            <ol className="list-decimal list-inside space-y-1.5 pl-0.5 text-[11px] leading-relaxed text-slate-300">
+              <li>
+                Open <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer" className="text-cyan-400 underline font-semibold">Meta Graph API Explorer</a>.
+              </li>
+              <li>
+                Select your Meta App, add permissions: <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded">pages_manage_posts</code>, <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded">pages_read_engagement</code>, <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded">pages_show_list</code>.
+              </li>
+              <li>
+                Under <strong>User or Page</strong>, select <strong>&quot;Get Page Access Token&quot;</strong> ➔ choose your page (<strong>KJCPL news Network</strong>).
+              </li>
+              <li>
+                Click <strong>Generate Access Token</strong> and copy the string.
+              </li>
+              <li>
+                Open <a href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noreferrer" className="text-cyan-400 underline font-semibold">Meta Token Debugger</a>, paste the token, and click <strong>Extend Access Token</strong>.
+              </li>
+              <li>
+                Meta will output a permanent token showing <span className="text-emerald-400 font-bold font-mono">Expires: Never</span>. Paste it above and click <strong>⚡ Test Connection</strong>!
+              </li>
+            </ol>
+          </div>
+
+          {/* Method B: System User */}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-[11px]">
+                B
+              </span>
+              <h5 className="font-bold text-white text-xs">Method 2: Meta Business System User (Permanent)</h5>
+            </div>
+            <ol className="list-decimal list-inside space-y-1.5 pl-0.5 text-[11px] leading-relaxed text-slate-300">
+              <li>
+                Open <a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noreferrer" className="text-cyan-400 underline font-semibold">Business Settings ➔ System Users</a>.
+              </li>
+              <li>
+                Click <strong>Add</strong> ➔ Name it <code className="text-slate-200 bg-slate-900 px-1 py-0.5 rounded">Newsroom Auto Publisher</code> (Role: Admin).
+              </li>
+              <li>
+                Click <strong>Add Assets</strong> ➔ select <strong>Pages</strong> ➔ check <strong>KJCPL news Network</strong> ➔ turn <strong>Full Control (Manage Page)</strong> ON.
+              </li>
+              <li>
+                Click <strong>Generate Token</strong> ➔ select your App ➔ set Expiration to <span className="text-emerald-400 font-bold font-mono">Never</span>.
+              </li>
+              <li>
+                Select permissions <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded">pages_manage_posts</code> and <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded">pages_read_engagement</code>.
+              </li>
+              <li>
+                Copy the generated token, paste it into the field above, and click <strong>⚡ Test Connection</strong>. It will never expire!
+              </li>
+            </ol>
+          </div>
+        </div>
       </div>
     </div>
   );

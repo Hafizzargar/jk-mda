@@ -64,6 +64,10 @@ export async function testFacebookConnection(pageId: string, token: string): Pro
   category?: string;
   picture_url?: string;
   followers_count?: number;
+  expires_at?: number;
+  expires_in_hours?: number | null;
+  is_never_expiring?: boolean;
+  warning?: string;
   error?: string;
 }> {
   const cleanId = (pageId || '').trim();
@@ -82,15 +86,49 @@ export async function testFacebookConnection(pageId: string, token: string): Pro
   }
 
   try {
-    const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanId)}?fields=id,name&access_token=${encodeURIComponent(cleanToken)}`;
+    const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanId)}?fields=id,name,category&access_token=${encodeURIComponent(cleanToken)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
     const data = await res.json();
 
     if (!res.ok || data.error) {
+      const rawMsg = data.error?.message || `Meta Graph API returned HTTP ${res.status}`;
+      if (rawMsg.toLowerCase().includes('expired') || rawMsg.toLowerCase().includes('session has expired')) {
+        return {
+          success: false,
+          error: 'This Meta Access Token has EXPIRED. Please generate a Never-Expiring Page Access Token (see guide below).',
+        };
+      }
       return {
         success: false,
-        error: data.error?.message || `Meta Graph API returned HTTP ${res.status}`,
+        error: rawMsg,
       };
+    }
+
+    // Inspect token expiration via Meta debug_token
+    let isNeverExpiring = false;
+    let expiresInHours: number | null = null;
+    let warning: string | undefined = undefined;
+
+    try {
+      const debugRes = await fetch(
+        `https://graph.facebook.com/debug_token?input_token=${encodeURIComponent(cleanToken)}&access_token=${encodeURIComponent(cleanToken)}`,
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (debugRes.ok) {
+        const debugData = await debugRes.json();
+        const expiresAt = debugData?.data?.expires_at;
+        if (expiresAt === 0) {
+          isNeverExpiring = true;
+        } else if (typeof expiresAt === 'number' && expiresAt > 0) {
+          const diffMs = expiresAt * 1000 - Date.now();
+          expiresInHours = Math.max(0, Math.round(diffMs / (1000 * 60 * 60)));
+          if (expiresInHours <= 48) {
+            warning = `⚠️ Temporary Token: This token will expire in approximately ${expiresInHours} hour(s). For unattended 24/7 publishing, please generate a Never-Expiring Page Token.`;
+          }
+        }
+      }
+    } catch {
+      // debug_token check is non-fatal
     }
 
     return {
@@ -100,6 +138,9 @@ export async function testFacebookConnection(pageId: string, token: string): Pro
       category: data.category || 'News & Media',
       picture_url: data.picture?.data?.url,
       followers_count: data.followers_count,
+      is_never_expiring: isNeverExpiring,
+      expires_in_hours: expiresInHours,
+      warning,
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Network timeout while reaching Meta Graph API' };
@@ -225,7 +266,10 @@ export async function postArticleToFacebook(
 
       const feedData = await feedRes.json();
       if (!feedRes.ok || feedData.error) {
-        const errMsg = feedData.error?.message || photoData.error?.message || `Failed to post to Facebook Page (status ${photoRes.status})`;
+        let errMsg = feedData.error?.message || photoData.error?.message || `Failed to post to Facebook Page (status ${photoRes.status})`;
+        if (errMsg.toLowerCase().includes('expired') || errMsg.toLowerCase().includes('session has expired')) {
+          errMsg = 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Page Access Token in Settings ➔ Facebook.';
+        }
         console.error('[Facebook Publisher] Post error:', errMsg);
         return { success: false, error: errMsg };
       }
