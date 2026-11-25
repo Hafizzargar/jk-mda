@@ -9,6 +9,7 @@ import {
   normalizeSourceName,
   rewriteHeadlineOriginal,
   synthesizeFullOriginalBody,
+  sanitizeDateline,
 } from './source-sanitizer';
 import { runAutomaticAiChecks } from './ai-checks';
 import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy-options';
@@ -500,7 +501,7 @@ Text: ${snippet || title}`;
 
       if (!parsed) {
         // Fallback journalistic formulation: transform headline & synthesize full multi-paragraph article
-        const rawFeedScope = classifyNewsGeographicalScope(title, snippet || '', feed.name);
+        const rawFeedScope = classifyNewsGeographicalScope(title, snippet || '', feed.name, undefined, link);
         const dateline = rawFeedScope.scope === 'International'
           ? (feed.name.includes('Iran') ? 'TEHRAN — ' : feed.name.includes('China') || feed.name.includes('SCMP') ? 'BEIJING — ' : 'GLOBAL DESK — ')
           : rawFeedScope.scope === 'National'
@@ -534,7 +535,8 @@ Text: ${snippet || title}`;
         parsed.headline || title,
         parsed.summary || snippet || '',
         feed.name,
-        parsed.category
+        parsed.category,
+        link
       );
 
       const effectiveScope = geoResult.scope === 'International'
@@ -708,10 +710,10 @@ export async function processDueAiDrafts(
         const canonicalCat = getCanonicalCategory(rawCat);
         let headline = rewriteHeadlineOriginal((d.source_title || '').trim(), canonicalCat.name, d.district);
         let summary = stripExternalSourcesFromText((d.summary || headline).trim());
+        const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name, d.source_url);
 
         // Guarantee an in-depth multi-paragraph article body before publishing live
-        if (summary.split(/\s+/).filter(Boolean).length < 45) {
-          const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name);
+        if (summary.split(/\s+/).filter(Boolean).length < 65) {
           summary = synthesizeFullOriginalBody({
             headline,
             rawSnippet: summary,
@@ -720,6 +722,8 @@ export async function processDueAiDrafts(
             dateline: geoResult.dateline,
             scope: geoResult.scope,
           });
+        } else {
+          summary = sanitizeDateline(summary, geoResult.dateline, geoResult.scope);
         }
 
         const rawSlugBase = generateSlug(headline);

@@ -176,6 +176,27 @@ test('Source Sanitizer: rewriteHeadlineOriginal transforms wire headlines to ori
 
   const original3 = rewriteHeadlineOriginal('MLC warns officials against bias in Andhra elections');
   assert.ok(original3.includes('Directives'), 'Should rewrite warns officials phrase');
+
+  const indiranagarWire = 'Digital campaign helps Indiranagar residents file 1,200 objections to tree clearance';
+  const originalIndiranagar = rewriteHeadlineOriginal(indiranagarWire, 'Environment');
+  assert.notEqual(originalIndiranagar.toLowerCase(), indiranagarWire.toLowerCase(), 'Must never be identical to raw wire headline');
+  assert.ok(originalIndiranagar.includes('Civic Initiative') || originalIndiranagar.includes('Formal Representations') || originalIndiranagar.includes('Tree Clearance'));
+});
+
+test('Source Sanitizer: sanitizeDraftItem correctly identifies Bengaluru dateline from source URL and Indiranagar content', () => {
+  const draft = {
+    source_title: 'Digital campaign helps Indiranagar residents file 1,200 objections to tree clearance',
+    summary: 'Nearly 1,200 objections were received via email, following an initiative by a resident welfare association to encourage local residents to oppose the proposed tree clearance.',
+    source_name: 'The Hindu National',
+    source_url: 'https://www.thehindu.com/news/cities/bangalore/digital-campaign-helps-indiranagar-residents-file-1200-objections-to-tree-clearance/article71738636.ece',
+    category: 'National',
+  };
+
+  const sanitized = sanitizeDraftItem(draft);
+  assert.equal(sanitized.category, 'National');
+  assert.ok(sanitized.summary?.startsWith('BENGALURU —'), `Summary must start with BENGALURU —, got: ${sanitized.summary?.slice(0, 30)}`);
+  assert.ok(!sanitized.summary?.includes('NEW DELHI —'), 'Must not have New Delhi dateline for Bangalore story');
+  assert.ok(!sanitized.summary?.includes('SRINAGAR —'), 'Must not have Srinagar dateline for Bangalore story');
 });
 
 test('Source Sanitizer: synthesizeFullOriginalBody creates a complete 4-paragraph original report', () => {

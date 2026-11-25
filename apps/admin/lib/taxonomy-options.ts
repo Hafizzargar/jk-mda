@@ -273,7 +273,8 @@ export function classifyNewsGeographicalScope(
   title: string = '',
   content: string = '',
   sourceName: string = '',
-  hintCategory?: string | null
+  hintCategory?: string | null,
+  sourceUrl?: string | null
 ): ScopeClassificationResult {
   // Strip any hallucinated or legacy leading datelines from content before classification
   // so an erroneously prepended "SRINAGAR — " does not trick the classifier on a National or International story
@@ -281,7 +282,7 @@ export function classifyNewsGeographicalScope(
     .replace(/^["'“‘\s]*(?:SRINAGAR|JAMMU|KASHMIR|DODA|KISHTWAR|BHADERWAH|NEW DELHI|GLOBAL DESK|HYDERABAD|MUMBAI|CHENNAI|AMARAVATI)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i, '')
     .trim();
 
-  const text = `${title} ${cleanedContent} ${sourceName}`.toLowerCase();
+  const text = `${title} ${cleanedContent} ${sourceName} ${sourceUrl || ''}`.toLowerCase();
   const lowerTitle = title.toLowerCase();
   const lowerHint = (hintCategory || '').toLowerCase();
 
@@ -479,6 +480,12 @@ export function classifyNewsGeographicalScope(
     { term: 'karnataka', dateline: 'BENGALURU —' },
     { term: 'bengaluru', dateline: 'BENGALURU —' },
     { term: 'bangalore', dateline: 'BENGALURU —' },
+    { term: 'indiranagar', dateline: 'BENGALURU —' },
+    { term: 'koramangala', dateline: 'BENGALURU —' },
+    { term: 'whitefield', dateline: 'BENGALURU —' },
+    { term: 'jayanagar', dateline: 'BENGALURU —' },
+    { term: 'bbmp', dateline: 'BENGALURU —' },
+    { term: 'bda', dateline: 'BENGALURU —' },
     { term: 'kerala', dateline: 'THIRUVANANTHAPURAM —' },
     { term: 'thiruvananthapuram', dateline: 'THIRUVANANTHAPURAM —' },
     { term: 'kochi', dateline: 'KOCHI —' },
