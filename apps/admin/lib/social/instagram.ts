@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
 import { DEFAULT_INSTAGRAM_HASHTAGS } from './constants';
+import { resolveEditorialScopeAndDateline } from './dateline-helper';
 import { selectThematicSocialImage } from './thematic-images';
 
 export { DEFAULT_INSTAGRAM_HASHTAGS };
@@ -65,7 +66,7 @@ export async function getInstagramSettings(supabase: SupabaseClient): Promise<In
     access_token: process.env.INSTAGRAM_ACCESS_TOKEN || '',
     auto_post_enabled: process.env.INSTAGRAM_AUTO_POST === 'true',
     default_hashtags: DEFAULT_INSTAGRAM_HASHTAGS,
-    include_link_in_caption: true,
+    include_link_in_caption: false,
     last_tested_at: null,
     account_username: null,
   };
@@ -223,24 +224,29 @@ export async function postArticleToInstagram(
   // Generate KJCPL Branded News Card Image (with Headline, Branding & Urgency Theme stamped on image)
   const cardImageUrl = await getOrUploadSocialCard(supabase, article);
 
-  // Construct engaging, compliant Instagram caption with story body content
-  const dateline = article.district
-    ? `📍 ${article.district.toUpperCase()} — KJCPL Ground Desk`
-    : '📍 KASHMIR — KJCPL Newsroom';
-  const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1100);
+  // Format scope-aware dateline, hashtags, and clean journalistic body content
+  const editorial = resolveEditorialScopeAndDateline({
+    title: article.title,
+    category: article.category,
+    district: article.district,
+    content: article.content,
+    customHashtags: config.default_hashtags,
+  });
+
+  const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1100, true);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site';
   const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
 
   const captionParts = [
     `🚨 ${article.title.trim()}`,
     ``,
-    dateline,
+    editorial.dateline,
     ``,
     storyBody,
     ``,
     config.include_link_in_caption ? `📖 Read full verified dispatch on KJCPL broadsheet:\n🔗 ${articleUrl}` : '',
     ``,
-    config.default_hashtags || DEFAULT_INSTAGRAM_HASHTAGS,
+    editorial.hashtags,
   ].filter(Boolean).join('\n');
 
   try {

@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import { resolvePublicImageUrl, DEFAULT_INSTAGRAM_HASHTAGS } from '../lib/social/instagram';
 import { DEFAULT_FACEBOOK_HASHTAGS, testFacebookConnection } from '../lib/social/facebook';
 import {
+  DEFAULT_NATIONAL_HASHTAGS,
+  DEFAULT_INTERNATIONAL_HASHTAGS,
+  resolveScopeHashtags,
+} from '../lib/social/constants';
+import { resolveEditorialScopeAndDateline } from '../lib/social/dateline-helper';
+import {
   detectNewsCardTemplate,
   formatSocialStoryContent,
   renderSocialCardElement,
@@ -63,6 +69,63 @@ describe('Social Media Publishing & Distribution', () => {
     assert.ok(DEFAULT_INSTAGRAM_HASHTAGS.includes('#PirPanjal'));
     assert.ok(DEFAULT_FACEBOOK_HASHTAGS.includes('#ChenabValley'));
     assert.ok(DEFAULT_FACEBOOK_HASHTAGS.includes('#PirPanjal'));
+  });
+
+  it('correctly resolves scope-aware datelines and hashtags without Chenab Valley for National/International', () => {
+    // 1. International story (Rahul Gandhi Israel controversy) - MUST NOT say Chenab Valley or Kashmir!
+    const intl = resolveEditorialScopeAndDateline({
+      title: "International Report: Rahul Gandhi's Israel Stance Ignites Opposition Rift, Draws Sharp Rebuke from Allies",
+      category: 'International',
+      district: 'Chenab Valley', // even if erroneously present in db!
+      content: "Opposition leader Rahul Gandhi's mid-November remarks on India's relationship with Israel...",
+    });
+    assert.equal(intl.scope, 'International');
+    assert.ok(!intl.dateline.includes('CHENAB VALLEY'), 'Dateline must not say Chenab Valley');
+    assert.ok(!intl.dateline.includes('KASHMIR'), 'Dateline must not say Kashmir');
+    assert.ok(intl.dateline.includes('JERUSALEM') || intl.dateline.includes('GLOBAL WIRE'), 'Must use logical international dateline');
+    assert.equal(intl.cardTagline, 'GLOBAL NEWS WIRE');
+    assert.ok(!intl.hashtags.includes('#ChenabValley'), 'Hashtags must not include Chenab Valley');
+    assert.ok(intl.hashtags.includes('#WorldNews') || intl.hashtags.includes('#International'));
+
+    // 2. National story (Union Cabinet) - MUST NOT say Chenab Valley or Kashmir!
+    const nat = resolveEditorialScopeAndDateline({
+      title: 'National Report: Union Cabinet Greenlights Rs 1,491 Crore Plan to Revitalize India Post Infrastructure',
+      category: 'National',
+      district: 'Chenab Valley', // even if erroneously present in db!
+      content: 'The Union Cabinet chaired by Prime Minister Narendra Modi approved a comprehensive plan...',
+    });
+    assert.equal(nat.scope, 'National');
+    assert.ok(!nat.dateline.includes('CHENAB VALLEY'), 'National story must not say Chenab Valley');
+    assert.ok(!nat.dateline.includes('KASHMIR'), 'National story must not say Kashmir');
+    assert.ok(nat.dateline.includes('NEW DELHI'), 'National story must use New Delhi dateline');
+    assert.equal(nat.cardTagline, 'NATIONAL NEWS WIRE');
+    assert.ok(!nat.hashtags.includes('#ChenabValley'), 'National story hashtags must not include Chenab Valley');
+    assert.ok(nat.hashtags.includes('#NationalNews') || nat.hashtags.includes('#India'));
+
+    // 3. Local J&K story (Doda Cloudburst / Srinagar Civic) - MUST preserve local district
+    const local = resolveEditorialScopeAndDateline({
+      title: 'Cloudburst Strikes Doda Higher Reaches, Flash Flood Warning Issued',
+      category: 'Local News',
+      district: 'Doda',
+      content: 'Local authorities in Doda district have mobilized SDRF personnel...',
+    });
+    assert.equal(local.scope, 'Local');
+    assert.ok(local.dateline.includes('DODA'), 'Local story must keep Doda dateline');
+    assert.equal(local.cardDistrict, 'DODA');
+    assert.equal(local.cardTagline, 'JAMMU & KASHMIR BROADSHEET');
+    assert.ok(local.hashtags.includes('#ChenabValley'), 'Local story includes Chenab Valley hashtag');
+  });
+
+  it('strips legacy leading datelines from social story bodies', () => {
+    const rawContent = 'CHENAB VALLEY — Opposition leader Rahul Gandhi mid-November remarks on India-Israel ties sparked controversy.';
+    const formatted = formatSocialStoryContent(rawContent, null, 500, true);
+    assert.ok(!formatted.startsWith('CHENAB VALLEY —'), 'Leading dateline must be stripped');
+    assert.ok(formatted.startsWith('Opposition leader Rahul Gandhi'), 'Story text must begin cleanly');
+
+    const pinContent = '📍 SRINAGAR — High Court rejects plea in civic corruption probe.';
+    const pinFormatted = formatSocialStoryContent(pinContent, null, 500, true);
+    assert.ok(!pinFormatted.startsWith('📍 SRINAGAR —'), 'Leading pin dateline must be stripped');
+    assert.ok(pinFormatted.startsWith('High Court rejects plea'), 'Story text must begin cleanly');
   });
 
   it('fails fast on empty Facebook credentials in test connection', async () => {

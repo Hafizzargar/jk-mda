@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
 import { DEFAULT_FACEBOOK_HASHTAGS } from './constants';
+import { resolveEditorialScopeAndDateline } from './dateline-helper';
 
 export { DEFAULT_FACEBOOK_HASHTAGS };
 
@@ -30,7 +31,7 @@ export async function getFacebookSettings(supabase: SupabaseClient): Promise<Fac
     access_token: process.env.FACEBOOK_PAGE_ACCESS_TOKEN || '',
     auto_post_enabled: process.env.FACEBOOK_AUTO_POST === 'true',
     default_hashtags: DEFAULT_FACEBOOK_HASHTAGS,
-    include_link_in_post: true,
+    include_link_in_post: false,
     last_tested_at: null,
     page_name: null,
   };
@@ -213,24 +214,29 @@ export async function postArticleToFacebook(
   // Generate KJCPL Branded News Card Image (with Headline, Branding & Urgency Theme stamped on image)
   const cardImageUrl = await getOrUploadSocialCard(supabase, article);
 
-  // Format dateline and full journalistic body content for post message
-  const dateline = article.district
-    ? `📍 ${article.district.toUpperCase()} — KJCPL Ground Desk`
-    : '📍 KASHMIR — KJCPL Newsroom';
-  const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1500);
+  // Format scope-aware dateline, hashtags, and clean journalistic body content
+  const editorial = resolveEditorialScopeAndDateline({
+    title: article.title,
+    category: article.category,
+    district: article.district,
+    content: article.content,
+    customHashtags: config.default_hashtags,
+  });
+
+  const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1500, true);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
   const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
 
   const messageParts = [
     `🚨 ${article.title.trim()}`,
     ``,
-    dateline,
+    editorial.dateline,
     ``,
     storyBody,
     ``,
     config.include_link_in_post ? `📖 Read full verified dispatch on KJCPL broadsheet:\n🔗 ${articleUrl}` : '',
     ``,
-    config.default_hashtags || DEFAULT_FACEBOOK_HASHTAGS,
+    editorial.hashtags,
   ].filter(Boolean).join('\n');
 
   try {

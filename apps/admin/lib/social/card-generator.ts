@@ -1,6 +1,7 @@
 import React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
+import { resolveEditorialScopeAndDateline, LEADING_DATELINE_REGEX } from './dateline-helper';
 
 export type NewsCardTemplateType = 'warning' | 'breaking' | 'civic' | 'standard';
 
@@ -111,7 +112,8 @@ export function detectNewsCardTemplate(title: string, category?: string | null):
 export function formatSocialStoryContent(
   content?: string | null,
   excerpt?: string | null,
-  maxChars = 1200
+  maxChars = 1200,
+  stripLeadingDateline = false
 ): string {
   let raw =
     content && content.trim().length > (excerpt?.trim().length || 0)
@@ -136,6 +138,12 @@ export function formatSocialStoryContent(
     .replace(/\r\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+
+  // Strip any legacy or hallucinated leading dateline (e.g. "CHENAB VALLEY — ", "SRINAGAR — ")
+  // when requested for social broadcasting
+  if (stripLeadingDateline) {
+    clean = clean.replace(LEADING_DATELINE_REGEX, '').trim();
+  }
 
   if (clean.length <= maxChars) {
     return clean;
@@ -419,9 +427,15 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     district,
     id: options.articleId || undefined,
   });
+  const editorial = resolveEditorialScopeAndDateline({
+    title: cleanTitle,
+    category,
+    district,
+  });
+
   const dateline = formatDateline(date);
-  const categoryLabel = (category || 'Special Report').trim().toUpperCase();
-  const districtLabel = district ? district.trim().toUpperCase() : null;
+  const categoryLabel = (category || (editorial.scope === 'International' ? 'International' : editorial.scope === 'National' ? 'National' : 'Special Report')).trim().toUpperCase();
+  const districtLabel = editorial.cardDistrict;
 
   const resolvedTemplate: NewsCardTemplateType =
     !templateType || templateType === 'auto'
@@ -429,6 +443,9 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
       : templateType;
 
   const theme = getTemplateTheme(resolvedTemplate, cleanTitle, colorTheme);
+  if (editorial.scope === 'International' || editorial.scope === 'National') {
+    theme.tagline = editorial.cardTagline;
+  }
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
   const activeLogo = logoUrl || `${siteUrl}/kjcpl-emblem.png`;
@@ -837,7 +854,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
           textTransform: 'uppercase',
         },
       },
-      `${cleanDomain} • Jammu & Kashmir News Network`
+      `${cleanDomain} • ${editorial.scope === 'International' ? 'Global News Network' : editorial.scope === 'National' ? 'National News Network' : 'Jammu & Kashmir News Network'}`
     )
   );
 

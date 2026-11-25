@@ -58,7 +58,31 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     ],
   },
 
-  // 3. Security / Militancy / Police / Encounter / Exfiltrated / Trained / Law
+  // 3. International Geopolitics / Diplomacy / Foreign Affairs / Global Wire / Middle East / Conflict
+  {
+    domain: 'international_geopolitics',
+    keywords: /\b(international|israel|gaza|palestine|hamas|middle east|russia|ukraine|putin|zelenskyy|biden|trump|white house|pentagon|united nations|un security council|diplomacy|foreign affairs|geopolitics|iran|tehran|china|beijing|taiwan|global wire)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+        label: 'Global Diplomatic Assembly & World Broadsheet',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&w=1200&q=80',
+        label: 'International Governance & Treaty Summit',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
+        label: 'Global Network & Satellite Geopolitics',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
+        label: 'World Financial & Diplomatic Secretariat',
+      },
+    ],
+  },
+
+  // 4. Security / Militancy / Police / Encounter / Exfiltrated / Trained / Law
   {
     domain: 'security',
     keywords: /\b(militancy|militant|militants|exfiltrated|trained|police|fir|arrest|arrested|crime|investigation|encounter|security forces|cops|checkpoint|dsp|sp|nia|cbi|manhunt|terrorist|terrorists|seized|arms|ammunition|patrol)\b/i,
