@@ -13,6 +13,7 @@ import {
 import { runAutomaticAiChecks } from './ai-checks';
 import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy-options';
 import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthesizer';
+import { generateSlug } from './gemini-drafter';
 
 export interface NewsIntelItem {
   id?: string;
@@ -721,7 +722,9 @@ export async function processDueAiDrafts(
           });
         }
 
-        const cleanSlug = `${headline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
+        const rawSlugBase = generateSlug(headline);
+        const randomSuffix = Date.now().toString(36).slice(-4).toLowerCase().replace(/[^a-z0-9]/g, 'x');
+        const cleanSlug = `${rawSlugBase}-${randomSuffix}`.replace(/-+/g, '-').replace(/^-|-$/g, '');
         const nowIso = new Date().toISOString();
 
         // Resolve optional category_id
@@ -780,13 +783,17 @@ export async function processDueAiDrafts(
 
         if (liveArticle) {
           // Version history
-          await sb.from('article_versions').insert({
-            article_id: liveArticle.id,
-            version_number: 1,
-            title: headline.slice(0, 250),
-            excerpt: summary.slice(0, 400),
-            content: summary,
-          }).catch(() => null);
+          try {
+            await sb.from('article_versions').insert({
+              article_id: liveArticle.id,
+              version_number: 1,
+              title: headline.slice(0, 250),
+              excerpt: summary.slice(0, 400),
+              content: summary,
+            });
+          } catch {
+            // non-fatal version history insertion
+          }
 
           // Update AI draft status to approved
           await sb
