@@ -263,7 +263,7 @@ export async function postArticleToFacebook(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: messageParts,
-          link: articleUrl,
+          link: siteUrl,
           access_token: effectiveToken,
         }),
         signal: AbortSignal.timeout(15000),
