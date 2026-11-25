@@ -35,25 +35,57 @@ export interface NewsIntelItem {
 }
 
 export const OFFICIAL_NEWS_FEEDS = [
-  // --- Priority 1: Leading Jammu & Kashmir Regional Platforms ---
-  { name: 'Greater Kashmir', url: 'https://www.greaterkashmir.com/feed/' },
+  // --- Priority 1A: Chenab Valley Ground Bureau (Doda, Kishtwar, Ramban, Bhaderwah, Banihal) ---
+  { name: 'The Chenab Times (Rural Ground Bureau)', url: 'https://thechenabtimes.com/feed/' },
+  {
+    name: 'Chenab Valley Ground & Social Wire',
+    url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Chenab+Times%22)+(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Thathri+OR+Assar)+(issue+OR+accident+OR+power+OR+road+OR+water+OR+hospital+OR+protest+OR+news)&hl=en-IN&gl=IN&ceid=IN:en',
+  },
+  {
+    name: 'Chenab Valley Civic & District Administration Wire',
+    url: 'https://news.google.com/rss/search?q=(Doda+OR+Kishtwar+OR+Ramban+OR+Bhaderwah+OR+Banihal)+(NH244+OR+NH44+OR+DC+OR+administration+OR+landslide+OR+weather+OR+traffic+OR+snow)&hl=en-IN&gl=IN&ceid=IN:en',
+  },
+
+  // --- Priority 1B: Pir Panjal & Border Corridors (Rajouri, Poonch, Mendhar, Surankote) ---
+  {
+    name: 'Pir Panjal Ground & Social Wire (Rajouri & Poonch)',
+    url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Early+Times%22)+(Rajouri+OR+Poonch+OR+Mendhar+OR+Surankote+OR+Thanamandi+OR+Nowshera)+(issue+OR+accident+OR+border+OR+road+OR+power+OR+hospital+OR+protest+OR+news)&hl=en-IN&gl=IN&ceid=IN:en',
+  },
+  {
+    name: 'Pir Panjal Civic & Mughal Road Wire',
+    url: 'https://news.google.com/rss/search?q=(Poonch+OR+Rajouri+OR+Surankote+OR+Mendhar)+(%22Mughal+Road%22+OR+DC+OR+administration+OR+weather+OR+traffic+OR+hospital)&hl=en-IN&gl=IN&ceid=IN:en',
+  },
+
+  // --- Priority 1C: Leh & Ladakh Frontier Desk (Leh & Kargil) ---
+  {
+    name: 'Leh & Ladakh Ground & Social Wire (Leh & Kargil)',
+    url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Reach+Ladakh%22+OR+%22Voice+of+Ladakh%22)+(Leh+OR+Kargil+OR+Ladakh)+(issue+OR+snow+OR+zojila+OR+pass+OR+cold+OR+water+OR+protest+OR+LAHDC)&hl=en-IN&gl=IN&ceid=IN:en',
+  },
+  {
+    name: 'Leh & Kargil Frontier Administration Watch',
+    url: 'https://news.google.com/rss/search?q=(Leh+OR+Kargil+OR+Ladakh+OR+Zojila+OR+Drass)+(LAHDC+OR+administration+OR+highway+OR+weather+OR+status)&hl=en-IN&gl=IN&ceid=IN:en',
+  },
+
+  // --- Priority 1D: Rural J&K Administration & Civic Aggregators ---
+  {
+    name: 'Cross Town News (Rural Administration & Civic)',
+    url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+(Doda+OR+Kishtwar+OR+Ramban+OR+Poonch+OR+Rajouri+OR+Leh+OR+Kargil)&hl=en-IN&gl=IN&ceid=IN:en',
+  },
+
+  // --- Priority 2: Leading Jammu & Kashmir Regional Platforms ---
   { name: 'Daily Excelsior', url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name: 'Greater Kashmir', url: 'https://www.greaterkashmir.com/feed/' },
   { name: 'Kashmir Observer', url: 'https://kashmirobserver.net/feed/' },
   { name: 'Kashmir Life', url: 'https://kashmirlife.net/feed/' },
   { name: 'Rising Kashmir', url: 'https://risingkashmir.com/feed/' },
 
-  // --- Priority 1B: Rural J&K Ground & Facebook Wires ---
-  { name: 'The Chenab Times (Rural Ground Bureau)', url: 'https://thechenabtimes.com/feed/' },
-  { name: 'Rural J&K Facebook Wire', url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+%22Chenab+Times%22)+(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Rajouri+OR+Poonch)&hl=en-IN&gl=IN&ceid=IN:en' },
-  { name: 'Cross Town News (Rural Administration & Civic)', url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+(Doda+OR+Kishtwar+OR+Ramban+OR+Poonch+OR+Rajouri)&hl=en-IN&gl=IN&ceid=IN:en' },
-
-  // --- Priority 2: Official Regional & National Desks ---
+  // --- Priority 3: Official Regional & National Desks ---
   { name: 'AIR News Regional', url: 'https://www.newsonair.gov.in/feed/' },
   { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2' },
   { name: 'DD News National', url: 'https://ddnews.gov.in/en/feed/' },
   { name: 'The Hindu National', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
 
-  // --- Priority 3: International & Global Desks ---
+  // --- Priority 4: International & Global Desks ---
   { name: 'Al Jazeera International', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
   { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
   { name: 'South China Morning Post', url: 'https://www.scmp.com/rss/feed/' },
@@ -441,7 +473,8 @@ CRITICAL EDITORIAL RULES:
      * Srinagar / Kashmir: "SRINAGAR — ..."
      * Anantnag / South Kashmir: "ANANTNAG — ..."
      * Baramulla / North Kashmir: "BARAMULLA — ..."
-     * Doda / Kishtwar / Chenab: "DODA — ..." or "KISHTWAR — ..."
+     * Doda / Kishtwar / Ramban / Chenab: "DODA — ..." or "KISHTWAR — ..." or "RAMBAN — ..."
+     * Rajouri / Poonch / Pir Panjal: "RAJOURI — ..." or "POONCH — ..."
      * Jammu / Plains: "JAMMU — ..."
      * Ladakh: "LEH — ..." or "KARGIL — ..."
      * National / India: "NEW DELHI — ..."

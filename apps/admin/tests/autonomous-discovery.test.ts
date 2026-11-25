@@ -37,9 +37,9 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
 
     const chenab = KJIN_REGIONAL_TARGETS.find((t) => t.id === 'chenab_valley');
     assert.ok(chenab);
-    assert.strictEqual(chenab.min, 3, 'Chenab Valley min must be 3');
+    assert.strictEqual(chenab.min, 4, 'Chenab Valley min must be 4');
     assert.strictEqual(chenab.max, 6, 'Chenab Valley max must be 6');
-    assert.strictEqual(chenab.weight, 3, 'Chenab Valley must have highest weight (3)');
+    assert.strictEqual(chenab.weight, 4, 'Chenab Valley must have highest weight (4)');
     assert.deepStrictEqual(chenab.districts, ['doda', 'kishtwar', 'ramban']);
 
     const jammu = KJIN_REGIONAL_TARGETS.find((t) => t.id === 'jammu');
@@ -61,7 +61,7 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
     const pirPanjal = KJIN_REGIONAL_TARGETS.find((t) => t.id === 'pir_panjal');
     assert.ok(pirPanjal);
     assert.strictEqual(pirPanjal.min, 2, 'Pir Panjal min must be 2');
-    assert.strictEqual(pirPanjal.max, 3, 'Pir Panjal max must be 3');
+    assert.strictEqual(pirPanjal.max, 4, 'Pir Panjal max must be 4');
     assert.deepStrictEqual(pirPanjal.districts, ['poonch', 'rajouri']);
 
     const national = KJIN_REGIONAL_TARGETS.find((t) => t.id === 'national');
@@ -74,17 +74,17 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
     assert.strictEqual(international.min, 4, 'International min must be 4');
     assert.strictEqual(international.max, 5, 'International max must be 5');
 
-    // Aggregate totals: Min = 17, Max = 32
+    // Aggregate totals: Min = 18, Max = 33
     const totalMin = KJIN_REGIONAL_TARGETS.reduce((sum, t) => sum + t.min, 0);
     const totalMax = KJIN_REGIONAL_TARGETS.reduce((sum, t) => sum + t.max, 0);
-    assert.strictEqual(totalMin, 17, 'Total minimum daily stories must be 17');
-    assert.strictEqual(totalMax, 32, 'Total maximum daily stories must be 32');
+    assert.strictEqual(totalMin, 18, 'Total minimum daily stories must be 18');
+    assert.strictEqual(totalMax, 33, 'Total maximum daily stories must be 33');
 
-    // Regional minimum = 11 (64.7% ~ 65% of total min)
+    // Regional minimum = 12 (66.7% of total min)
     const regionalMin = KJIN_REGIONAL_TARGETS.filter((t) => t.isRegional).reduce((sum, t) => sum + t.min, 0);
-    assert.strictEqual(regionalMin, 11, 'Regional minimum must be 11 stories');
+    assert.strictEqual(regionalMin, 12, 'Regional minimum must be 12 stories');
     const regionalShare = Math.round((regionalMin / totalMin) * 100);
-    assert.strictEqual(regionalShare, 65, 'Regional coverage must account for approx 65% of minimum daily news target');
+    assert.strictEqual(regionalShare, 67, 'Regional coverage must account for approx 67% of minimum daily news target');
   });
 
   it('correctly classifies articles into distinct regional beats', () => {
@@ -272,10 +272,10 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
       assert.strictEqual(region.isMaxReached, false, `${region.name} isMaxReached must be false on new day`);
     }
 
-    // Next beat selection: International has the largest deficit (4), so it is selected first
+    // Next beat selection: Chenab Valley has highest deficit (4) and highest weight (4), so it is selected first
     const nextBeat = selectNextPrioritizedBeat(day2Stats);
     assert.ok(nextBeat);
-    assert.strictEqual(nextBeat.id, 'international', 'International must be selected first due to highest initial deficit (4)');
+    assert.strictEqual(nextBeat.id, 'chenab_valley', 'Chenab Valley must be selected first due to highest initial deficit (4) and weight (4)');
 
     // 2. Now simulate discovering 1 article on Day 2 in Chenab Valley
     const todayArticle = {
@@ -292,7 +292,7 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
     assert.strictEqual(updatedStats.totalDiscoveredToday, 1, 'Today discovered count must now be 1');
     const chenabRegion = updatedStats.regions.find((r) => r.id === 'chenab_valley');
     assert.strictEqual(chenabRegion?.current, 1, 'Chenab Valley count must increment to 1');
-    assert.strictEqual(chenabRegion?.deficit, 2, 'Chenab Valley deficit must drop from 3 to 2');
+    assert.strictEqual(chenabRegion?.deficit, 3, 'Chenab Valley deficit must drop from 4 to 3');
   });
 
   it('enforces district-level metadata, search queries, and default quotas for Chenab Valley', () => {

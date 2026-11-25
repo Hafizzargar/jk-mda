@@ -193,6 +193,14 @@ export function normalizeSourceName(
     return 'KJCPL Chenab Valley Desk';
   }
 
+  if (name.includes('pir panjal') || dist.includes('poonch') || dist.includes('rajouri')) {
+    return 'KJCPL Pir Panjal Desk';
+  }
+
+  if (name.includes('ladakh') || name.includes('leh') || name.includes('kargil') || dist.includes('leh') || dist.includes('kargil')) {
+    return 'KJCPL Ladakh Frontier Desk';
+  }
+
   if (name.includes('excelsior') || name.includes('cross town') || dist.includes('jammu') || dist.includes('kathua') || dist.includes('udhampur') || dist.includes('samba')) {
     return 'KJCPL Jammu Desk';
   }
