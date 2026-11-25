@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
     const { data: article, error: artError } = await authorization.service
       .from('articles')
-      .select('id, title, slug, excerpt, image_url, district, category, status')
+      .select('id, title, slug, excerpt, featured_image_url, district, category, status')
       .eq('id', articleId)
       .maybeSingle();
 
@@ -35,7 +35,10 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Article not found.' }, { status: 404 });
     }
 
-    const postResult = await postArticleToInstagram(authorization.service, article);
+    const postResult = await postArticleToInstagram(authorization.service, {
+      ...article,
+      image_url: article.featured_image_url,
+    });
 
     if (postResult.success) {
       await authorization.service.from('audit_logs').insert({

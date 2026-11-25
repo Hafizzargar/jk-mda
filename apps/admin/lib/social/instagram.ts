@@ -20,6 +20,38 @@ export interface InstagramPostResult {
 export const DEFAULT_INSTAGRAM_HASHTAGS =
   '#JammuKashmir #ChenabValley #PirPanjal #KashmirNews #BreakingNews #KJCPL #GroundReport';
 
+export function resolvePublicImageUrl(rawUrl?: string | null): string {
+  const fallback = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200&q=80';
+  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return fallback;
+  }
+  let url = rawUrl.trim();
+
+  // Relative path -> prefix with public site domain
+  if (url.startsWith('/')) {
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+    url = `${siteUrl}${url}`;
+  }
+
+  // Localhost / 127.0.0.1 -> Meta servers cannot reach local ports, map to public site or fallback
+  if (url.includes('localhost') || url.includes('127.0.0.1')) {
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+    try {
+      const parsed = new URL(url);
+      url = `${siteUrl}${parsed.pathname}${parsed.search}`;
+    } catch {
+      url = fallback;
+    }
+  }
+
+  // Meta Graph API requires HTTPS
+  if (url.startsWith('http://')) {
+    url = url.replace('http://', 'https://');
+  }
+
+  return url;
+}
+
 export async function getInstagramSettings(supabase: SupabaseClient): Promise<InstagramSettings> {
   let settings: InstagramSettings = {
     account_id: process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID || '',
@@ -118,7 +150,7 @@ export async function postArticleToInstagram(
   }
 
   // Instagram Content Publishing requires a public HTTPS image URL
-  const imageUrl = article.image_url || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200&q=80';
+  const imageUrl = resolvePublicImageUrl(article.image_url);
 
   // Construct engaging, compliant Instagram caption
   const dateline = article.district ? `${article.district.toUpperCase()} — ` : '';

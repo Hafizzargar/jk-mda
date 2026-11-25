@@ -7,6 +7,7 @@ import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { getOrderedKeyCascade, markKeySuccess, markKeyCooldown } from '@/lib/newsroom/gemini-keys';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
 import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
+import { getFacebookSettings, postArticleToFacebook } from '@/lib/social/facebook';
 import {
   sanitizeHeadline,
   stripExternalSourcesFromText,
@@ -1404,7 +1405,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         })
         .eq('id', draftId);
 
-      // Trigger Instagram auto-post asynchronously in background if enabled
+      // Trigger Social Media (Instagram & Facebook) auto-post asynchronously in background if enabled
       getInstagramSettings(service)
         .then((igConfig) => {
           if (igConfig.auto_post_enabled && igConfig.account_id && igConfig.access_token) {
@@ -1420,6 +1421,22 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           }
         })
         .catch((igErr) => console.warn('[Auto-Post Instagram from Draft] Non-blocking warning:', igErr?.message));
+
+      getFacebookSettings(service)
+        .then((fbConfig) => {
+          if (fbConfig.auto_post_enabled && fbConfig.page_id && fbConfig.access_token) {
+            return postArticleToFacebook(service, {
+              id: newArticle.id,
+              title: finalTitle,
+              slug,
+              excerpt: finalSummary,
+              image_url: newArticle.image_url,
+              district: districtVal ? String(districtVal) : null,
+              category: canonicalCat.name,
+            });
+          }
+        })
+        .catch((fbErr) => console.warn('[Auto-Post Facebook from Draft] Non-blocking warning:', fbErr?.message));
 
       // 7. Audit log
       await service.from('audit_logs').insert({

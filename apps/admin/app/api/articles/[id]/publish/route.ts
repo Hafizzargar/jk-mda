@@ -1,6 +1,7 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization, requireRecentAuthentication } from '@/lib/employee-server';
 import { UUID_PATTERN } from '@/lib/article-validation';
 import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
+import { getFacebookSettings, postArticleToFacebook } from '@/lib/social/facebook';
 
 export async function POST(
   request: Request,
@@ -122,7 +123,7 @@ export async function POST(
       });
     }
 
-    // Trigger Instagram auto-post asynchronously in background if enabled
+    // Trigger Social Media (Instagram & Facebook) auto-post asynchronously in background if enabled
     if (data && !error) {
       getInstagramSettings(service)
         .then((igConfig) => {
@@ -131,6 +132,14 @@ export async function POST(
           }
         })
         .catch((igErr) => console.warn('[Auto-Post Instagram] Non-blocking warning:', igErr?.message));
+
+      getFacebookSettings(service)
+        .then((fbConfig) => {
+          if (fbConfig.auto_post_enabled && fbConfig.page_id && fbConfig.access_token) {
+            return postArticleToFacebook(service, data as any);
+          }
+        })
+        .catch((fbErr) => console.warn('[Auto-Post Facebook] Non-blocking warning:', fbErr?.message));
     }
 
     return new Response(JSON.stringify(data), {

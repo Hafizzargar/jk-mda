@@ -190,6 +190,16 @@ export function Sidebar({
           ),
         },
         {
+          name: 'Facebook Broadcast',
+          href: '/settings/facebook',
+          roles: ['owner', 'superadmin', 'admin'],
+          icon: (
+            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+            </svg>
+          ),
+        },
+        {
           name: 'Footer and legal',
           href: '/settings/footer',
           roles: ['owner', 'superadmin', 'admin'],

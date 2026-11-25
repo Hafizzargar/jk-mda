@@ -1,0 +1,492 @@
+'use client';
+
+import { useEffect, useState, FormEvent } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/Button';
+import { toast } from '@/components/Toast';
+import { DEFAULT_FACEBOOK_HASHTAGS } from '@/lib/social/facebook';
+
+interface FacebookFormState {
+  page_id: string;
+  access_token: string;
+  auto_post_enabled: boolean;
+  default_hashtags: string;
+  include_link_in_post: boolean;
+  has_token?: boolean;
+  masked_token?: string;
+  page_name?: string | null;
+  last_tested_at?: string | null;
+}
+
+export default function FacebookSettingsPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [showToken, setShowToken] = useState(false);
+  const [connectedPage, setConnectedPage] = useState<{
+    id?: string;
+    name?: string;
+    category?: string;
+    picture_url?: string;
+    followers_count?: number;
+  } | null>(null);
+
+  const [form, setForm] = useState<FacebookFormState>({
+    page_id: '',
+    access_token: '',
+    auto_post_enabled: false,
+    default_hashtags: DEFAULT_FACEBOOK_HASHTAGS,
+    include_link_in_post: true,
+  });
+
+  useEffect(() => {
+    async function loadSettings() {
+      try {
+        setLoading(true);
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session) {
+          router.push('/login');
+          return;
+        }
+
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role_key')
+          .eq('id', sessionData.session.user.id)
+          .single();
+
+        const role = profile?.role_key || '';
+        if (!['owner', 'superadmin', 'admin'].includes(role)) {
+          router.push('/');
+          return;
+        }
+
+        const token = sessionData.session.access_token;
+        const res = await fetch('/api/settings/facebook', {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          if (json.settings) {
+            setForm({
+              page_id: json.settings.page_id || '',
+              access_token: json.settings.masked_token || '',
+              auto_post_enabled: Boolean(json.settings.auto_post_enabled),
+              default_hashtags: json.settings.default_hashtags || DEFAULT_FACEBOOK_HASHTAGS,
+              include_link_in_post: json.settings.include_link_in_post !== false,
+              has_token: json.settings.has_token,
+              masked_token: json.settings.masked_token,
+              page_name: json.settings.page_name,
+              last_tested_at: json.settings.last_tested_at,
+            });
+
+            if (json.settings.page_name) {
+              setConnectedPage({
+                name: json.settings.page_name,
+              });
+            }
+          }
+        }
+      } catch (err: any) {
+        toast.error('Failed to load Facebook configuration.');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadSettings();
+  }, [router]);
+
+  const handleTestConnection = async () => {
+    const pageIdToTest = form.page_id.trim();
+    const tokenToTest = form.access_token.includes('••••') ? '' : form.access_token.trim();
+
+    if (!pageIdToTest) {
+      toast.error('Please enter a Facebook Page ID to test.');
+      return;
+    }
+
+    if (!tokenToTest && !form.has_token) {
+      toast.error('Please enter a Page Access Token to test.');
+      return;
+    }
+
+    try {
+      setTesting(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+
+      const res = await fetch('/api/settings/facebook/test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          page_id: pageIdToTest,
+          access_token: tokenToTest || undefined,
+        }),
+      });
+
+      const json = await res.json();
+
+      if (res.ok && json.success) {
+        setConnectedPage(json.page);
+        setForm((prev) => ({
+          ...prev,
+          page_name: json.page.name,
+          last_tested_at: new Date().toISOString(),
+        }));
+        toast.success(`Successfully connected to Facebook Page "${json.page.name}"!`);
+      } else {
+        toast.error(json.error || 'Failed to authenticate with Facebook Page API.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Network error while testing Facebook connection.');
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+
+    if (!form.page_id.trim()) {
+      toast.error('Facebook Page ID is required.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+
+      const payload = {
+        page_id: form.page_id.trim(),
+        access_token: form.access_token.includes('••••') ? undefined : form.access_token.trim(),
+        auto_post_enabled: form.auto_post_enabled,
+        default_hashtags: form.default_hashtags.trim(),
+        include_link_in_post: form.include_link_in_post,
+        page_name: form.page_name,
+        last_tested_at: form.last_tested_at,
+      };
+
+      const res = await fetch('/api/settings/facebook', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json();
+
+      if (res.ok && json.success) {
+        toast.success('Facebook broadcast settings saved successfully.');
+        if (json.settings?.masked_token) {
+          setForm((prev) => ({
+            ...prev,
+            access_token: json.settings.masked_token,
+            masked_token: json.settings.masked_token,
+            has_token: true,
+          }));
+        }
+      } else {
+        toast.error(json.error || 'Failed to save Facebook settings.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Error saving settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-700 border-t-blue-500" />
+          <p className="text-xs text-slate-400 font-mono">Loading Facebook integration...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const isConfigured = Boolean(form.page_id && form.has_token);
+
+  return (
+    <div className="max-w-4xl space-y-6 pb-12">
+      {/* Top Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-2xl">🔵</span>
+            <h1 className="text-xl font-bold text-white tracking-tight">
+              Facebook Page Auto-Publishing (Direction 2)
+            </h1>
+            <span className="rounded-full bg-blue-500/20 border border-blue-500/30 px-2.5 py-0.5 text-[10px] font-bold text-blue-300 font-mono uppercase">
+              Website ➔ Facebook Page
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            Automatically publish news articles with featured photos, datelines, and live broadsheet links onto your Facebook Page.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Link
+            href="/settings/instagram"
+            className="text-xs text-pink-400 hover:text-pink-300 flex items-center gap-1 transition"
+          >
+            <span>📸 Instagram Broadcast</span>
+          </Link>
+          <span className="text-slate-600">•</span>
+          <Link
+            href="/articles"
+            className="text-xs text-slate-400 hover:text-white flex items-center gap-1 transition"
+          >
+            <span>← Back to Articles</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Connection Status Hero Banner */}
+      <div className={`rounded-2xl p-5 border transition-all ${
+        isConfigured
+          ? 'bg-gradient-to-r from-blue-950/40 via-slate-900/60 to-indigo-950/30 border-blue-800/40'
+          : 'bg-slate-900/40 border-slate-800'
+      }`}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="h-12 w-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-950/50">
+              <svg className="h-6 w-6 fill-current" viewBox="0 0 24 24">
+                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+              </svg>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-white">
+                  {connectedPage?.name ? `Page: "${connectedPage.name}"` : 'Facebook Page Integration'}
+                </h2>
+                {isConfigured ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    CONNECTED
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30">
+                    NOT CONFIGURED
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-slate-400 font-mono">
+                {form.page_id ? `Page ID: ${form.page_id}` : 'No Page ID specified'}
+                {form.last_tested_at && (
+                  <span className="text-slate-500 ml-2">
+                    (Verified {new Date(form.last_tested_at).toLocaleDateString()})
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleTestConnection}
+              disabled={testing || !form.page_id}
+              className="text-xs font-semibold cursor-pointer border-slate-700 hover:border-slate-600"
+            >
+              {testing ? 'Verifying with Meta...' : '⚡ Test Connection'}
+            </Button>
+          </div>
+        </div>
+
+        {connectedPage && (
+          <div className="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div className="rounded-xl bg-slate-900/60 p-2.5 border border-slate-800">
+              <span className="text-slate-500 text-[10px] block">Page Name</span>
+              <span className="font-bold text-white">{connectedPage.name || 'Unknown'}</span>
+            </div>
+            <div className="rounded-xl bg-slate-900/60 p-2.5 border border-slate-800">
+              <span className="text-slate-500 text-[10px] block">Category</span>
+              <span className="font-bold text-cyan-400">{connectedPage.category || 'News & Media'}</span>
+            </div>
+            <div className="rounded-xl bg-slate-900/60 p-2.5 border border-slate-800">
+              <span className="text-slate-500 text-[10px] block">Followers / Audience</span>
+              <span className="font-bold text-blue-400 font-mono">
+                {connectedPage.followers_count !== undefined ? connectedPage.followers_count.toLocaleString() : 'Active'}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Main Settings Form */}
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <span>🔑</span>
+              <span>Facebook Page Meta Graph Credentials</span>
+            </h3>
+            <span className="text-[11px] text-slate-500">Stored safely in encrypted site_settings</span>
+          </div>
+
+          {/* Facebook Page ID */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+              Facebook Page ID <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.page_id}
+              onChange={(e) => setForm({ ...form, page_id: e.target.value })}
+              placeholder="e.g. 109823487123908"
+              className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-white font-mono placeholder-slate-600 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              required
+            />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Found under your Facebook Page &quot;About&quot; ➔ &quot;Page Transparency&quot; or directly from your Meta Graph API Explorer.
+            </p>
+          </div>
+
+          {/* Facebook Page Access Token */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold text-slate-200">
+                Page Access Token (EAAG...) <span className="text-rose-400">*</span>
+              </label>
+              {form.has_token && (
+                <button
+                  type="button"
+                  onClick={() => setShowToken(!showToken)}
+                  className="text-[11px] text-blue-400 hover:text-blue-300 cursor-pointer"
+                >
+                  {showToken ? 'Hide' : 'Change Token'}
+                </button>
+              )}
+            </div>
+            <input
+              type={showToken || !form.has_token ? 'text' : 'password'}
+              value={form.access_token}
+              onChange={(e) => setForm({ ...form, access_token: e.target.value })}
+              placeholder={form.has_token ? '••••••••••••••••••••••••••••' : 'EAAG... (Page Access Token)'}
+              className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-white font-mono placeholder-slate-600 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              required={!form.has_token}
+            />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Must include <code className="text-cyan-400">pages_manage_posts</code> and <code className="text-cyan-400">pages_read_engagement</code> permissions. For permanent 24/7 auto-posting, use a <strong>Page Access Token</strong> generated from a long-lived user token.
+            </p>
+          </div>
+        </div>
+
+        {/* Broadcast Automation Preferences */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
+          <div className="border-b border-slate-800 pb-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <span>⚙️</span>
+              <span>Publishing Rules &amp; Formatting</span>
+            </h3>
+          </div>
+
+          {/* Auto-Post Toggle */}
+          <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-800 bg-slate-950/60">
+            <div>
+              <span className="text-xs font-bold text-white block">Auto-Publish On Article Release</span>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Automatically post to your Facebook Page whenever an editor clicks <strong>Publish</strong> or when an AI draft is auto-approved.
+              </p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+              <input
+                type="checkbox"
+                checked={form.auto_post_enabled}
+                onChange={(e) => setForm({ ...form, auto_post_enabled: e.target.checked })}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+            </label>
+          </div>
+
+          {/* Include Link Toggle */}
+          <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-800 bg-slate-950/60">
+            <div>
+              <span className="text-xs font-bold text-white block">Include Broadsheet Link in Post</span>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Appends the full canonical link (<code className="text-cyan-400">https://kjcpl.com/articles/slug</code>) to the bottom of the post for referral traffic.
+              </p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+              <input
+                type="checkbox"
+                checked={form.include_link_in_post}
+                onChange={(e) => setForm({ ...form, include_link_in_post: e.target.checked })}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+            </label>
+          </div>
+
+          {/* Default Hashtags */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+              Default Regional &amp; Topic Hashtags
+            </label>
+            <textarea
+              rows={2}
+              value={form.default_hashtags}
+              onChange={(e) => setForm({ ...form, default_hashtags: e.target.value })}
+              className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white font-mono placeholder-slate-600 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            <p className="mt-1 text-[11px] text-slate-500">
+              Appended to each Facebook post automatically.
+            </p>
+          </div>
+        </div>
+
+        {/* Submit Actions */}
+        <div className="flex items-center justify-end gap-3 pt-2">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={saving}
+            className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-lg shadow-blue-950/40 cursor-pointer"
+          >
+            {saving ? 'Saving...' : 'Save Facebook Settings'}
+          </Button>
+        </div>
+      </form>
+
+      {/* Guide Card */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 space-y-3 text-xs text-slate-400">
+        <h4 className="font-bold text-white flex items-center gap-2 text-sm">
+          <span>📖</span>
+          <span>How to get your Facebook Page Access Token</span>
+        </h4>
+        <ol className="list-decimal list-inside space-y-1.5 pl-1 text-[12px] leading-relaxed">
+          <li>
+            Visit <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer" className="text-cyan-400 underline">Meta Graph API Explorer</a>.
+          </li>
+          <li>
+            Under <strong>Permissions</strong>, add <code className="text-cyan-300 bg-slate-950 px-1 py-0.5 rounded">pages_manage_posts</code> and <code className="text-cyan-300 bg-slate-950 px-1 py-0.5 rounded">pages_read_engagement</code>.
+          </li>
+          <li>
+            In the <strong>User or Page</strong> dropdown, choose your Facebook Page (e.g. <em>KJCPL News</em>). The token generated in the field is your <strong>Page Access Token</strong>.
+          </li>
+          <li>
+            Paste the Page ID and Token above, click <strong>⚡ Test Connection</strong> to verify, and save.
+          </li>
+        </ol>
+      </div>
+    </div>
+  );
+}

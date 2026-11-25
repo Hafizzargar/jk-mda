@@ -542,6 +542,35 @@ function ArticlesPageContent() {
   };
 
   const [isSharingInstagram, setIsSharingInstagram] = useState<string | null>(null);
+  const [isSharingFacebook, setIsSharingFacebook] = useState<string | null>(null);
+
+  const handleShareToFacebook = async (article: Article) => {
+    try {
+      setIsSharingFacebook(article.id);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+
+      const res = await fetch('/api/social/facebook/publish', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ articleId: article.id }),
+      });
+
+      const json = await res.json();
+      if (res.ok && json.success) {
+        toast.success(`Broadcasted to Facebook Page successfully! (Post ID: ${json.postId})`);
+      } else {
+        toast.error(json.error || 'Failed to broadcast to Facebook. Check Settings ➔ Facebook Broadcast.');
+      }
+    } catch (err: any) {
+      toast.error('Error broadcasting article to Facebook.');
+    } finally {
+      setIsSharingFacebook(null);
+    }
+  };
 
   const handleShareToInstagram = async (article: Article) => {
     try {
@@ -854,6 +883,25 @@ function ArticlesPageContent() {
               </button>
             ) : null}
 
+            {/* Broadcast to Facebook */}
+            {article.status === 'published' && (
+              <button
+                type="button"
+                onClick={() => handleShareToFacebook(article)}
+                disabled={isSharingFacebook === article.id}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600 shadow-2xs hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 dark:border-blue-900/50 dark:bg-slate-800 dark:text-blue-400 dark:hover:bg-slate-700 transition cursor-pointer"
+                title="Broadcast to Facebook Page"
+              >
+                {isSharingFacebook === article.id ? (
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+                ) : (
+                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                  </svg>
+                )}
+              </button>
+            )}
+
             {/* Broadcast to Instagram */}
             {article.status === 'published' && (
               <button
@@ -1055,6 +1103,25 @@ function ArticlesPageContent() {
                 </svg>
               </button>
             ) : null}
+
+            {/* Broadcast to Facebook */}
+            {article.status === 'published' && (
+              <button
+                type="button"
+                onClick={() => handleShareToFacebook(article)}
+                disabled={isSharingFacebook === article.id}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600 shadow-2xs hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 dark:border-blue-900/50 dark:bg-slate-800 dark:text-blue-400 dark:hover:bg-slate-700 transition cursor-pointer"
+                title="Broadcast to Facebook Page"
+              >
+                {isSharingFacebook === article.id ? (
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+                ) : (
+                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                  </svg>
+                )}
+              </button>
+            )}
 
             {/* Broadcast to Instagram */}
             {article.status === 'published' && (
