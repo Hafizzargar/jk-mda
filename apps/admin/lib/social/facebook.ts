@@ -71,7 +71,7 @@ export async function testFacebookConnection(pageId: string, token: string): Pro
   }
 
   try {
-    const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanId)}?fields=id,name,category,picture,followers_count&access_token=${encodeURIComponent(cleanToken)}`;
+    const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanId)}?fields=id,name,picture&access_token=${encodeURIComponent(cleanToken)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
     const data = await res.json();
 
@@ -86,7 +86,7 @@ export async function testFacebookConnection(pageId: string, token: string): Pro
       success: true,
       id: data.id,
       name: data.name,
-      category: data.category,
+      category: data.category || 'News & Media',
       picture_url: data.picture?.data?.url,
       followers_count: data.followers_count,
     };
