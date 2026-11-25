@@ -207,7 +207,7 @@ Output strictly valid JSON with keys:
         district: parsed.district ? String(parsed.district).toLowerCase() : null,
         claims: claimsList,
         sourceUrl: sourceUrlToSave,
-        rawSourceTitle: title,
+        rawSourceTitle: extractedTitle || raw_text || finalHeadline,
         isAiRewritten: true,
       });
 
