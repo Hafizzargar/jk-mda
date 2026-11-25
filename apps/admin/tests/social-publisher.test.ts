@@ -6,6 +6,9 @@ import {
   DEFAULT_NATIONAL_HASHTAGS,
   DEFAULT_INTERNATIONAL_HASHTAGS,
   resolveScopeHashtags,
+  getOfficialSiteUrl,
+  OFFICIAL_SITE_URL,
+  OFFICIAL_SITE_DOMAIN,
 } from '../lib/social/constants';
 import { resolveEditorialScopeAndDateline } from '../lib/social/dateline-helper';
 import {
@@ -29,6 +32,24 @@ describe('Social Media Publishing & Distribution', () => {
     const resolved = resolvePublicImageUrl(localhostUrl);
     assert.match(resolved, /^https:\/\//);
     assert.ok(!resolved.includes('localhost'), 'Should have stripped localhost');
+  });
+
+  it('guarantees only kjcpl.site official domain is used and blocks vercel.app or temp links', () => {
+    // Normal resolution
+    assert.equal(getOfficialSiteUrl(), 'https://www.kjcpl.site');
+    assert.equal(OFFICIAL_SITE_DOMAIN, 'kjcpl.site');
+
+    // Even if NEXT_PUBLIC_SITE_URL was set to vercel.app or localhost in env, it MUST reject it
+    const origEnv = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SITE_URL = 'https://jk-mda.vercel.app';
+      assert.equal(getOfficialSiteUrl(), 'https://www.kjcpl.site', 'Must filter out vercel.app domain');
+
+      process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
+      assert.equal(getOfficialSiteUrl(), 'https://www.kjcpl.site', 'Must filter out localhost');
+    } finally {
+      process.env.NEXT_PUBLIC_SITE_URL = origEnv;
+    }
   });
 
   it('provides verified fallback image for missing or blank URLs', () => {

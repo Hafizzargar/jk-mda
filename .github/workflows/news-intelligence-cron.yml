@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Ping News Intelligence Endpoint
         run: |
-          ADMIN_URL="${{ vars.ADMIN_URL || 'https://jk-mda-admin.vercel.app' }}"
+          ADMIN_URL="${{ vars.ADMIN_URL || 'https://admin.kjcpl.site' }}"
           ENDPOINT="${ADMIN_URL}/api/cron/news-intelligence"
           echo "Pinging Autonomous News Intelligence at: ${ENDPOINT}"
 

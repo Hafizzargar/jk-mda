@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
-import { DEFAULT_INSTAGRAM_HASHTAGS } from './constants';
+import { DEFAULT_INSTAGRAM_HASHTAGS, getOfficialSiteUrl, OFFICIAL_SITE_DOMAIN } from './constants';
 import { resolveEditorialScopeAndDateline } from './dateline-helper';
 import { selectThematicSocialImage } from './thematic-images';
 
@@ -37,13 +37,13 @@ export function resolvePublicImageUrl(
 
   // Relative path -> prefix with public site domain
   if (url.startsWith('/')) {
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
+    const siteUrl = getOfficialSiteUrl();
     url = `${siteUrl}${url}`;
   }
 
   // Localhost / 127.0.0.1 -> Meta servers cannot reach local ports, map to public site or fallback
   if (url.includes('localhost') || url.includes('127.0.0.1')) {
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
+    const siteUrl = getOfficialSiteUrl();
     try {
       const parsed = new URL(url);
       url = `${siteUrl}${parsed.pathname}${parsed.search}`;
@@ -234,8 +234,6 @@ export async function postArticleToInstagram(
   });
 
   const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1100, true);
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site';
-  const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
 
   const captionParts = [
     `🚨 ${article.title.trim()}`,
@@ -244,7 +242,7 @@ export async function postArticleToInstagram(
     ``,
     storyBody,
     ``,
-    config.include_link_in_caption ? `📖 Read full verified dispatch on KJCPL broadsheet:\n🔗 ${articleUrl}` : '',
+    config.include_link_in_caption ? `🌐 Broadsheet: ${OFFICIAL_SITE_DOMAIN}` : '',
     ``,
     editorial.hashtags,
   ].filter(Boolean).join('\n');

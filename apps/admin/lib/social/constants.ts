@@ -6,6 +6,27 @@
 export const DEFAULT_LOCAL_HASHTAGS =
   '#JammuKashmir #ChenabValley #PirPanjal #KashmirNews #BreakingNews #KJCPL #GroundReport';
 
+export const OFFICIAL_SITE_DOMAIN = 'kjcpl.site';
+export const OFFICIAL_SITE_URL = 'https://www.kjcpl.site';
+
+/**
+ * Returns the verified canonical public site URL.
+ * Strictly ignores and filters out any staging, temporary Vercel preview, or localhost URLs,
+ * ensuring our official kjcpl.site domain is always used exclusively.
+ */
+export function getOfficialSiteUrl(): string {
+  const envUrl = (process.env.NEXT_PUBLIC_SITE_URL || '').trim();
+  if (
+    !envUrl ||
+    envUrl.includes('vercel.app') ||
+    envUrl.includes('localhost') ||
+    envUrl.includes('127.0.0.1')
+  ) {
+    return OFFICIAL_SITE_URL;
+  }
+  return envUrl.replace(/\/+$/, '');
+}
+
 export const DEFAULT_NATIONAL_HASHTAGS =
   '#NationalNews #India #IndiaNews #NewDelhi #Governance #KJCPL #LatestNews';
 

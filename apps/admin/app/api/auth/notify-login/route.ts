@@ -128,12 +128,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (!effectiveAdminUrl) {
-      effectiveAdminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL || 'https://jk-mda-admin.vercel.app').replace(/\/+$/, '');
+      effectiveAdminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site').replace(/\/+$/, '');
     }
 
-    // Safety fallback: if configured with unrouted admin.kjin.in, fallback to live Vercel domain
-    if (effectiveAdminUrl.includes('admin.kjin.in')) {
-      effectiveAdminUrl = 'https://jk-mda-admin.vercel.app';
+    // Safety fallback: if configured with unrouted admin.kjin.in or vercel.app, fallback to official domain
+    if (effectiveAdminUrl.includes('admin.kjin.in') || effectiveAdminUrl.includes('vercel.app')) {
+      effectiveAdminUrl = 'https://admin.kjcpl.site';
     }
 
     // Generate cryptographically signed one-click logout link for all devices

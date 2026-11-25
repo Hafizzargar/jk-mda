@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
-import { DEFAULT_FACEBOOK_HASHTAGS } from './constants';
+import { DEFAULT_FACEBOOK_HASHTAGS, getOfficialSiteUrl } from './constants';
 import { resolveEditorialScopeAndDateline } from './dateline-helper';
 
 export { DEFAULT_FACEBOOK_HASHTAGS };
@@ -224,8 +224,7 @@ export async function postArticleToFacebook(
   });
 
   const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1500, true);
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
-  const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
+  const siteUrl = getOfficialSiteUrl();
 
   const messageParts = [
     `🚨 ${article.title.trim()}`,
@@ -234,7 +233,7 @@ export async function postArticleToFacebook(
     ``,
     storyBody,
     ``,
-    config.include_link_in_post ? `📖 Read full verified dispatch on KJCPL broadsheet:\n🔗 ${articleUrl}` : '',
+    config.include_link_in_post ? `🌐 Verified Broadsheet: ${siteUrl}` : '',
     ``,
     editorial.hashtags,
   ].filter(Boolean).join('\n');

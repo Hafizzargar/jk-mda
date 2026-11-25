@@ -845,7 +845,7 @@ Text: ${snippet || title}`;
   if (autoApprovedCycleBatch.length > 0) {
     sendBatchAutoApprovedDigestEmail({
       articles: autoApprovedCycleBatch,
-      dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://jk-mda-admin.vercel.app'}/newsroom/ai-drafts`,
+      dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
     }).catch((err) => console.warn('[NewsIntel] Batch digest email error:', err));
   }
 

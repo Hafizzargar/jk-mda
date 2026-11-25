@@ -93,8 +93,8 @@ export async function sendEmployeeInviteEmail(params: SendInviteEmailParams): Pr
     };
   }
 
-  const rawAdminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL || 'https://jk-mda-admin.vercel.app').replace(/\/+$/, '');
-  const defaultAdminUrl = rawAdminUrl.includes('admin.kjin.in') ? 'https://jk-mda-admin.vercel.app' : rawAdminUrl;
+  const rawAdminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site').replace(/\/+$/, '');
+  const defaultAdminUrl = rawAdminUrl.includes('admin.kjin.in') || rawAdminUrl.includes('vercel.app') ? 'https://admin.kjcpl.site' : rawAdminUrl;
   const loginUrl = params.loginUrl || `${defaultAdminUrl}/login`;
   const fromAddress = process.env.SMTP_FROM?.trim() || `"KJCPL Newsroom" <${process.env.SMTP_USER}>`;
   const mfaRequired = ['owner', 'superadmin', 'admin'].includes(params.roleKey.toLowerCase());
@@ -414,8 +414,8 @@ export async function sendLoginAlertEmail(params: SendLoginAlertParams): Promise
     };
   }
 
-  const rawAdminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL || 'https://jk-mda-admin.vercel.app').replace(/\/+$/, '');
-  const defaultAdminUrl = rawAdminUrl.includes('admin.kjin.in') ? 'https://jk-mda-admin.vercel.app' : rawAdminUrl;
+  const rawAdminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site').replace(/\/+$/, '');
+  const defaultAdminUrl = rawAdminUrl.includes('admin.kjin.in') || rawAdminUrl.includes('vercel.app') ? 'https://admin.kjcpl.site' : rawAdminUrl;
   const logoutUrl = params.logoutUrl || `${defaultAdminUrl}/auth/logout-all`;
   const fromAddress = process.env.SMTP_FROM?.trim() || `"KJCPL Newsroom" <${process.env.SMTP_USER}>`;
   const now = params.loginTime || new Date();

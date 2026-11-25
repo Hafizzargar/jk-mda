@@ -39,14 +39,14 @@ export interface BatchAutoApprovedDigestParams {
 let cachedTransporter: Transporter | null = null;
 
 function resolveSafeAdminDashboardUrl(providedUrl?: string, path: string = '/newsroom/ai-drafts'): string {
-  if (providedUrl && !providedUrl.includes('admin.kjin.in') && !providedUrl.includes('admin.kjcpl.site')) {
+  if (providedUrl && !providedUrl.includes('admin.kjin.in') && !providedUrl.includes('vercel.app')) {
     return providedUrl;
   }
   const configured = (process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || '').trim();
-  if (configured && !configured.includes('admin.kjin.in') && !configured.includes('admin.kjcpl.site')) {
+  if (configured && !configured.includes('admin.kjin.in') && !configured.includes('vercel.app')) {
     return `${configured.replace(/\/+$/, '')}${path}`;
   }
-  return `https://jk-mda-admin.vercel.app${path}`;
+  return `https://admin.kjcpl.site${path}`;
 }
 
 function getEmailTransporter(): Transporter | null {

@@ -2,6 +2,7 @@ import React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
 import { resolveEditorialScopeAndDateline, LEADING_DATELINE_REGEX } from './dateline-helper';
+import { getOfficialSiteUrl } from './constants';
 
 export type NewsCardTemplateType = 'warning' | 'breaking' | 'civic' | 'standard';
 
@@ -447,7 +448,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     theme.tagline = editorial.cardTagline;
   }
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
+  const siteUrl = getOfficialSiteUrl();
   const activeLogo = logoUrl || `${siteUrl}/kjcpl-emblem.png`;
   const cleanDomain = (websiteDomain || 'kjcpl.site')
     .replace(/^https?:\/\//i, '')
@@ -919,7 +920,7 @@ export async function getOrUploadSocialCard(
     published_at?: string | null;
   }
 ): Promise<string> {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
+  const siteUrl = getOfficialSiteUrl();
   const templateType = detectNewsCardTemplate(article.title, article.category);
   const dynamicCardUrl = `${siteUrl}/api/social/card?title=${encodeURIComponent(
     article.title
