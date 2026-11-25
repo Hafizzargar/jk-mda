@@ -570,7 +570,9 @@ Text: ${snippet || title}`;
         status: 'pending',
       };
 
-      // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance)
+      const isGeminiRewritten = Boolean(aiText && parsed && parsed.headline && parsed.summary);
+
+      // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance) + Strict AI Originality Guard
       const aiEvaluation = runAutomaticAiChecks({
         headline: cleanEnglishHeadline,
         summary: cleanSummary,
@@ -578,12 +580,13 @@ Text: ${snippet || title}`;
         district: geoResult.district ? String(geoResult.district).toLowerCase() : null,
         claims: Array.isArray(parsed.claims) ? parsed.claims : [],
         sourceUrl: link,
+        rawSourceTitle: title,
+        isAiRewritten: isGeminiRewritten,
       });
 
       // Dual-Track Decision Engine:
-      // Track 1: Passes all checks + auto-publish enabled -> Auto approved (5-minute buffer)
-      // Track 2: Fails any check OR auto-publish disabled -> Routes to Manual: editor reviews
-      if (aiEvaluation.passed && autoPublishEnabled) {
+      // STRICT REQUIREMENT: Only auto-approves if Gemini actively transformed the story AND passed all checks!
+      if (aiEvaluation.passed && autoPublishEnabled && isGeminiRewritten) {
         const scheduledLiveAt = new Date(Date.now() + 5 * 60 * 1000);
         const cleanSlug = `${cleanEnglishHeadline.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${Date.now().toString(36).slice(-4)}`;
 

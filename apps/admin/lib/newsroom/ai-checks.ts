@@ -48,6 +48,8 @@ export function runAutomaticAiChecks(input: {
   district?: string | null;
   claims?: string[];
   sourceUrl?: string;
+  rawSourceTitle?: string;
+  isAiRewritten?: boolean;
 }): AiEvaluationReport {
   const reasons: string[] = [];
   const evaluatedAt = new Date().toISOString();
@@ -101,6 +103,23 @@ export function runAutomaticAiChecks(input: {
   if (sentenceCount < 2) {
     qualityScore -= 20;
     qualityNotes.push('Summary has fewer than 2 sentences');
+  }
+
+  // Strict AI (Gemini) Originality & Transformation Guard
+  if (input.isAiRewritten === false) {
+    qualityPassed = false;
+    qualityScore -= 50;
+    qualityNotes.push('Story has not been rewritten by AI (Gemini touch required)');
+  }
+
+  if (input.rawSourceTitle) {
+    const normRaw = input.rawSourceTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normHead = headline.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (normRaw && normHead === normRaw) {
+      qualityPassed = false;
+      qualityScore -= 50;
+      qualityNotes.push('Headline matches raw wire source title verbatim');
+    }
   }
 
   if (qualityScore < 70) {

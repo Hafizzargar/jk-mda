@@ -332,6 +332,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       let convertedClaims = Array.isArray(draft.claims) ? draft.claims : [];
 
       const keys = getOrderedKeyCascade();
+      let geminiSucceeded = false;
       for (const key of keys) {
         try {
           const res = await fetch(
@@ -351,7 +352,10 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
             if (text) {
               const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
-              if (parsed.headline) convertedHeadline = sanitizeHeadline(parsed.headline);
+              if (parsed.headline) {
+                convertedHeadline = sanitizeHeadline(parsed.headline);
+                geminiSucceeded = true;
+              }
               if (parsed.summary) convertedSummary = stripExternalSourcesFromText(parsed.summary);
               if (parsed.excerpt) convertedExcerpt = stripExternalSourcesFromText(parsed.excerpt);
               if (parsed.summary_hi) convertedHi = stripExternalSourcesFromText(parsed.summary_hi);
@@ -396,7 +400,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         `${convertedHeadline} ${convertedSummary}`
       );
 
-      // 4. Run Automatic AI Checks (Quality, Copyright, Relevance)
+      // 4. Run Automatic AI Checks (Quality, Copyright, Relevance) + AI Originality Guard
       const aiEvaluation = runAutomaticAiChecks({
         headline: convertedHeadline,
         summary: convertedSummary,
@@ -404,6 +408,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         district: convertedDistrict,
         claims: convertedClaims,
         sourceUrl: draft.source_url,
+        rawSourceTitle: draft.source_title,
+        isAiRewritten: geminiSucceeded,
       });
 
       // 5. Check if Auto-Approve switch is ON
@@ -416,7 +422,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const autoApproveOn = Boolean(settingsRow?.value?.auto_publish_enabled);
 
       const claimsPayload = {
-        ai_converted: true,
+        ai_converted: geminiSucceeded,
         is_duplicate: isDuplicate,
         duplicate_matched_title: matchedDuplicateTitle,
         has_image: Boolean(recImg?.featuredImage),
@@ -427,8 +433,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         converted_at: new Date().toISOString(),
       };
 
-      // In Auto-Approve: if no duplicate and image is OK and passed AI checks -> publish immediately to Approved!
-      if (autoApproveOn && !isDuplicate && recImg?.featuredImage && aiEvaluation.passed) {
+      // In Auto-Approve: if no duplicate and image is OK, passed AI checks AND Gemini actively rewrote -> publish immediately to Approved!
+      if (autoApproveOn && !isDuplicate && recImg?.featuredImage && aiEvaluation.passed && geminiSucceeded) {
         const canonicalCat = getCanonicalCategory(convertedCategory);
         const { data: catRecord } = await service
           .from('categories')

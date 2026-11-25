@@ -199,7 +199,7 @@ Output strictly valid JSON with keys:
     try {
       const sourceUrlToSave = url?.trim() || `manual-social-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       
-      // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance)
+      // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance) + AI Originality Guard
       const aiEvaluation = runAutomaticAiChecks({
         headline: finalHeadline,
         summary: finalSummary,
@@ -207,6 +207,8 @@ Output strictly valid JSON with keys:
         district: parsed.district ? String(parsed.district).toLowerCase() : null,
         claims: claimsList,
         sourceUrl: sourceUrlToSave,
+        rawSourceTitle: title,
+        isAiRewritten: true,
       });
 
       const claimsPayload = {
