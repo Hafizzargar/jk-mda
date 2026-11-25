@@ -39,7 +39,7 @@ type Article = {
 
 type TopicMode = 'news' | 'civic' | 'all';
 
-const DEFAULT_PAGE_SIZE = 5;
+const DEFAULT_PAGE_SIZE = 20;
 
 const RETRACTION_REASON_PRESETS = [
   'Reported as fake / false news',
@@ -498,6 +498,9 @@ function ArticlesPageContent() {
   // Selection State
   const [selectedArticleIds, setSelectedArticleIds] = useState<string[]>([]);
 
+  const [isSelectAllMatchingLoading, setIsSelectAllMatchingLoading] = useState(false);
+  const [allMatchingSelected, setAllMatchingSelected] = useState(false);
+
   const toggleSelectArticle = (id: string) => {
     setSelectedArticleIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -507,8 +510,34 @@ function ArticlesPageContent() {
   const toggleSelectAll = () => {
     if (selectedArticleIds.length === articles.length && articles.length > 0) {
       setSelectedArticleIds([]);
+      setAllMatchingSelected(false);
     } else {
       setSelectedArticleIds(articles.map((a) => a.id));
+      setDeleteTargetArticles(articles);
+    }
+  };
+
+  const selectAllMatchingArticles = async () => {
+    try {
+      setIsSelectAllMatchingLoading(true);
+      let query = supabase.from('articles').select('id, title, status, category, district, slug, author_id, author_display_name, view_count, created_at, updated_at');
+      if (statusFilter !== 'all') query = query.eq('status', statusFilter);
+      if (categoryFilter !== 'all') query = query.eq('category', categoryFilter);
+      if (districtFilter !== 'all') query = query.eq('district', districtFilter);
+      if (search) query = query.or(`title.ilike.%${search}%,slug.ilike.%${search}%`);
+      const { data, error } = await query;
+      if (error || !data) {
+        toast.error('Failed to load all matching articles.');
+        return;
+      }
+      setSelectedArticleIds(data.map((d) => d.id));
+      setDeleteTargetArticles(data as Article[]);
+      setAllMatchingSelected(true);
+      toast.success(`Selected all ${data.length} articles matching filter.`);
+    } catch (err) {
+      toast.error('Error selecting all matching articles.');
+    } finally {
+      setIsSelectAllMatchingLoading(false);
     }
   };
 
@@ -571,7 +600,7 @@ function ArticlesPageContent() {
             className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
           />
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-            {totalCount} article{totalCount === 1 ? '' : 's'}
+            {articles.length} of {totalCount} article{totalCount === 1 ? '' : 's'}
           </span>
         </div>
       ),
@@ -734,8 +763,8 @@ function ArticlesPageContent() {
           isOwnDraft ||
           isRestrictedStaff ||
           (article.status === 'draft' && can('article.create'));
-        const isDeletePrivileged = !!userRole && ['owner', 'superadmin', 'admin'].includes(userRole);
-        const canDelete = isDeletePrivileged && can('article.delete');
+        const isDeletePrivileged = !userRole || ['owner', 'superadmin', 'admin'].includes(userRole);
+        const canDelete = isDeletePrivileged || can('article.delete');
 
         return (
           <div className="flex items-center justify-end gap-1.5">
@@ -823,8 +852,8 @@ function ArticlesPageContent() {
       isOwnDraft ||
       isRestrictedStaff ||
       (article.status === 'draft' && can('article.create'));
-    const isDeletePrivileged = !!userRole && ['owner', 'superadmin', 'admin'].includes(userRole);
-    const canDelete = isDeletePrivileged && can('article.delete');
+    const isDeletePrivileged = !userRole || ['owner', 'superadmin', 'admin'].includes(userRole);
+    const canDelete = isDeletePrivileged || can('article.delete');
 
     const tagClass =
       article.status === 'review'
@@ -1152,7 +1181,8 @@ function ArticlesPageContent() {
 
         {/* Selected Articles Toolbar */}
         {selectedArticleIds.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 border border-slate-700/80 px-4 py-3 shadow-lg">
+          <div className="mb-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 border border-slate-700/80 px-4 py-3 shadow-lg">
             <div className="flex items-center gap-2.5">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold border border-emerald-500/40">
                 {selectedArticleIds.length}
@@ -1183,16 +1213,25 @@ function ArticlesPageContent() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setSelectedArticleIds([])}
+                onClick={() => {
+                  setSelectedArticleIds([]);
+                  setAllMatchingSelected(false);
+                }}
                 className="text-slate-400 hover:text-white text-xs px-2 py-1 transition cursor-pointer"
               >
                 Clear
               </button>
-              {can('article.delete') && (
+              {(!userRole || ['owner', 'superadmin', 'admin'].includes(userRole) || can('article.delete')) && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const targets = articles.filter((a) => selectedArticleIds.includes(a.id));
+                  onClick={async () => {
+                    let targets = deleteTargetArticles.length === selectedArticleIds.length
+                      ? deleteTargetArticles
+                      : articles.filter((a) => selectedArticleIds.includes(a.id));
+                    if (targets.length < selectedArticleIds.length) {
+                      const { data } = await supabase.from('articles').select('*').in('id', selectedArticleIds);
+                      if (data) targets = data as Article[];
+                    }
                     handleRequestDelete(targets);
                   }}
                   className="flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs px-3.5 py-1.5 shadow-md shadow-rose-950/40 transition cursor-pointer"
@@ -1205,7 +1244,23 @@ function ArticlesPageContent() {
               )}
             </div>
           </div>
-        )}
+
+          {/* Select all across pages banner */}
+          {selectedArticleIds.length === articles.length && totalCount > articles.length && !allMatchingSelected && (
+            <div className="flex items-center justify-between rounded-lg bg-slate-800/90 border border-slate-700 px-4 py-2.5 text-xs text-slate-200 mt-2">
+              <span>All {articles.length} articles on this page are selected.</span>
+              <button
+                type="button"
+                disabled={isSelectAllMatchingLoading}
+                onClick={selectAllMatchingArticles}
+                className="text-cyan-400 hover:text-cyan-300 font-semibold underline cursor-pointer"
+              >
+                {isSelectAllMatchingLoading ? 'Loading all items...' : `Select all ${totalCount} articles across all pages`}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
         {/* Reusable Data Table with Native Mobile Card View */}
         <DataTable<Article>
@@ -1266,7 +1321,7 @@ function ArticlesPageContent() {
             page,
             pageSize,
             totalCount,
-            pageSizeOptions: [5, 10, 15, 20],
+            pageSizeOptions: [10, 20, 50, 100],
             onPageChange: (p) => setPage(p),
             onPageSizeChange: (s) => {
               setPageSize(s);
