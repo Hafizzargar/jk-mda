@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
+import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
 
 export interface FacebookSettings {
   page_id: string;
@@ -110,9 +111,11 @@ export async function postArticleToFacebook(
     title: string;
     slug?: string;
     excerpt?: string | null;
+    content?: string | null;
     image_url?: string | null;
     district?: string | null;
     category?: string | null;
+    published_at?: string | null;
   },
   overrideSettings?: Partial<FacebookSettings>
 ): Promise<FacebookPostResult> {
@@ -142,16 +145,23 @@ export async function postArticleToFacebook(
     // Fall back to config.access_token
   }
 
-  const imageUrl = resolvePublicImageUrl(article.image_url);
-  const dateline = article.district ? `${article.district.toUpperCase()} — ` : '';
-  const excerptText = article.excerpt ? article.excerpt.replace(/<[^>]*>/g, '').trim() : '';
+  // Generate KJCPL Branded News Card Image (with Headline, Branding & Urgency Theme stamped on image)
+  const cardImageUrl = await getOrUploadSocialCard(supabase, article);
+
+  // Format dateline and full journalistic body content for post message
+  const dateline = article.district
+    ? `📍 ${article.district.toUpperCase()} — KJCPL Ground Desk`
+    : '📍 KASHMIR — KJCPL Newsroom';
+  const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1500);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
   const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
 
   const messageParts = [
     `🚨 ${article.title.trim()}`,
     ``,
-    `📍 ${dateline}${excerptText.slice(0, 450)}${excerptText.length > 450 ? '...' : ''}`,
+    dateline,
+    ``,
+    storyBody,
     ``,
     config.include_link_in_post ? `📖 Read full verified dispatch on KJCPL broadsheet:\n🔗 ${articleUrl}` : '',
     ``,
@@ -165,7 +175,7 @@ export async function postArticleToFacebook(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        url: imageUrl,
+        url: cardImageUrl,
         message: messageParts,
         access_token: effectiveToken,
       }),

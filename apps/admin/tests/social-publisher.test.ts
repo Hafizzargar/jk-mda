@@ -2,6 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolvePublicImageUrl, DEFAULT_INSTAGRAM_HASHTAGS } from '../lib/social/instagram';
 import { DEFAULT_FACEBOOK_HASHTAGS, testFacebookConnection } from '../lib/social/facebook';
+import {
+  detectNewsCardTemplate,
+  formatSocialStoryContent,
+  renderSocialCardElement,
+  generateSocialCardResponse,
+  formatDateline,
+} from '../lib/social/card-generator';
 
 describe('Social Media Publishing & Distribution', () => {
   it('resolves relative image URLs to live public site domain', () => {
@@ -34,5 +41,101 @@ describe('Social Media Publishing & Distribution', () => {
     const res = await testFacebookConnection('', '');
     assert.equal(res.success, false);
     assert.match(res.error || '', /required/i);
+  });
+
+  describe('Adaptive News Card Template Engine (Gen-Z & Broadsheet Styles)', () => {
+    it('accurately identifies Warning/Advisory events from title & category', () => {
+      assert.equal(
+        detectNewsCardTemplate('High Avalanche Warning Issued for Higher Reaches of Gurez', 'Weather'),
+        'warning'
+      );
+      assert.equal(
+        detectNewsCardTemplate('Heavy Rain & Flash Flood Alert in Doda & Kishtwar', 'Disaster Management'),
+        'warning'
+      );
+      assert.equal(
+        detectNewsCardTemplate('Jammu-Srinagar National Highway Blocked Due to Shooting Stones', 'Transit'),
+        'warning'
+      );
+    });
+
+    it('accurately identifies Breaking news triggers', () => {
+      assert.equal(
+        detectNewsCardTemplate('Massive Fire Breaks Out in Batamaloo Commercial Complex', 'Breaking News'),
+        'breaking'
+      );
+      assert.equal(
+        detectNewsCardTemplate('4 Injured as Vehicle Plunges into Gorge in Ramban', 'Accident'),
+        'breaking'
+      );
+    });
+
+    it('accurately identifies Civic and Regional governance dispatches', () => {
+      assert.equal(
+        detectNewsCardTemplate('Kathua DC Bows at Dashmesh Nagar Gurpurab Congregation', 'Local News'),
+        'civic'
+      );
+      assert.equal(
+        detectNewsCardTemplate('J&K Resident Doctors Stipend Protest Intensifies at GMC', 'Civic Dispatch'),
+        'civic'
+      );
+    });
+
+    it('falls back to standard broadsheet for general reports', () => {
+      assert.equal(
+        detectNewsCardTemplate('Heritage Saffron Harvest Underway in Pampore Fields', 'Agriculture'),
+        'standard'
+      );
+    });
+
+    it('formats clean journalistic story body from rich HTML content', () => {
+      const rawHtml = `
+        <p>SRINAGAR — The administration on Wednesday issued a comprehensive circular.</p>
+        <p>All emergency responders have been placed on <b>high alert</b> across the valley.<br />Helpline numbers have been activated.</p>
+        <div>For more details contact district control rooms &amp; officials.</div>
+      `;
+      const cleaned = formatSocialStoryContent(rawHtml, null, 500);
+
+      assert.ok(!cleaned.includes('<p>'));
+      assert.ok(!cleaned.includes('<b>'));
+      assert.ok(!cleaned.includes('&amp;'));
+      assert.ok(cleaned.includes('SRINAGAR — The administration'));
+      assert.ok(cleaned.includes('high alert'));
+      assert.ok(cleaned.includes('& officials'));
+    });
+
+    it('formats broadsheet dateline with default or provided ISO date', () => {
+      const dateline = formatDateline('2026-11-25T14:30:00Z');
+      assert.match(dateline, /25\s+NOV\s+2026/i);
+
+      const fallback = formatDateline(null);
+      assert.ok(fallback.length > 5);
+    });
+
+    it('renders valid Satori React element tree for warning template with hazard indicator', () => {
+      const element = renderSocialCardElement({
+        title: 'High Avalanche Warning Issued for Higher Reaches of Gurez',
+        category: 'Weather Alert',
+        district: 'Bandipora',
+        templateType: 'warning',
+      });
+
+      assert.ok(element);
+      assert.equal(typeof element, 'object');
+      assert.equal(element.type, 'div');
+    });
+
+    it('generates a valid ImageResponse with image/png content type', () => {
+      const response = generateSocialCardResponse({
+        title: 'Kathua DC Bows at Dashmesh Nagar Gurpurab Congregation',
+        category: 'Local News',
+        district: 'Kathua',
+        templateType: 'civic',
+      });
+
+      assert.ok(response);
+      assert.equal(response.headers.get('Content-Type'), 'image/png');
+      assert.ok(response.headers.get('Cache-Control')?.includes('public'));
+    });
   });
 });

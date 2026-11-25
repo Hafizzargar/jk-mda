@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
 
 export interface InstagramSettings {
   account_id: string;
@@ -131,9 +132,11 @@ export async function postArticleToInstagram(
     title: string;
     slug?: string;
     excerpt?: string | null;
+    content?: string | null;
     image_url?: string | null;
     district?: string | null;
     category?: string | null;
+    published_at?: string | null;
   },
   overrideSettings?: Partial<InstagramSettings>
 ): Promise<InstagramPostResult> {
@@ -149,19 +152,23 @@ export async function postArticleToInstagram(
     };
   }
 
-  // Instagram Content Publishing requires a public HTTPS image URL
-  const imageUrl = resolvePublicImageUrl(article.image_url);
+  // Generate KJCPL Branded News Card Image (with Headline, Branding & Urgency Theme stamped on image)
+  const cardImageUrl = await getOrUploadSocialCard(supabase, article);
 
-  // Construct engaging, compliant Instagram caption
-  const dateline = article.district ? `${article.district.toUpperCase()} — ` : '';
-  const excerptText = article.excerpt ? article.excerpt.replace(/<[^>]*>/g, '').trim() : '';
+  // Construct engaging, compliant Instagram caption with story body content
+  const dateline = article.district
+    ? `📍 ${article.district.toUpperCase()} — KJCPL Ground Desk`
+    : '📍 KASHMIR — KJCPL Newsroom';
+  const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1100);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com';
   const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
 
   const captionParts = [
     `🚨 ${article.title.trim()}`,
     ``,
-    `📍 ${dateline}${excerptText.slice(0, 350)}${excerptText.length > 350 ? '...' : ''}`,
+    dateline,
+    ``,
+    storyBody,
     ``,
     config.include_link_in_caption ? `📖 Read full verified dispatch on KJCPL broadsheet:\n🔗 ${articleUrl}` : '',
     ``,
@@ -175,7 +182,7 @@ export async function postArticleToInstagram(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        image_url: imageUrl,
+        image_url: cardImageUrl,
         caption: captionParts,
         access_token: config.access_token,
       }),

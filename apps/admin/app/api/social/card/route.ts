@@ -1,0 +1,24 @@
+import { NextRequest } from 'next/server';
+import { generateSocialCardResponse, NewsCardTemplateType } from '@/lib/social/card-generator';
+
+export const runtime = 'nodejs';
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+
+  const title = searchParams.get('title') || 'KJCPL Broadsheet News Dispatch';
+  const category = searchParams.get('category');
+  const district = searchParams.get('district');
+  const imageUrl = searchParams.get('image');
+  const date = searchParams.get('date');
+  const typeParam = searchParams.get('type') as NewsCardTemplateType | null;
+
+  return generateSocialCardResponse({
+    title,
+    category,
+    district,
+    imageUrl,
+    date,
+    templateType: typeParam || 'auto',
+  });
+}

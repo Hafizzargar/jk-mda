@@ -19,6 +19,9 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === 'next/server') {
     return { url: pathToFileURL(path.join(SUPPORT_DIR, 'fake-next-server.ts')).href, shortCircuit: true };
   }
+  if (specifier === 'next/og') {
+    return { url: pathToFileURL(path.join(SUPPORT_DIR, 'fake-next-og.ts')).href, shortCircuit: true };
+  }
   if (specifier.startsWith('@/')) {
     const base = path.join(ADMIN_ROOT, specifier.slice(2));
     for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}.mjs`, path.join(base, 'index.ts')]) {

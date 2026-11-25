@@ -126,7 +126,10 @@ export async function POST(
 
     // Trigger Social Media (Instagram & Facebook) auto-post asynchronously in background if enabled
     if (data && !error) {
-      const artData = data as any;
+      const artData = {
+        ...(data as any),
+        image_url: (data as any).featured_image_url || (data as any).image_url,
+      };
       getInstagramSettings(service)
         .then(async (igConfig) => {
           if (igConfig.auto_post_enabled && igConfig.account_id && igConfig.access_token) {

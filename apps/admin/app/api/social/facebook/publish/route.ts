@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
     const { data: article, error: artError } = await authorization.service
       .from('articles')
-      .select('id, title, slug, excerpt, featured_image_url, district, category, status')
+      .select('id, title, slug, excerpt, content, featured_image_url, district, category, status, published_at')
       .eq('id', articleId)
       .maybeSingle();
 
