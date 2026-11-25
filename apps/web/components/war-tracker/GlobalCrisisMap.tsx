@@ -526,6 +526,15 @@ export function GlobalCrisisMap({
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
+    map.on('error', (err) => {
+      // Suppress unhandled AJAXError when browser privacy shields or network conditions interrupt tile downloads
+      if (err.error && (err.error.message?.includes('Failed to fetch') || (err.error as any)?.status === 0)) {
+        console.warn('MapLibre tile fetch notice (network/shield):', err.error.message);
+        return;
+      }
+      console.warn('MapLibre GL warning:', err);
+    });
+
     map.on('load', () => {
       setMapLoaded(true);
 

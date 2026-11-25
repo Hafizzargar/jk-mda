@@ -6,7 +6,22 @@ import { getNavbarSettings } from '@/lib/navbar';
 import { getFooterContactSettings } from '@/lib/contact';
 import { getTemplateTheme, type TemplateId } from '@/lib/templates';
 import { SiteNavbar } from '@/components/navigation/SiteNavbar';
-import { JKMapOverview } from '@/components/map/JKMapOverview';
+import dynamic from 'next/dynamic';
+
+const JKMapOverview = dynamic(
+  () => import('@/components/map/JKMapOverview').then((mod) => mod.JKMapOverview),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex-1 min-h-[500px] flex items-center justify-center bg-slate-900 text-slate-400">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs font-mono uppercase tracking-wider text-slate-400">Loading Map Overview...</span>
+        </div>
+      </div>
+    ),
+  }
+);
 
 interface MapPageProps {
   params: Promise<{

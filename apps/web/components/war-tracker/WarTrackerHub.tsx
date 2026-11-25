@@ -2,9 +2,26 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { GlobalCrisisMap } from './GlobalCrisisMap';
+import dynamic from 'next/dynamic';
 import { WarTrackerWrittenSummary } from './WarTrackerWrittenSummary';
 import { THEATER_PRESETS, type TheaterCameraPreset } from '@/lib/map/global-crisis-data';
+
+const GlobalCrisisMap = dynamic(
+  () => import('./GlobalCrisisMap').then((mod) => mod.GlobalCrisisMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex-1 min-h-[600px] flex items-center justify-center bg-slate-900 text-slate-400">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs font-mono uppercase tracking-wider text-slate-400">
+            Initializing Live Conflict Map...
+          </span>
+        </div>
+      </div>
+    ),
+  }
+);
 
 interface WarTrackerHubProps {
   lang?: string;
