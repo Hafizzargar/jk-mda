@@ -277,28 +277,53 @@ export function classifyNewsGeographicalScope(
   sourceUrl?: string | null
 ): ScopeClassificationResult {
   // Strip any hallucinated or legacy leading datelines from content before classification
-  // so an erroneously prepended "SRINAGAR — " does not trick the classifier on a National or International story
+  // so an erroneously prepended "CHENAB VALLEY — " or "SRINAGAR — " does not trick the classifier on a National or International story
   const cleanedContent = (content || '')
-    .replace(/^["'“‘\s]*(?:SRINAGAR|JAMMU|KASHMIR|DODA|KISHTWAR|BHADERWAH|NEW DELHI|GLOBAL DESK|HYDERABAD|MUMBAI|CHENNAI|AMARAVATI)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i, '')
+    .replace(/^["'“‘\s]*(?:SRINAGAR|JAMMU|KASHMIR|CHENAB VALLEY|DODA|KISHTWAR|BHADERWAH|RAMBAN|BANIHAL|POONCH|RAJOURI|NEW DELHI|GLOBAL DESK|HYDERABAD|MUMBAI|CHENNAI|AMARAVATI|PANAJI)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i, '')
     .trim();
 
-  const text = `${title} ${cleanedContent} ${sourceName} ${sourceUrl || ''}`.toLowerCase();
+  // Crucial: Location matching MUST inspect only the actual story title and story content!
+  // Including sourceName (e.g. "Chenab Valley Ground Wire") was incorrectly forcing National/International wire stories (Goa, Parliament, Israel) into Doda!
+  const storyText = `${title} ${cleanedContent}`.toLowerCase();
   const lowerTitle = title.toLowerCase();
   const lowerHint = (hintCategory || '').toLowerCase();
 
   // 1. Check for Civic / Problem keywords in J&K context
   const isCivicProblem =
     lowerHint.includes('problem') ||
-    text.includes('water supply') ||
-    text.includes('power outage') ||
-    text.includes('load shedding') ||
-    text.includes('pdd') ||
-    text.includes('jal shakti') ||
-    text.includes('broken road') ||
-    text.includes('pothole') ||
-    text.includes('hospital shortage') ||
-    text.includes('drainage') ||
-    text.includes('grievance');
+    storyText.includes('water supply') ||
+    storyText.includes('power outage') ||
+    storyText.includes('load shedding') ||
+    storyText.includes('pdd') ||
+    storyText.includes('jal shakti') ||
+    storyText.includes('broken road') ||
+    storyText.includes('pothole') ||
+    storyText.includes('hospital shortage') ||
+    storyText.includes('drainage') ||
+    storyText.includes('grievance');
+
+  // Check if title specifically focuses on a J&K location
+  const hasJkTitle =
+    lowerTitle.includes('srinagar') ||
+    lowerTitle.includes('kashmir') ||
+    lowerTitle.includes('doda') ||
+    lowerTitle.includes('kishtwar') ||
+    lowerTitle.includes('bhaderwah') ||
+    lowerTitle.includes('ramban') ||
+    lowerTitle.includes('banihal') ||
+    lowerTitle.includes('jammu') ||
+    lowerTitle.includes('kathua') ||
+    lowerTitle.includes('rajouri') ||
+    lowerTitle.includes('poonch') ||
+    lowerTitle.includes('udhampur') ||
+    lowerTitle.includes('anantnag') ||
+    lowerTitle.includes('baramulla') ||
+    lowerTitle.includes('pulwama') ||
+    lowerTitle.includes('kupwara') ||
+    lowerTitle.includes('leh') ||
+    lowerTitle.includes('kargil') ||
+    lowerTitle.includes('ladakh') ||
+    lowerTitle.includes('j&k');
 
   // 2. Comprehensive Jammu & Kashmir & Ladakh location matchers
   const jkKeywords: { term: string; district: string; dateline: string }[] = [
@@ -365,7 +390,7 @@ export function classifyNewsGeographicalScope(
 
   for (const item of jkKeywords) {
     const regex = new RegExp(`\\b${item.term.replace('&', '\\&')}\\b`, 'i');
-    if (regex.test(text)) {
+    if (regex.test(storyText)) {
       return {
         scope: 'Local News',
         category: isCivicProblem ? 'Problems' : 'Local News',
@@ -436,28 +461,42 @@ export function classifyNewsGeographicalScope(
     sourceName.toLowerCase().includes('reuters') ||
     sourceName.toLowerCase().includes('global');
 
-  for (const term of intlKeywords) {
-    const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`\\b${escapedTerm}\\b`, 'i');
-    if (regex.test(text)) {
+  // Check if Indian National political leaders or Parliament are prominent in title
+  // (e.g. Rahul Gandhi commenting on foreign affairs is an Indian National controversy)
+  const isIndianNationalPoliticalHeadline =
+    lowerTitle.includes('rahul gandhi') ||
+    lowerTitle.includes('parliament') ||
+    lowerTitle.includes('lok sabha') ||
+    lowerTitle.includes('rajya sabha') ||
+    lowerTitle.includes('supreme court') ||
+    lowerTitle.includes('opposition rift') ||
+    lowerTitle.includes('iffi') ||
+    lowerTitle.includes('goa');
+
+  if (!isIndianNationalPoliticalHeadline) {
+    for (const term of intlKeywords) {
+      const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`\\b${escapedTerm}\\b`, 'i');
+      if (regex.test(storyText)) {
+        return {
+          scope: 'International',
+          category: 'International',
+          district: null,
+          dateline: 'GLOBAL DESK —',
+          matchedReason: `International entity: ${term}`,
+        };
+      }
+    }
+
+    if (isIntlSource || lowerHint === 'international') {
       return {
         scope: 'International',
         category: 'International',
         district: null,
         dateline: 'GLOBAL DESK —',
-        matchedReason: `International entity: ${term}`,
+        matchedReason: `International source/hint`,
       };
     }
-  }
-
-  if (isIntlSource || lowerHint === 'international') {
-    return {
-      scope: 'International',
-      category: 'International',
-      district: null,
-      dateline: 'GLOBAL DESK —',
-      matchedReason: `International source/hint`,
-    };
   }
 
   // 4. National News (India outside J&K) with specific state capital & regional city datelines
@@ -520,19 +559,26 @@ export function classifyNewsGeographicalScope(
     { term: 'guwahati', dateline: 'GUWAHATI —' },
     { term: 'goa', dateline: 'PANAJI —' },
     { term: 'panaji', dateline: 'PANAJI —' },
+    { term: 'iffi', dateline: 'PANAJI —' },
+    { term: 'cinedubs', dateline: 'PANAJI —' },
     { term: 'himachal', dateline: 'SHIMLA —' },
     { term: 'shimla', dateline: 'SHIMLA —' },
     { term: 'uttarakhand', dateline: 'DEHRADUN —' },
     { term: 'dehradun', dateline: 'DEHRADUN —' },
     { term: 'delhi', dateline: 'NEW DELHI —' },
     { term: 'new delhi', dateline: 'NEW DELHI —' },
+    { term: 'parliament', dateline: 'NEW DELHI —' },
+    { term: 'lok sabha', dateline: 'NEW DELHI —' },
+    { term: 'rajya sabha', dateline: 'NEW DELHI —' },
+    { term: 'supreme court', dateline: 'NEW DELHI —' },
+    { term: 'rahul gandhi', dateline: 'NEW DELHI —' },
   ];
 
   let matchedNationalDateline = 'NEW DELHI —';
   for (const item of nationalCityDatelines) {
     const escaped = item.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`\\b${escaped}\\b`, 'i');
-    if (regex.test(text)) {
+    if (regex.test(storyText)) {
       matchedNationalDateline = item.dateline;
       break;
     }

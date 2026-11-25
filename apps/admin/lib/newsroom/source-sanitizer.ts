@@ -186,39 +186,47 @@ export function normalizeSourceName(
   category?: string,
   district?: string | null
 ): string {
-  const name = (rawSourceName || '').toLowerCase();
+  const cat = (category || '').toLowerCase();
   const dist = (district || '').toLowerCase();
+  const name = (rawSourceName || '').toLowerCase();
 
-  if (name.includes('chenab') || dist.includes('doda') || dist.includes('kishtwar') || dist.includes('ramban')) {
-    return 'KJCPL Chenab Valley Desk';
-  }
-
-  if (name.includes('pir panjal') || dist.includes('poonch') || dist.includes('rajouri')) {
-    return 'KJCPL Pir Panjal Desk';
-  }
-
-  if (name.includes('ladakh') || name.includes('leh') || name.includes('kargil') || dist.includes('leh') || dist.includes('kargil')) {
-    return 'KJCPL Ladakh Frontier Desk';
-  }
-
-  if (name.includes('excelsior') || name.includes('cross town') || dist.includes('jammu') || dist.includes('kathua') || dist.includes('udhampur') || dist.includes('samba')) {
-    return 'KJCPL Jammu Desk';
-  }
-
-  if (name.includes('kashmir') || dist.includes('srinagar') || dist.includes('anantnag') || dist.includes('baramulla') || dist.includes('pulwama')) {
-    return 'KJCPL Kashmir Desk';
-  }
-
-  if (name.includes('al jazeera') || name.includes('bbc') || name.includes('china') || name.includes('iran') || name.includes('scmp') || name.includes('international') || name.includes('world')) {
+  // Scope-first rule: Check international first, then national.
+  // Crucial: 'international'.includes('national') is true, so international MUST be checked first!
+  if (cat.includes('international') || cat.includes('world') || cat.includes('global')) {
     return 'KJCPL Global Desk';
   }
 
-  if (name.includes('pib') || name.includes('dd news') || name.includes('air') || name.includes('hindu') || name.includes('national')) {
+  if (cat.includes('national')) {
     return 'KJCPL National Wire';
   }
 
-  if (name.includes('facebook') || name.includes('social') || name.includes('ground')) {
-    return 'KJCPL Ground Bureau';
+  // Local J&K regional bureaus
+  if (dist.includes('doda') || dist.includes('kishtwar') || dist.includes('ramban') || name.includes('chenab')) {
+    return 'KJCPL Chenab Valley Desk';
+  }
+
+  if (dist.includes('poonch') || dist.includes('rajouri') || name.includes('pir panjal')) {
+    return 'KJCPL Pir Panjal Desk';
+  }
+
+  if (dist.includes('leh') || dist.includes('kargil') || name.includes('ladakh')) {
+    return 'KJCPL Ladakh Frontier Desk';
+  }
+
+  if (dist.includes('jammu') || dist.includes('kathua') || dist.includes('udhampur') || dist.includes('samba') || name.includes('excelsior') || name.includes('cross town')) {
+    return 'KJCPL Jammu Desk';
+  }
+
+  if (dist.includes('srinagar') || dist.includes('anantnag') || dist.includes('baramulla') || dist.includes('pulwama') || name.includes('kashmir')) {
+    return 'KJCPL Kashmir Desk';
+  }
+
+  if (name.includes('al jazeera') || name.includes('bbc') || name.includes('china') || name.includes('iran') || name.includes('scmp')) {
+    return 'KJCPL Global Desk';
+  }
+
+  if (name.includes('pib') || name.includes('dd news') || name.includes('air') || name.includes('hindu')) {
+    return 'KJCPL National Wire';
   }
 
   return 'KJCPL Ground Bureau';
@@ -407,7 +415,7 @@ export function sanitizeDateline(
   // If National or International news, aggressively strip any misplaced J&K local datelines
   if (scope === 'National' || scope === 'International') {
     cleaned = cleaned.replace(
-      /^(?:SRINAGAR|JAMMU|KASHMIR|DODA|KISHTWAR|BHADERWAH|LADAKH|LEH|ANANTNAG|BARAMULLA)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i,
+      /^(?:SRINAGAR|JAMMU|KASHMIR|CHENAB VALLEY|DODA|KISHTWAR|BHADERWAH|RAMBAN|BANIHAL|POONCH|RAJOURI|KATHUA|UDHAMPUR|SAMBA|LADAKH|LEH|ANANTNAG|BARAMULLA)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i,
       ''
     );
   }
@@ -466,22 +474,19 @@ export function sanitizeDraftItem<T extends {
     result.source_url
   );
 
-  // Correct misclassified categories on existing drafts
-  if (geoResult.scope === 'Local News') {
-    if (result.category === 'International' || result.category === 'National' || !result.category) {
-      result.category = geoResult.category;
-    }
-    if (geoResult.district && (!result.district || result.district === 'unknown')) {
-      result.district = geoResult.district;
-    }
-  } else if (geoResult.scope === 'National') {
-    if (result.category === 'International' || !result.category) {
-      result.category = 'National';
-    }
+  // Strict 3-tier geographical categorization:
+  // 1. National: Inside India outside J&K -> category: 'National', district: null (NEVER a J&K district like Doda)
+  // 2. International: Outside India -> category: 'International', district: null (NEVER a J&K district)
+  // 3. Local News: Inside J&K & Ladakh -> category: 'Local News' | 'Problems', district: valid J&K district
+  if (geoResult.scope === 'National') {
+    result.category = 'National';
+    result.district = null;
   } else if (geoResult.scope === 'International') {
-    if (result.category === 'Local News' || !result.category) {
-      result.category = 'International';
-    }
+    result.category = 'International';
+    result.district = null;
+  } else if (geoResult.scope === 'Local News') {
+    result.category = geoResult.category;
+    result.district = geoResult.district;
   }
 
   if (result.summary !== undefined && result.summary !== null) {

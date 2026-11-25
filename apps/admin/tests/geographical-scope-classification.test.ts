@@ -67,6 +67,30 @@ describe('3-Tier Geographic Scope Classifier (Local vs National vs International
     const r3 = classifyNewsGeographicalScope('Tamil Nadu unveils new renewable energy policy');
     assert.equal(r3.scope, 'National');
     assert.equal(r3.category, 'National');
+
+    // Goa / IFFI story from regional Chenab Valley wire feed must NEVER be tagged as Doda/J&K
+    const rGoa = classifyNewsGeographicalScope(
+      'Major Boost for Inclusive Cinema: Cinedubs Partners with IFFI Goa 2026',
+      'CHENAB VALLEY — The International Film Festival of India (IFFI) 2026 in Goa is set to significantly enhance its accessibility features, announcing a strategic partnership with the Cinedubs mobile application.',
+      'Chenab Valley Ground & Social Wire',
+      'Local News'
+    );
+    assert.equal(rGoa.scope, 'National');
+    assert.equal(rGoa.category, 'National');
+    assert.equal(rGoa.district, null, 'Must have district null (never Doda)');
+    assert.equal(rGoa.dateline, 'PANAJI —');
+
+    // Rahul Gandhi / Israel story from regional Chenab Valley wire feed must NEVER be tagged as Doda/J&K
+    const rRahul = classifyNewsGeographicalScope(
+      "Rahul Gandhi's Israel Stance Ignites Opposition Rift, Draws Sharp Rebuke from Allies",
+      "CHENAB VALLEY — Opposition leader Rahul Gandhi's mid-November remarks on India's relationship with Israel have sparked a significant political controversy, drawing sharp criticism from within his own alliance.",
+      'The Chenab Times',
+      'Local News'
+    );
+    assert.equal(rRahul.scope, 'National');
+    assert.equal(rRahul.category, 'National');
+    assert.equal(rRahul.district, null, 'Must have district null (never Doda)');
+    assert.equal(rRahul.dateline, 'NEW DELHI —');
   });
 
   it('correctly classifies news outside India as International News', () => {

@@ -199,6 +199,38 @@ test('Source Sanitizer: sanitizeDraftItem correctly identifies Bengaluru datelin
   assert.ok(!sanitized.summary?.includes('SRINAGAR —'), 'Must not have Srinagar dateline for Bangalore story');
 });
 
+test('Source Sanitizer: sanitizeDraftItem corrects Goa and National wire drafts mislabeled as Doda / Local News', () => {
+  const dirtyGoaDraft = {
+    source_title: 'Major Boost for Inclusive Cinema: Cinedubs Partners with IFFI Goa 2026',
+    summary: 'CHENAB VALLEY — The International Film Festival of India (IFFI) 2026 in Goa is set to significantly enhance its accessibility features, announcing a strategic partnership with the Cinedubs mobile application.',
+    source_name: 'The Chenab Times',
+    category: 'Local News',
+    district: 'doda',
+  };
+
+  const cleanGoa = sanitizeDraftItem(dirtyGoaDraft);
+  assert.equal(cleanGoa.category, 'National');
+  assert.equal(cleanGoa.district, null, 'Must clear district to null');
+  assert.equal(cleanGoa.source_name, 'KJCPL National Wire');
+  assert.ok(cleanGoa.summary?.startsWith('PANAJI —'), `Summary must start with PANAJI —, got: ${cleanGoa.summary?.slice(0, 30)}`);
+  assert.ok(!cleanGoa.summary?.includes('CHENAB VALLEY —'), 'Must strip CHENAB VALLEY dateline');
+
+  const dirtyRahulDraft = {
+    source_title: "Rahul Gandhi's Israel Stance Ignites Opposition Rift, Draws Sharp Rebuke from Allies",
+    summary: "CHENAB VALLEY — Opposition leader Rahul Gandhi's mid-November remarks on India's relationship with Israel have sparked a significant political controversy, drawing sharp criticism from within his own alliance.",
+    source_name: 'The Chenab Times',
+    category: 'Local News',
+    district: 'doda',
+  };
+
+  const cleanRahul = sanitizeDraftItem(dirtyRahulDraft);
+  assert.equal(cleanRahul.category, 'National');
+  assert.equal(cleanRahul.district, null, 'Must clear district to null');
+  assert.equal(cleanRahul.source_name, 'KJCPL National Wire');
+  assert.ok(cleanRahul.summary?.startsWith('NEW DELHI —'), `Summary must start with NEW DELHI —, got: ${cleanRahul.summary?.slice(0, 30)}`);
+  assert.ok(!cleanRahul.summary?.includes('CHENAB VALLEY —'), 'Must strip CHENAB VALLEY dateline');
+});
+
 test('Source Sanitizer: synthesizeFullOriginalBody creates a complete 4-paragraph original report', () => {
   const fullBody = synthesizeFullOriginalBody({
     headline: 'Telangana Announces Strategic Plan to Expand Commercial Stevia Cultivation',
