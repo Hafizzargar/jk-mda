@@ -65,6 +65,9 @@ function getDraftCountdown(draft: AIDraft, currentTime: number): { isAutoApprove
 function getDraftAiEvaluation(draft: AIDraft): {
   passed: boolean;
   decision: 'auto_approved' | 'manual_review_required';
+  editorialPriority?: 'P1_JAMMU_KASHMIR' | 'P2_NATIONAL_ACCIDENTS' | 'P3_STRATEGIC_INDIA_CHINA' | 'P4_INTERNATIONAL';
+  priorityLabel?: string;
+  priorityScore?: number;
   checks: {
     quality: { passed: boolean; score: number; details: string };
     copyright: { passed: boolean; score: number; details: string };
@@ -1158,6 +1161,26 @@ export default function AIDraftsApprovalPage() {
                 {/* Top Row: Pills & Date */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {aiEval?.editorialPriority === 'P1_JAMMU_KASHMIR' && (
+                      <span className="rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 px-2 py-0.5 font-bold font-mono">
+                        🏔️ P1: J&K Regional
+                      </span>
+                    )}
+                    {aiEval?.editorialPriority === 'P2_NATIONAL_ACCIDENTS' && (
+                      <span className="rounded-md bg-amber-950/80 text-amber-300 border border-amber-800/60 px-2 py-0.5 font-bold font-mono">
+                        🚨 P2: National Accident/Safety
+                      </span>
+                    )}
+                    {aiEval?.editorialPriority === 'P3_STRATEGIC_INDIA_CHINA' && (
+                      <span className="rounded-md bg-rose-950/80 text-rose-300 border border-rose-800/60 px-2 py-0.5 font-bold font-mono">
+                        🛡️ P3: India-China &amp; Border
+                      </span>
+                    )}
+                    {aiEval?.editorialPriority === 'P4_INTERNATIONAL' && (
+                      <span className="rounded-md bg-blue-950/80 text-blue-300 border border-blue-800/60 px-2 py-0.5 font-bold font-mono">
+                        🌐 P4: International Wire
+                      </span>
+                    )}
                     <span className="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300 border border-slate-700">
                       {draft.source_name || 'KJCPL Wire'}
                     </span>

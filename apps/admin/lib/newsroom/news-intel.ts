@@ -34,62 +34,205 @@ export interface NewsIntelItem {
   created_at?: string;
 }
 
-export const OFFICIAL_NEWS_FEEDS = [
-  // --- Priority 1A: Chenab Valley Ground Bureau (Doda, Kishtwar, Ramban, Bhaderwah, Banihal) ---
-  { name: 'The Chenab Times (Rural Ground Bureau)', url: 'https://thechenabtimes.com/feed/' },
+export interface OfficialNewsFeed {
+  name: string;
+  url: string;
+  priorityTier: 1 | 2 | 3 | 4;
+  region: string;
+  category: string;
+}
+
+export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
+  // =========================================================================
+  // PRIORITY 1: JAMMU & KASHMIR GROUND & REGIONAL NEWS (CORE PRIORITY)
+  // =========================================================================
+  {
+    name: 'The Chenab Times (Rural Ground Bureau)',
+    url: 'https://thechenabtimes.com/feed/',
+    priorityTier: 1,
+    region: 'Chenab Valley',
+    category: 'Local News',
+  },
   {
     name: 'Chenab Valley Ground & Social Wire',
     url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Chenab+Times%22)+(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Thathri+OR+Assar)+(issue+OR+accident+OR+power+OR+road+OR+water+OR+hospital+OR+protest+OR+news)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Chenab Valley',
+    category: 'Local News',
   },
   {
     name: 'Chenab Valley Civic & District Administration Wire',
     url: 'https://news.google.com/rss/search?q=(Doda+OR+Kishtwar+OR+Ramban+OR+Bhaderwah+OR+Banihal)+(NH244+OR+NH44+OR+DC+OR+administration+OR+landslide+OR+weather+OR+traffic+OR+snow)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Chenab Valley',
+    category: 'Problems',
   },
-
-  // --- Priority 1B: Pir Panjal & Border Corridors (Rajouri, Poonch, Mendhar, Surankote) ---
   {
     name: 'Pir Panjal Ground & Social Wire (Rajouri & Poonch)',
     url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Early+Times%22)+(Rajouri+OR+Poonch+OR+Mendhar+OR+Surankote+OR+Thanamandi+OR+Nowshera)+(issue+OR+accident+OR+border+OR+road+OR+power+OR+hospital+OR+protest+OR+news)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Pir Panjal',
+    category: 'Local News',
   },
   {
     name: 'Pir Panjal Civic & Mughal Road Wire',
     url: 'https://news.google.com/rss/search?q=(Poonch+OR+Rajouri+OR+Surankote+OR+Mendhar)+(%22Mughal+Road%22+OR+DC+OR+administration+OR+weather+OR+traffic+OR+hospital)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Pir Panjal',
+    category: 'Problems',
   },
-
-  // --- Priority 1C: Leh & Ladakh Frontier Desk (Leh & Kargil) ---
   {
     name: 'Leh & Ladakh Ground & Social Wire (Leh & Kargil)',
     url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Reach+Ladakh%22+OR+%22Voice+of+Ladakh%22)+(Leh+OR+Kargil+OR+Ladakh)+(issue+OR+snow+OR+zojila+OR+pass+OR+cold+OR+water+OR+protest+OR+LAHDC)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Leh & Ladakh',
+    category: 'Local News',
   },
   {
     name: 'Leh & Kargil Frontier Administration Watch',
     url: 'https://news.google.com/rss/search?q=(Leh+OR+Kargil+OR+Ladakh+OR+Zojila+OR+Drass)+(LAHDC+OR+administration+OR+highway+OR+weather+OR+status)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Leh & Ladakh',
+    category: 'Problems',
   },
-
-  // --- Priority 1D: Rural J&K Administration & Civic Aggregators ---
   {
     name: 'Cross Town News (Rural Administration & Civic)',
     url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+(Doda+OR+Kishtwar+OR+Ramban+OR+Poonch+OR+Rajouri+OR+Leh+OR+Kargil)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Jammu & Kashmir',
+    category: 'Local News',
+  },
+  {
+    name: 'Daily Excelsior',
+    url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Jammu & Kashmir',
+    category: 'Local News',
+  },
+  {
+    name: 'Greater Kashmir',
+    url: 'https://www.greaterkashmir.com/feed/',
+    priorityTier: 1,
+    region: 'Kashmir Valley',
+    category: 'Local News',
+  },
+  {
+    name: 'Kashmir Observer',
+    url: 'https://kashmirobserver.net/feed/',
+    priorityTier: 1,
+    region: 'Kashmir Valley',
+    category: 'Local News',
+  },
+  {
+    name: 'Kashmir Life',
+    url: 'https://kashmirlife.net/feed/',
+    priorityTier: 1,
+    region: 'Kashmir Valley',
+    category: 'Local News',
+  },
+  {
+    name: 'Rising Kashmir',
+    url: 'https://risingkashmir.com/feed/',
+    priorityTier: 1,
+    region: 'Kashmir Valley',
+    category: 'Local News',
   },
 
-  // --- Priority 2: Leading Jammu & Kashmir Regional Platforms ---
-  { name: 'Daily Excelsior', url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com&hl=en-IN&gl=IN&ceid=IN:en' },
-  { name: 'Greater Kashmir', url: 'https://www.greaterkashmir.com/feed/' },
-  { name: 'Kashmir Observer', url: 'https://kashmirobserver.net/feed/' },
-  { name: 'Kashmir Life', url: 'https://kashmirlife.net/feed/' },
-  { name: 'Rising Kashmir', url: 'https://risingkashmir.com/feed/' },
+  // =========================================================================
+  // PRIORITY 2: NATIONAL NEWS (ACCIDENTS, HIGHWAY EMERGENCIES & GOVERNANCE)
+  // =========================================================================
+  {
+    name: 'National Accidents, Emergencies & Rescue Wire',
+    url: 'https://news.google.com/rss/search?q=(site:indiatoday.in+OR+site:ndtv.com+OR+site:hindustantimes.com+OR+site:thehindu.com)+(accident+OR+crash+OR+derailment+OR+%22bus+plunges%22+OR+%22fire+breaks+out%22+OR+landslide+OR+%22killed%22+OR+%22injured%22)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 2,
+    region: 'National',
+    category: 'National',
+  },
+  {
+    name: 'National Highway, Expressway & Transit Safety Wire',
+    url: 'https://news.google.com/rss/search?q=(India+highway+OR+expressway+OR+train)+(accident+OR+crash+OR+derailment+OR+explosion+OR+collapse+OR+killed+OR+injured)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 2,
+    region: 'National',
+    category: 'National',
+  },
+  {
+    name: 'PIB National News',
+    url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2',
+    priorityTier: 2,
+    region: 'National',
+    category: 'National',
+  },
+  {
+    name: 'DD News National',
+    url: 'https://ddnews.gov.in/en/feed/',
+    priorityTier: 2,
+    region: 'National',
+    category: 'National',
+  },
+  {
+    name: 'The Hindu National',
+    url: 'https://www.thehindu.com/news/national/feeder/default.rss',
+    priorityTier: 2,
+    region: 'National',
+    category: 'National',
+  },
+  {
+    name: 'AIR News Regional',
+    url: 'https://www.newsonair.gov.in/feed/',
+    priorityTier: 2,
+    region: 'National',
+    category: 'National',
+  },
 
-  // --- Priority 3: Official Regional & National Desks ---
-  { name: 'AIR News Regional', url: 'https://www.newsonair.gov.in/feed/' },
-  { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2' },
-  { name: 'DD News National', url: 'https://ddnews.gov.in/en/feed/' },
-  { name: 'The Hindu National', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
+  // =========================================================================
+  // PRIORITY 3: STRATEGIC & BILATERAL EVENTS (CHINA-INDIA BORDER / DEFENSE)
+  // =========================================================================
+  {
+    name: 'India-China Border, LAC & Defense Strategic Wire',
+    url: 'https://news.google.com/rss/search?q=(%22India+China%22+OR+%22India-China%22+OR+LAC+OR+%22Line+of+Actual+Control%22+OR+Galwan+OR+%22Indo-China%22+OR+%22Ladakh+border%22+OR+%22disengagement%22+OR+%22border+clash%22+OR+%22troop+disengagement%22+OR+%22border+standoff%22+OR+%22military+talks%22)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 3,
+    region: 'Frontier Strategic',
+    category: 'National',
+  },
+  {
+    name: 'Frontier Security & Border Strategic Watch',
+    url: 'https://news.google.com/rss/search?q=(%22Indian+Army%22+border+OR+%22Ministry+of+Defence%22+OR+%22PLA%22+OR+%22Arunachal+border%22+OR+%22Eastern+Ladakh%22)&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 3,
+    region: 'Frontier Strategic',
+    category: 'National',
+  },
 
-  // --- Priority 4: International & Global Desks ---
-  { name: 'Al Jazeera International', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
-  { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
-  { name: 'South China Morning Post', url: 'https://www.scmp.com/rss/feed/' },
-  { name: 'Iran International', url: 'https://www.iranintl.com/en/feed' },
+  // =========================================================================
+  // PRIORITY 4: MAJOR INTERNATIONAL & GLOBAL DESKS
+  // =========================================================================
+  {
+    name: 'Al Jazeera International',
+    url: 'https://www.aljazeera.com/xml/rss/all.xml',
+    priorityTier: 4,
+    region: 'Global Desk',
+    category: 'International',
+  },
+  {
+    name: 'BBC World News',
+    url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+    priorityTier: 4,
+    region: 'Global Desk',
+    category: 'International',
+  },
+  {
+    name: 'South China Morning Post',
+    url: 'https://www.scmp.com/rss/feed/',
+    priorityTier: 4,
+    region: 'Global Desk',
+    category: 'International',
+  },
+  {
+    name: 'Iran International',
+    url: 'https://www.iranintl.com/en/feed',
+    priorityTier: 4,
+    region: 'Global Desk',
+    category: 'International',
+  },
 ];
 
 export const FALLBACK_FREE_MODELS = [
@@ -373,6 +516,13 @@ export async function runNewsIntelCycle(
     (f) => !disabledFeeds.includes(f.url) && !disabledFeeds.includes(f.name)
   );
 
+  // Strictly enforce 4-tier editorial priority hierarchy:
+  // Tier 1: Jammu & Kashmir Local & Regional News (highest priority, searched and evaluated first)
+  // Tier 2: National Breaking Accidents, Emergencies & Major Public Safety
+  // Tier 3: Strategic Bilateral & Frontier Developments (China-India Border, LAC, Defense)
+  // Tier 4: Major International News Wire
+  activeFeeds.sort((a, b) => (a.priorityTier || 3) - (b.priorityTier || 3));
+
   for (const feed of activeFeeds) {
     if (made >= maxStories) break;
 
@@ -627,6 +777,9 @@ Text: ${snippet || title}`;
           auto_approved: true,
           scheduled_live_at: scheduledLiveAt.toISOString(),
           delay_minutes: 5,
+          editorial_priority: aiEvaluation.editorialPriority,
+          priority_label: aiEvaluation.priorityLabel,
+          priority_score: aiEvaluation.priorityScore,
           ai_evaluation: aiEvaluation,
           original_claims: Array.isArray(parsed.claims) ? parsed.claims : [],
         } as any;
@@ -649,17 +802,20 @@ Text: ${snippet || title}`;
           dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
         });
 
-        console.log(`  ⚡ [NewsIntel] Passed All Automatic AI Checks (Quality, Copyright, Relevance) -> Auto-Approved: "${cleanEnglishHeadline.slice(0, 60)}..."`);
+        console.log(`  ⚡ [NewsIntel] Passed All Automatic AI Checks (Quality, Copyright, Relevance) -> Auto-Approved [${aiEvaluation.priorityLabel}]: "${cleanEnglishHeadline.slice(0, 60)}..."`);
       } else {
         // Routed to Manual: Editor Reviews (either failed automatic check or auto-publish disabled)
         payload.claims = {
           auto_approved: false,
           manual_review_required: true,
+          editorial_priority: aiEvaluation.editorialPriority,
+          priority_label: aiEvaluation.priorityLabel,
+          priority_score: aiEvaluation.priorityScore,
           ai_evaluation: aiEvaluation,
           original_claims: Array.isArray(parsed.claims) ? parsed.claims : [],
         } as any;
         payload.status = 'pending';
-        console.log(`  👤 [NewsIntel] Routed to Manual Editor Review (${aiEvaluation.passed ? 'Auto-pilot disabled' : aiEvaluation.reasons.join('; ')}): "${cleanEnglishHeadline.slice(0, 60)}..."`);
+        console.log(`  👤 [NewsIntel] Routed to Manual Editor Review (${aiEvaluation.passed ? 'Auto-pilot disabled' : aiEvaluation.reasons.join('; ')}) [${aiEvaluation.priorityLabel}]: "${cleanEnglishHeadline.slice(0, 60)}..."`);
       }
 
       const { error: insertErr } = await sb.from('ai_drafts').insert(payload);

@@ -13,6 +13,12 @@
 
 import { COMPETITOR_OUTLETS } from './source-sanitizer';
 
+export type EditorialPriority =
+  | 'P1_JAMMU_KASHMIR'
+  | 'P2_NATIONAL_ACCIDENTS'
+  | 'P3_STRATEGIC_INDIA_CHINA'
+  | 'P4_INTERNATIONAL';
+
 export interface AiCheckDetail {
   passed: boolean;
   score: number; // 0 to 100
@@ -22,6 +28,9 @@ export interface AiCheckDetail {
 export interface AiEvaluationReport {
   passed: boolean;
   decision: 'auto_approved' | 'manual_review_required';
+  editorialPriority: EditorialPriority;
+  priorityLabel: string;
+  priorityScore: number;
   checks: {
     quality: AiCheckDetail;
     copyright: AiCheckDetail;
@@ -29,6 +38,104 @@ export interface AiEvaluationReport {
   };
   reasons: string[];
   evaluatedAt: string;
+}
+
+/**
+ * Classifies the editorial importance into KJCPL's 4-Tier Strategic Priority Hierarchy:
+ * Priority 1: Jammu & Kashmir Local & Regional News (core mission, highest priority)
+ * Priority 2: National Breaking Accidents, Highway Emergencies & Public Safety
+ * Priority 3: Strategic Bilateral & Frontier Defense (India-China border, LAC, Galwan, defense standoff)
+ * Priority 4: Major International News Wire
+ */
+export function detectEditorialPriority(
+  headline: string,
+  summary: string,
+  category: string,
+  district?: string | null
+): {
+  priority: EditorialPriority;
+  priorityScore: number;
+  priorityLabel: string;
+} {
+  const combined = `${headline} ${summary} ${category} ${district || ''}`.toLowerCase();
+  const cat = (category || '').toLowerCase().trim();
+
+  // 1. Priority 3: Strategic Frontier & Bilateral Events (India-China Border / LAC / Galwan / Defense Standoff)
+  // Evaluated before generic J&K Ladakh checks so strategic China-India military/border talks are explicitly classified P3
+  const isIndiaChinaOrBorder =
+    /\b(india[\s-]china|indo[\s-]china|lac\b|line of actual control|galwan|pla\b|chinese troops|chinese army|ladakh border|eastern ladakh|disengagement|border standoff|arunachal border|military commander talks|bilateral border|frontier defense)\b/i.test(combined);
+
+  if (isIndiaChinaOrBorder) {
+    return {
+      priority: 'P3_STRATEGIC_INDIA_CHINA',
+      priorityScore: 85,
+      priorityLabel: 'Priority 3: India-China & Strategic Frontier Dispatch',
+    };
+  }
+
+  // 2. Priority 1: Jammu & Kashmir Ground & Regional News (core regional focus)
+  const isJk =
+    Boolean(district && district.trim().length > 0) ||
+    cat.includes('local') ||
+    cat.includes('problem') ||
+    /\b(srinagar|kashmir|jammu|doda|kishtwar|ramban|bhaderwah|banihal|rajouri|poonch|anantnag|baramulla|pulwama|kupwara|shopian|kulgam|ganderbal|budgam|bandipora|reasi|udhampur|kathua|samba|leh|kargil|ladakh|j&k|dal lake|lal chowk|nh44|nh244|mughal road|zojila|sinthan)\b/i.test(combined);
+
+  if (isJk) {
+    return {
+      priority: 'P1_JAMMU_KASHMIR',
+      priorityScore: 100,
+      priorityLabel: 'Priority 1: Jammu & Kashmir Regional Dispatch',
+    };
+  }
+
+  // 3. Priority 2: National Breaking Accidents, Emergencies & Disasters
+  const isNationalAccident =
+    /\b(accident|bus plunges|train derail|derailment|collision|plane crash|helicopter crash|fire breaks out|massive blaze|landslide kills|building collapse|bridge collapse|died in accident|killed in crash|injured in mishap|cylinder blast|gas leak|floods kill|cyclone|boat capsizes|highway tragedy|rescue operation)\b/i.test(combined);
+
+  if (isNationalAccident) {
+    return {
+      priority: 'P2_NATIONAL_ACCIDENTS',
+      priorityScore: 90,
+      priorityLabel: 'Priority 2: National Breaking Accident & Emergency',
+    };
+  }
+
+  // Check if specifically International
+  const isInternational =
+    cat === 'international' ||
+    cat.includes('international') ||
+    cat.includes('global') ||
+    cat.includes('world') ||
+    combined.startsWith('international report') ||
+    /\b(gaza|israel|palestine|white house|pentagon|united nations|un security council|biden|trump|putin|zelenskyy|kyiv|moscow|tehran|beijing|taiwan|bangladesh|nepal|sri lanka)\b/i.test(combined);
+
+  if (isInternational) {
+    return {
+      priority: 'P4_INTERNATIONAL',
+      priorityScore: 70,
+      priorityLabel: 'Priority 4: International Wire Dispatch',
+    };
+  }
+
+  // 4. Other National news
+  const isNational =
+    (cat.includes('national') && !cat.includes('international')) ||
+    /\b(union cabinet|parliament|lok sabha|rajya sabha|supreme court|election commission|pmo|prime minister modi|new delhi|central government)\b/i.test(combined);
+
+  if (isNational) {
+    return {
+      priority: 'P2_NATIONAL_ACCIDENTS',
+      priorityScore: 80,
+      priorityLabel: 'Priority 2: National Broadsheet Report',
+    };
+  }
+
+  // Default to International
+  return {
+    priority: 'P4_INTERNATIONAL',
+    priorityScore: 70,
+    priorityLabel: 'Priority 4: International Wire Dispatch',
+  };
 }
 
 const COMMERCIAL_SPAM_PATTERNS = [
@@ -208,13 +315,17 @@ export function runAutomaticAiChecks(input: {
   }
 
   // ==========================================
-  // FINAL DECISION
+  // FINAL DECISION & EDITORIAL PRIORITY
   // ==========================================
+  const priorityInfo = detectEditorialPriority(headline, summary, category, input.district);
   const allPassed = qualityPassed && copyrightPassed && relevancePassed;
 
   return {
     passed: allPassed,
     decision: allPassed ? 'auto_approved' : 'manual_review_required',
+    editorialPriority: priorityInfo.priority,
+    priorityLabel: priorityInfo.priorityLabel,
+    priorityScore: priorityInfo.priorityScore,
     checks: {
       quality: qualityDetail,
       copyright: copyrightDetail,
