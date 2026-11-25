@@ -268,6 +268,7 @@ function ArticlesPageContent() {
     }
     setIsLoading(false);
     void loadStatusCounts();
+    void loadSocialStatus();
   };
 
   useEffect(() => {
@@ -662,6 +663,68 @@ function ArticlesPageContent() {
   const [isSharingInstagram, setIsSharingInstagram] = useState<string | null>(null);
   const [isSharingFacebook, setIsSharingFacebook] = useState<string | null>(null);
 
+  // Social Distribution Live Registry & Auto-Post Settings
+  const [socialRegistry, setSocialRegistry] = useState<
+    Record<string, { facebook?: { live: boolean; postId?: string }; instagram?: { live: boolean; postId?: string } }>
+  >({});
+  const [autoPostSettings, setAutoPostSettings] = useState({
+    facebook: false,
+    instagram: false,
+  });
+  const [isTogglingAutoPost, setIsTogglingAutoPost] = useState<{ facebook?: boolean; instagram?: boolean }>({});
+
+  const loadSocialStatus = async () => {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      const res = await fetch('/api/social/status', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.registry) setSocialRegistry(json.registry);
+        if (json.autoPost) setAutoPostSettings(json.autoPost);
+      }
+    } catch (err) {
+      console.warn('Could not load social status:', err);
+    }
+  };
+
+  const handleToggleAutoPost = async (platform: 'facebook' | 'instagram') => {
+    const nextVal = !autoPostSettings[platform];
+    setIsTogglingAutoPost((prev) => ({ ...prev, [platform]: true }));
+    const label = platform === 'facebook' ? 'Facebook' : 'Instagram';
+    const toastId = toast.loading(`${nextVal ? 'Enabling' : 'Disabling'} auto-post to ${label}...`);
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      const res = await fetch('/api/social/status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ platform, autoPost: nextVal }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to update auto-post setting.');
+
+      setAutoPostSettings((prev) => ({ ...prev, [platform]: nextVal }));
+      toast.success(
+        nextVal
+          ? `⚡ Auto-post to ${label} is ON! New stories will broadcast automatically.`
+          : `⏸️ Auto-post to ${label} is OFF.`,
+        { id: toastId }
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(msg, { id: toastId });
+    } finally {
+      setIsTogglingAutoPost((prev) => ({ ...prev, [platform]: false }));
+    }
+  };
+
   const handleShareToFacebook = async (article: Article) => {
     try {
       setIsSharingFacebook(article.id);
@@ -680,6 +743,13 @@ function ArticlesPageContent() {
       const json = await res.json();
       if (res.ok && json.success) {
         toast.success(`Broadcasted to Facebook Page successfully! (Post ID: ${json.postId})`);
+        setSocialRegistry((prev) => ({
+          ...prev,
+          [article.id]: {
+            ...prev[article.id],
+            facebook: { live: true, postId: json.postId },
+          },
+        }));
       } else {
         toast.error(json.error || 'Failed to broadcast to Facebook. Check Settings ➔ Facebook Broadcast.');
       }
@@ -708,6 +778,13 @@ function ArticlesPageContent() {
       const json = await res.json();
       if (res.ok && json.success) {
         toast.success(`Broadcasted to Instagram successfully! (Post ID: ${json.postId})`);
+        setSocialRegistry((prev) => ({
+          ...prev,
+          [article.id]: {
+            ...prev[article.id],
+            instagram: { live: true, postId: json.postId },
+          },
+        }));
       } else {
         toast.error(json.error || 'Failed to broadcast to Instagram. Check Settings ➔ Instagram Broadcast.');
       }
@@ -1013,42 +1090,82 @@ function ArticlesPageContent() {
 
 
             {/* Broadcast to Facebook */}
-            {article.status === 'published' && (
-              <button
-                type="button"
-                onClick={() => handleShareToFacebook(article)}
-                disabled={isSharingFacebook === article.id}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600 shadow-2xs hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 dark:border-blue-900/50 dark:bg-slate-800 dark:text-blue-400 dark:hover:bg-slate-700 transition cursor-pointer"
-                title="Broadcast to Facebook Page"
-              >
-                {isSharingFacebook === article.id ? (
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-                ) : (
-                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                  </svg>
-                )}
-              </button>
-            )}
+            {article.status === 'published' && (() => {
+              const isFbLive = Boolean(socialRegistry[article.id]?.facebook?.live);
+              const postId = socialRegistry[article.id]?.facebook?.postId;
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleShareToFacebook(article)}
+                  disabled={isSharingFacebook === article.id}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                    isFbLive
+                      ? 'bg-blue-600 text-white border border-blue-500 shadow-sm shadow-blue-500/40 hover:bg-blue-700 ring-1 ring-blue-400/50'
+                      : 'border border-slate-200 bg-white text-slate-400 shadow-2xs hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-blue-400 dark:hover:bg-slate-700'
+                  }`}
+                  title={
+                    isFbLive
+                      ? `Live on Facebook! (Post ID: ${postId || ''}) — Click to broadcast update`
+                      : 'Not on Facebook — Click to Broadcast now'
+                  }
+                >
+                  {isSharingFacebook === article.id ? (
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <>
+                      <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                      </svg>
+                      {isFbLive && (
+                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border-2 border-white dark:border-slate-900" />
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })()}
 
             {/* Broadcast to Instagram */}
-            {article.status === 'published' && (
-              <button
-                type="button"
-                onClick={() => handleShareToInstagram(article)}
-                disabled={isSharingInstagram === article.id}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-pink-200 bg-white text-pink-600 shadow-2xs hover:bg-pink-50 hover:text-pink-700 hover:border-pink-300 dark:border-pink-900/50 dark:bg-slate-800 dark:text-pink-400 dark:hover:bg-slate-700 transition cursor-pointer"
-                title="Broadcast to Instagram"
-              >
-                {isSharingInstagram === article.id ? (
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-pink-500 border-t-transparent" />
-                ) : (
-                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.13-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
-                  </svg>
-                )}
-              </button>
-            )}
+            {article.status === 'published' && (() => {
+              const isIgLive = Boolean(socialRegistry[article.id]?.instagram?.live);
+              const postId = socialRegistry[article.id]?.instagram?.postId;
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleShareToInstagram(article)}
+                  disabled={isSharingInstagram === article.id}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                    isIgLive
+                      ? 'bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white shadow-sm shadow-pink-500/40 border border-transparent hover:opacity-95 ring-1 ring-pink-400/50'
+                      : 'border border-slate-200 bg-white text-slate-400 shadow-2xs hover:text-pink-600 hover:border-pink-300 hover:bg-pink-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-pink-400 dark:hover:bg-slate-700'
+                  }`}
+                  title={
+                    isIgLive
+                      ? `Live on Instagram! (@kjcpl.network — Post ID: ${postId || ''}) — Click to broadcast update`
+                      : 'Not on Instagram — Click to Broadcast now'
+                  }
+                >
+                  {isSharingInstagram === article.id ? (
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <>
+                      <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.13-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                      </svg>
+                      {isIgLive && (
+                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border-2 border-white dark:border-slate-900" />
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })()}
 
             {/* Delete */}
             {canDelete && (
@@ -1232,42 +1349,82 @@ function ArticlesPageContent() {
 
 
             {/* Broadcast to Facebook */}
-            {article.status === 'published' && (
-              <button
-                type="button"
-                onClick={() => handleShareToFacebook(article)}
-                disabled={isSharingFacebook === article.id}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600 shadow-2xs hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 dark:border-blue-900/50 dark:bg-slate-800 dark:text-blue-400 dark:hover:bg-slate-700 transition cursor-pointer"
-                title="Broadcast to Facebook Page"
-              >
-                {isSharingFacebook === article.id ? (
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-                ) : (
-                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                  </svg>
-                )}
-              </button>
-            )}
+            {article.status === 'published' && (() => {
+              const isFbLive = Boolean(socialRegistry[article.id]?.facebook?.live);
+              const postId = socialRegistry[article.id]?.facebook?.postId;
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleShareToFacebook(article)}
+                  disabled={isSharingFacebook === article.id}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                    isFbLive
+                      ? 'bg-blue-600 text-white border border-blue-500 shadow-sm shadow-blue-500/40 hover:bg-blue-700 ring-1 ring-blue-400/50'
+                      : 'border border-slate-200 bg-white text-slate-400 shadow-2xs hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-blue-400 dark:hover:bg-slate-700'
+                  }`}
+                  title={
+                    isFbLive
+                      ? `Live on Facebook! (Post ID: ${postId || ''}) — Click to broadcast update`
+                      : 'Not on Facebook — Click to Broadcast now'
+                  }
+                >
+                  {isSharingFacebook === article.id ? (
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <>
+                      <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                      </svg>
+                      {isFbLive && (
+                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border-2 border-white dark:border-slate-900" />
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })()}
 
             {/* Broadcast to Instagram */}
-            {article.status === 'published' && (
-              <button
-                type="button"
-                onClick={() => handleShareToInstagram(article)}
-                disabled={isSharingInstagram === article.id}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-pink-200 bg-white text-pink-600 shadow-2xs hover:bg-pink-50 hover:text-pink-700 hover:border-pink-300 dark:border-pink-900/50 dark:bg-slate-800 dark:text-pink-400 dark:hover:bg-slate-700 transition cursor-pointer"
-                title="Broadcast to Instagram"
-              >
-                {isSharingInstagram === article.id ? (
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-pink-500 border-t-transparent" />
-                ) : (
-                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.13-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
-                  </svg>
-                )}
-              </button>
-            )}
+            {article.status === 'published' && (() => {
+              const isIgLive = Boolean(socialRegistry[article.id]?.instagram?.live);
+              const postId = socialRegistry[article.id]?.instagram?.postId;
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleShareToInstagram(article)}
+                  disabled={isSharingInstagram === article.id}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                    isIgLive
+                      ? 'bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white shadow-sm shadow-pink-500/40 border border-transparent hover:opacity-95 ring-1 ring-pink-400/50'
+                      : 'border border-slate-200 bg-white text-slate-400 shadow-2xs hover:text-pink-600 hover:border-pink-300 hover:bg-pink-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-pink-400 dark:hover:bg-slate-700'
+                  }`}
+                  title={
+                    isIgLive
+                      ? `Live on Instagram! (@kjcpl.network — Post ID: ${postId || ''}) — Click to broadcast update`
+                      : 'Not on Instagram — Click to Broadcast now'
+                  }
+                >
+                  {isSharingInstagram === article.id ? (
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <>
+                      <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.13-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                      </svg>
+                      {isIgLive && (
+                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border-2 border-white dark:border-slate-900" />
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })()}
 
             {canDelete && (
               <button
@@ -1312,15 +1469,79 @@ function ArticlesPageContent() {
             </p>
           </div>
 
-          {can('article.create') ? (
-            <Link
-              href="/articles/new"
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-slate-950 px-4 py-2 text-xs sm:text-sm font-bold shadow-2xs transition-colors shrink-0"
-            >
-              <span className="text-base leading-none font-bold">+</span>
-              <span>New article</span>
-            </Link>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* FB Auto-Post Toggle */}
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3 py-1.5 shadow-2xs">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white text-[10px] font-bold">
+                f
+              </span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                FB Auto
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoPostSettings.facebook}
+                disabled={isTogglingAutoPost.facebook}
+                onClick={() => handleToggleAutoPost('facebook')}
+                title={
+                  autoPostSettings.facebook
+                    ? 'Facebook Auto-Broadcast is ON (new articles post automatically) — Click to Turn OFF'
+                    : 'Facebook Auto-Broadcast is OFF — Click to Turn ON'
+                }
+                className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                  autoPostSettings.facebook ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
+                    autoPostSettings.facebook ? 'translate-x-3.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* IG Auto-Post Toggle */}
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3 py-1.5 shadow-2xs">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white text-[10px] font-bold">
+                📸
+              </span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                IG Auto
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoPostSettings.instagram}
+                disabled={isTogglingAutoPost.instagram}
+                onClick={() => handleToggleAutoPost('instagram')}
+                title={
+                  autoPostSettings.instagram
+                    ? 'Instagram Auto-Broadcast is ON (new articles post automatically) — Click to Turn OFF'
+                    : 'Instagram Auto-Broadcast is OFF — Click to Turn ON'
+                }
+                className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                  autoPostSettings.instagram ? 'bg-pink-600' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
+                    autoPostSettings.instagram ? 'translate-x-3.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {can('article.create') ? (
+              <Link
+                href="/articles/new"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-slate-950 px-4 py-2 text-xs sm:text-sm font-bold shadow-2xs transition-colors shrink-0"
+              >
+                <span className="text-base leading-none font-bold">+</span>
+                <span>New article</span>
+              </Link>
+            ) : null}
+          </div>
         </div>
 
         {/* Horizontal Status Tabs with Cyan Active Indicator Line */}

@@ -1,5 +1,6 @@
 import { authenticateEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { postArticleToFacebook } from '@/lib/social/facebook';
+import { recordSocialBroadcast } from '@/lib/social/registry';
 
 const PUBLISH_ROLES = ['owner', 'superadmin', 'admin', 'editor'];
 
@@ -41,15 +42,23 @@ export async function POST(request: Request) {
     });
 
     if (postResult.success) {
-      await authorization.service.from('audit_logs').insert({
-        actor_profile_id: authorization.user.id,
-        action: 'social.facebook.published',
-        target_type: 'article',
-        target_id: article.id,
-        result: 'success',
-        reason: `Article "${article.title.slice(0, 50)}" published to Facebook Page (Post ID: ${postResult.postId})`,
-        ...authorization.auditContext,
-      });
+      await Promise.all([
+        authorization.service.from('audit_logs').insert({
+          actor_profile_id: authorization.user.id,
+          action: 'social.facebook.published',
+          target_type: 'article',
+          target_id: article.id,
+          result: 'success',
+          reason: `Article "${article.title.slice(0, 50)}" published to Facebook Page (Post ID: ${postResult.postId})`,
+          ...authorization.auditContext,
+        }),
+        recordSocialBroadcast(authorization.service, {
+          articleId: article.id,
+          platform: 'facebook',
+          postId: postResult.postId,
+          permalink: postResult.permalink,
+        }),
+      ]);
 
       return Response.json({
         success: true,

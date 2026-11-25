@@ -2,6 +2,7 @@ import { authorizeEmployeeRequest, isEmployeeAuthorization, requireRecentAuthent
 import { UUID_PATTERN } from '@/lib/article-validation';
 import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
 import { getFacebookSettings, postArticleToFacebook } from '@/lib/social/facebook';
+import { recordSocialBroadcast } from '@/lib/social/registry';
 
 export async function POST(
   request: Request,
@@ -125,18 +126,35 @@ export async function POST(
 
     // Trigger Social Media (Instagram & Facebook) auto-post asynchronously in background if enabled
     if (data && !error) {
+      const artData = data as any;
       getInstagramSettings(service)
-        .then((igConfig) => {
+        .then(async (igConfig) => {
           if (igConfig.auto_post_enabled && igConfig.account_id && igConfig.access_token) {
-            return postArticleToInstagram(service, data as any);
+            const res = await postArticleToInstagram(service, artData);
+            if (res.success) {
+              await recordSocialBroadcast(service, {
+                articleId: artData.id,
+                platform: 'instagram',
+                postId: res.postId,
+                permalink: res.permalink,
+              });
+            }
           }
         })
         .catch((igErr) => console.warn('[Auto-Post Instagram] Non-blocking warning:', igErr?.message));
 
       getFacebookSettings(service)
-        .then((fbConfig) => {
+        .then(async (fbConfig) => {
           if (fbConfig.auto_post_enabled && fbConfig.page_id && fbConfig.access_token) {
-            return postArticleToFacebook(service, data as any);
+            const res = await postArticleToFacebook(service, artData);
+            if (res.success) {
+              await recordSocialBroadcast(service, {
+                articleId: artData.id,
+                platform: 'facebook',
+                postId: res.postId,
+                permalink: res.permalink,
+              });
+            }
           }
         })
         .catch((fbErr) => console.warn('[Auto-Post Facebook] Non-blocking warning:', fbErr?.message));
