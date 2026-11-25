@@ -128,6 +128,20 @@ export async function postArticleToFacebook(
     };
   }
 
+  // Automatically resolve the official Page Access Token if a user token was provided
+  let effectiveToken = config.access_token;
+  try {
+    const pageTokenRes = await fetch(
+      `https://graph.facebook.com/v19.0/${encodeURIComponent(config.page_id)}?fields=access_token&access_token=${encodeURIComponent(config.access_token)}`
+    );
+    const pageTokenData = await pageTokenRes.json();
+    if (pageTokenData.access_token) {
+      effectiveToken = pageTokenData.access_token;
+    }
+  } catch {
+    // Fall back to config.access_token
+  }
+
   const imageUrl = resolvePublicImageUrl(article.image_url);
   const dateline = article.district ? `${article.district.toUpperCase()} — ` : '';
   const excerptText = article.excerpt ? article.excerpt.replace(/<[^>]*>/g, '').trim() : '';
@@ -153,7 +167,7 @@ export async function postArticleToFacebook(
       body: JSON.stringify({
         url: imageUrl,
         message: messageParts,
-        access_token: config.access_token,
+        access_token: effectiveToken,
       }),
       signal: AbortSignal.timeout(15000),
     });
@@ -170,7 +184,7 @@ export async function postArticleToFacebook(
         body: JSON.stringify({
           message: messageParts,
           link: articleUrl,
-          access_token: config.access_token,
+          access_token: effectiveToken,
         }),
         signal: AbortSignal.timeout(15000),
       });
