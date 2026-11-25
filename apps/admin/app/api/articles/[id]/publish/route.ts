@@ -1,5 +1,6 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization, requireRecentAuthentication } from '@/lib/employee-server';
 import { UUID_PATTERN } from '@/lib/article-validation';
+import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
 
 export async function POST(
   request: Request,
@@ -119,6 +120,17 @@ export async function POST(
         status: 500,
         headers: { 'Content-Type': 'application/json' },
       });
+    }
+
+    // Trigger Instagram auto-post asynchronously in background if enabled
+    if (data && !error) {
+      getInstagramSettings(service)
+        .then((igConfig) => {
+          if (igConfig.auto_post_enabled && igConfig.account_id && igConfig.access_token) {
+            return postArticleToInstagram(service, data as any);
+          }
+        })
+        .catch((igErr) => console.warn('[Auto-Post Instagram] Non-blocking warning:', igErr?.message));
     }
 
     return new Response(JSON.stringify(data), {

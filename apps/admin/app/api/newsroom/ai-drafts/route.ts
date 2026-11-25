@@ -6,6 +6,7 @@ import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from '@/
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { getOrderedKeyCascade, markKeySuccess, markKeyCooldown } from '@/lib/newsroom/gemini-keys';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
+import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
 import {
   sanitizeHeadline,
   stripExternalSourcesFromText,
@@ -1402,6 +1403,23 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           reviewed_by: reviewerName,
         })
         .eq('id', draftId);
+
+      // Trigger Instagram auto-post asynchronously in background if enabled
+      getInstagramSettings(service)
+        .then((igConfig) => {
+          if (igConfig.auto_post_enabled && igConfig.account_id && igConfig.access_token) {
+            return postArticleToInstagram(service, {
+              id: newArticle.id,
+              title: finalTitle,
+              slug,
+              excerpt: finalSummary,
+              image_url: newArticle.image_url,
+              district: districtVal ? String(districtVal) : null,
+              category: canonicalCat.name,
+            });
+          }
+        })
+        .catch((igErr) => console.warn('[Auto-Post Instagram from Draft] Non-blocking warning:', igErr?.message));
 
       // 7. Audit log
       await service.from('audit_logs').insert({
