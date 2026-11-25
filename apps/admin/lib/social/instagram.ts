@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
 import { DEFAULT_INSTAGRAM_HASHTAGS } from './constants';
+import { selectThematicSocialImage } from './thematic-images';
 
 export { DEFAULT_INSTAGRAM_HASHTAGS };
 
@@ -23,27 +24,30 @@ export interface InstagramPostResult {
   error?: string;
 }
 
-export function resolvePublicImageUrl(rawUrl?: string | null): string {
-  const fallback = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200&q=80';
-  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
-    return fallback;
+export function resolvePublicImageUrl(
+  rawUrl?: string | null,
+  context?: { title?: string; category?: string | null; district?: string | null; id?: string }
+): string {
+  // If no URL or if it was the generic typewriter photo, dynamically resolve a topic-specific editorial photo
+  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim() || rawUrl.includes('photo-1585829365295')) {
+    return selectThematicSocialImage(context);
   }
   let url = rawUrl.trim();
 
   // Relative path -> prefix with public site domain
   if (url.startsWith('/')) {
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
     url = `${siteUrl}${url}`;
   }
 
   // Localhost / 127.0.0.1 -> Meta servers cannot reach local ports, map to public site or fallback
   if (url.includes('localhost') || url.includes('127.0.0.1')) {
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
     try {
       const parsed = new URL(url);
       url = `${siteUrl}${parsed.pathname}${parsed.search}`;
     } catch {
-      url = fallback;
+      url = selectThematicSocialImage(context);
     }
   }
 
@@ -224,7 +228,7 @@ export async function postArticleToInstagram(
     ? `📍 ${article.district.toUpperCase()} — KJCPL Ground Desk`
     : '📍 KASHMIR — KJCPL Newsroom';
   const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1100);
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site';
   const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
 
   const captionParts = [

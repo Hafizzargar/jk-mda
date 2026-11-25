@@ -451,7 +451,7 @@ export default function FacebookSettingsPage() {
             <div>
               <span className="text-xs font-bold text-white block">Include Broadsheet Link in Post</span>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Appends the full canonical link (<code className="text-cyan-400">https://kjcpl.com/articles/slug</code>) to the bottom of the post for referral traffic.
+                Appends the full canonical link (<code className="text-cyan-400">https://www.kjcpl.site/articles/slug</code>) to the bottom of the post for referral traffic.
               </p>
             </div>
             <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">

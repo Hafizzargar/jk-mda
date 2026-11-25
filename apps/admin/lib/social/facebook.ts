@@ -218,7 +218,7 @@ export async function postArticleToFacebook(
     ? `📍 ${article.district.toUpperCase()} — KJCPL Ground Desk`
     : '📍 KASHMIR — KJCPL Newsroom';
   const storyBody = formatSocialStoryContent(article.content, article.excerpt, 1500);
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
   const articleUrl = article.slug ? `${siteUrl}/articles/${article.slug}` : siteUrl;
 
   const messageParts = [

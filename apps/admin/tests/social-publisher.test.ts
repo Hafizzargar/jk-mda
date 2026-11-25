@@ -30,6 +30,34 @@ describe('Social Media Publishing & Distribution', () => {
     assert.match(fallback, /^https:\/\/images\.unsplash\.com\//);
   });
 
+  it('selects unique, thematic editorial images based on article context and does not repeat typewriter', () => {
+    const medicalPhoto = resolvePublicImageUrl(null, {
+      title: "Srinagar Civic Dispatch: J&K Resident Doctors' Stipend Protest Intensifies",
+      category: 'Healthcare',
+      district: 'Srinagar',
+      id: 'art-doctors-1',
+    });
+    assert.ok(!medicalPhoto.includes('photo-1585829365295'), 'Should not use typewriter photo');
+    assert.match(medicalPhoto, /^https:\/\/images\.unsplash\.com\//);
+
+    const militancyPhoto = resolvePublicImageUrl(null, {
+      title: '30 Reasi Individuals Exfiltrated, Trained to Revive J&K Militancy',
+      category: 'Security',
+      district: 'Reasi',
+      id: 'art-reasi-1',
+    });
+    assert.ok(!militancyPhoto.includes('photo-1585829365295'), 'Should not use typewriter photo');
+    assert.notEqual(medicalPhoto, militancyPhoto, 'Different topics must have different photos');
+
+    const cabinetPhoto = resolvePublicImageUrl(null, {
+      title: 'National Report: Union Cabinet Greenlights Rs 1,491 Crore Plan',
+      category: 'National',
+      id: 'art-cabinet-1',
+    });
+    assert.notEqual(cabinetPhoto, medicalPhoto, 'Cabinet story must differ from medical');
+    assert.notEqual(cabinetPhoto, militancyPhoto, 'Cabinet story must differ from militancy');
+  });
+
   it('validates default regional hashtags contain key J&K focus areas', () => {
     assert.ok(DEFAULT_INSTAGRAM_HASHTAGS.includes('#ChenabValley'));
     assert.ok(DEFAULT_INSTAGRAM_HASHTAGS.includes('#PirPanjal'));
@@ -130,12 +158,12 @@ describe('Social Media Publishing & Distribution', () => {
         title: 'Digital Highway Surveillance Project Launched in Ramban',
         category: 'Infrastructure',
         district: 'Ramban',
-        websiteDomain: 'kjcpl.com',
+        websiteDomain: 'kjcpl.site',
       });
 
       assert.ok(element);
       const str = JSON.stringify(element);
-      assert.ok(str.includes('kjcpl.com'), 'Card must contain official website link');
+      assert.ok(str.includes('kjcpl.site'), 'Card must contain official website link');
       assert.ok(str.includes('READ FULL STORY'), 'Card must contain prominent call to action');
       assert.ok(str.includes('logo-img') || str.includes('kjcpl-emblem'), 'Card must contain official emblem logo');
     });

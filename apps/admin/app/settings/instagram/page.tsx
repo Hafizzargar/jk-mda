@@ -414,7 +414,7 @@ export default function InstagramSettingsPage() {
                 className="rounded border-slate-700 bg-slate-800 text-pink-500 h-4 w-4"
               />
               <label htmlFor="include_link" className="text-xs text-slate-300 cursor-pointer">
-                Include direct article link in Instagram caption (<code className="text-pink-400 font-mono">https://kjcpl.com/articles/...</code>)
+                Include direct article link in Instagram caption (<code className="text-pink-400 font-mono">https://www.kjcpl.site/articles/...</code>)
               </label>
             </div>
           </div>

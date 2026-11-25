@@ -412,9 +412,14 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     logoUrl,
     websiteDomain,
   } = options;
-  const bgImage = resolvePublicImageUrl(imageUrl);
-  const dateline = formatDateline(date);
   const cleanTitle = (title || 'KJCPL News Network Report').trim();
+  const bgImage = resolvePublicImageUrl(imageUrl, {
+    title: cleanTitle,
+    category,
+    district,
+    id: options.articleId || undefined,
+  });
+  const dateline = formatDateline(date);
   const categoryLabel = (category || 'Special Report').trim().toUpperCase();
   const districtLabel = district ? district.trim().toUpperCase() : null;
 
@@ -425,9 +430,9 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
 
   const theme = getTemplateTheme(resolvedTemplate, cleanTitle, colorTheme);
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
   const activeLogo = logoUrl || `${siteUrl}/kjcpl-emblem.png`;
-  const cleanDomain = (websiteDomain || 'kjcpl.com')
+  const cleanDomain = (websiteDomain || 'kjcpl.site')
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '');
 
@@ -897,7 +902,7 @@ export async function getOrUploadSocialCard(
     published_at?: string | null;
   }
 ): Promise<string> {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kjcpl.com').replace(/\/+$/, '');
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site').replace(/\/+$/, '');
   const templateType = detectNewsCardTemplate(article.title, article.category);
   const dynamicCardUrl = `${siteUrl}/api/social/card?title=${encodeURIComponent(
     article.title
@@ -946,5 +951,10 @@ export async function getOrUploadSocialCard(
     return dynamicCardUrl;
   }
 
-  return resolvePublicImageUrl(article.image_url);
+  return resolvePublicImageUrl(article.image_url, {
+    title: article.title,
+    category: article.category,
+    district: article.district,
+    id: article.id,
+  });
 }
