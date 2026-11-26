@@ -3,6 +3,9 @@ import { runAutonomousNewsDiscovery, processPendingAutoPublishes } from '@/lib/n
 import { runYouTubeHourlySync } from '@/lib/newsroom/youtube-monitor';
 import { runNewsIntelCycle, processDueAiDrafts } from '@/lib/newsroom/news-intel';
 
+export const maxDuration = 60; // Allow up to 60s for background execution on Vercel
+export const dynamic = 'force-dynamic';
+
 function verifyCronAuthorization(request: Request): boolean {
   const cronSecret = process.env.CRON_SECRET;
   // If CRON_SECRET is not configured in environment, allow local/internal calls
@@ -70,26 +73,30 @@ async function handleCronExecution(request: Request) {
     let wireFeedsResult: any = null;
 
     if (shouldRunFullScan) {
-      console.log('[NewsroomCron] Running full external discovery & wire ingestion cycle...');
-      // 1. Autonomous Web Discovery (Google Search Grounding across beats)
-      discoveryResult = await runAutonomousNewsDiscovery(service);
+      console.log('[NewsroomCron] Running parallel external discovery & wire ingestion cycle...');
+      const [discRes, ytRes, wireRes] = await Promise.allSettled([
+        // 1. Autonomous Web Discovery (Google Search Grounding across beats)
+        runAutonomousNewsDiscovery(service),
+        // 2. Broadcast Surveillance (YouTube public feeds & video search)
+        runYouTubeHourlySync(service, { autoPublish: false }),
+        // 3. Official Wire Feeds Ingestion & AI Synthesis (max 2 stories per cycle to keep execution fast)
+        runNewsIntelCycle(service, { maxStories: 2 }),
+      ]);
 
-      // 2. Broadcast Surveillance (YouTube public feeds & video search)
-      broadcastResult = await runYouTubeHourlySync(service, { autoPublish: false });
-
-      // 3. Official Wire Feeds Ingestion & AI Synthesis (Greater Kashmir, Daily Excelsior, Al Jazeera, etc.)
-      wireFeedsResult = await runNewsIntelCycle(service, { maxStories: 3 }).catch((err) => ({
-        made: 0,
-        skipped: 0,
-        errors: [err instanceof Error ? err.message : String(err)],
-      }));
+      if (discRes.status === 'fulfilled') discoveryResult = discRes.value;
+      if (ytRes.status === 'fulfilled') broadcastResult = ytRes.value;
+      if (wireRes.status === 'fulfilled') wireFeedsResult = wireRes.value;
     } else {
       console.log('[NewsroomCron] Skipping heavy external crawl (ran recently). Running fast auto-publish cycle only.');
     }
 
-    // 4. Always process pending auto-publishes whose 5-min grace window has completed (fast, lightweight)
-    const autoPublishResult = await processPendingAutoPublishes(service).catch(() => ({ processed: 0, publishedIds: [] }));
-    const dueAiDraftsResult = await processDueAiDrafts(service).catch(() => ({ published: 0, errors: [] }));
+    // 4. Always process pending auto-publishes whose 5-min grace window has completed (fast, lightweight parallel execution)
+    const [pubRes, dueRes] = await Promise.allSettled([
+      processPendingAutoPublishes(service),
+      processDueAiDrafts(service),
+    ]);
+    const autoPublishResult = pubRes.status === 'fulfilled' ? pubRes.value : { processed: 0, publishedIds: [] };
+    const dueAiDraftsResult = dueRes.status === 'fulfilled' ? dueRes.value : { published: 0, errors: [] };
 
     // Record persistent scan execution in site_settings
     try {
