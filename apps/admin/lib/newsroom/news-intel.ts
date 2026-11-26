@@ -930,6 +930,35 @@ export async function processDueAiDrafts(
           continue;
         }
 
+        // 1. Atomic Concurrency Lock: Claim this draft so no parallel worker or cron retry can process it twice
+        const { data: claimedDraft, error: claimErr } = await sb
+          .from('ai_drafts')
+          .update({
+            status: 'approved',
+            reviewed_by: 'Autonomous Auto-Approve (In-Progress)',
+          })
+          .eq('id', d.id)
+          .eq('status', 'pending')
+          .select('id')
+          .maybeSingle();
+
+        if (claimErr || !claimedDraft) {
+          // Another concurrent execution already claimed this draft
+          continue;
+        }
+
+        // 2. Strict Deduplication Guard: Check if an article with identical title already exists
+        const { data: existingArt } = await sb
+          .from('articles')
+          .select('id')
+          .ilike('title', headline.slice(0, 200).trim())
+          .maybeSingle();
+
+        if (existingArt) {
+          console.log(`[processDueAiDrafts] Article already exists for "${headline.slice(0, 50)}..." (ID: ${existingArt.id}). Skipping duplicate.`);
+          continue;
+        }
+
         const rawSlugBase = generateSlug(headline);
         const randomSuffix = Date.now().toString(36).slice(-4).toLowerCase().replace(/[^a-z0-9]/g, 'x');
         const cleanSlug = `${rawSlugBase}-${randomSuffix}`.replace(/-+/g, '-').replace(/^-|-$/g, '');
@@ -942,7 +971,7 @@ export async function processDueAiDrafts(
           .eq('slug', canonicalCat.slug)
           .maybeSingle();
 
-        // 1. Insert article as draft to satisfy Supabase articles_integrity_trigger
+        // 3. Insert article as draft to satisfy Supabase articles_integrity_trigger
         const { data: liveArticle, error: liveArtErr } = await sb
           .from('articles')
           .insert({

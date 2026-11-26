@@ -56,6 +56,35 @@ async function handleCronExecution(request: Request) {
         .maybeSingle();
 
       currentSettingsValue = currentSettings?.value || {};
+
+      // 1. Concurrency Mutex Lock: Prevent multiple parallel cron executions from racing
+      const nowMs = Date.now();
+      const lastExecutionStartedAt = currentSettingsValue.last_execution_started_at
+        ? new Date(currentSettingsValue.last_execution_started_at).getTime()
+        : 0;
+
+      if (nowMs - lastExecutionStartedAt < 30 * 1000) {
+        console.log('[NewsroomCron] Parallel cron cycle already executing within last 30s. Skipping redundant request.');
+        return Response.json({
+          success: true,
+          skipped: true,
+          message: 'Concurrent cron execution detected within 30s window. Redundant run dropped.',
+        });
+      }
+
+      // Immediately record start timestamp to lock out subsequent concurrent triggers
+      try {
+        await service.from('site_settings').upsert({
+          key: 'newsroom_auto_pilot',
+          value: {
+            ...currentSettingsValue,
+            last_execution_started_at: new Date(nowMs).toISOString(),
+          },
+        });
+      } catch {
+        // Non-blocking timestamp update
+      }
+
       const lastFullScanAt = currentSettingsValue.last_full_scan_at
         ? new Date(currentSettingsValue.last_full_scan_at).getTime()
         : 0;
