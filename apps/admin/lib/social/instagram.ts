@@ -266,6 +266,8 @@ export async function postArticleToInstagram(
       let errMsg = containerData.error?.message || `Failed to create media container (status ${containerRes.status})`;
       if (errMsg.toLowerCase().includes('expired') || errMsg.toLowerCase().includes('session has expired')) {
         errMsg = 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Token in Settings ➔ Instagram.';
+      } else if (errMsg.toLowerCase().includes('request limit') || errMsg.toLowerCase().includes('rate limit')) {
+        errMsg = 'Instagram rate limit reached (Meta caps 25 posts/day & hourly API limits). Please wait 15–30 minutes before broadcasting again.';
       }
       console.error('[Instagram Publisher] Container creation error:', errMsg);
       return { success: false, error: errMsg };

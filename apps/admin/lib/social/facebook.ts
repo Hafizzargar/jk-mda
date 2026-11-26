@@ -274,6 +274,8 @@ export async function postArticleToFacebook(
         let errMsg = feedData.error?.message || photoData.error?.message || `Failed to post to Facebook Page (status ${photoRes.status})`;
         if (errMsg.toLowerCase().includes('expired') || errMsg.toLowerCase().includes('session has expired')) {
           errMsg = 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Page Access Token in Settings ➔ Facebook.';
+        } else if (errMsg.toLowerCase().includes('request limit') || errMsg.toLowerCase().includes('rate limit')) {
+          errMsg = 'Facebook Page API rate limit reached. Meta temporarily throttles when many requests are made in an hour. Please wait a few minutes before broadcasting again.';
         }
         console.error('[Facebook Publisher] Post error:', errMsg);
         return { success: false, error: errMsg };
