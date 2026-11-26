@@ -150,6 +150,50 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
  * 2. Thematic Non-Human Topic Pools (100% People-Free)
  */
 export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
+  // Saffron / Pampore / Agriculture / Orchards / Farming
+  {
+    domain: 'agriculture_saffron',
+    keywords: /\b(saffron|pampore|zafran|grower|growers|horticulture|agriculture|farmer|farmers|kisan|crop|crops|harvest|apple|apples|orchard|orchards|mandi|field|fields|cultivation)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=80',
+        label: 'Kashmir Valley Apple Orchards & Rural Farmland',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
+        label: 'Terraced Agricultural Soils & High-Yield Cultivation Fields',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1500651230702-0e2d8a49d4ad?auto=format&fit=crop&w=1200&q=80',
+        label: 'Golden Hour Agricultural Farmland & Valley Harvest',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1516253593875-bd7ba052fbc5?auto=format&fit=crop&w=1200&q=80',
+        label: 'Terraced Alpine Fields & Rural Agricultural Slopes',
+      },
+    ],
+  },
+
+  // Environmental / Waste / Dump / Tribunal / Ecology
+  {
+    domain: 'environment_waste_tribunal',
+    keywords: /\b(dump|dumping|waste|garbage|tribunal|ngt|pollution|environment|environmental|forest|greenery|wetland|inspection|swachh|sanitation|ecology)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
+        label: 'Natural Mountain River Basin & Ecological Waterways',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=80',
+        label: 'Alpine Forest Canopy & Environmental Conservation',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
+        label: 'Judicial Tribunal Gavel & Official Environmental Bench',
+      },
+    ],
+  },
+
   // Weather / Snowfall / Avalanche / Rain / Landslide / Winter / Frost
   {
     domain: 'weather_winter',
@@ -357,15 +401,7 @@ export function selectThematicSocialImage(context?: {
   }
   const absHash = Math.abs(hash);
 
-  // 1. Check District-First Match from article district field OR from headline mentions
-  const matchedDistrictKey = normalizeDistrictKey(rawDistrict) || normalizeDistrictKey(title);
-  if (matchedDistrictKey && DISTRICT_SCENERY_POOLS[matchedDistrictKey]) {
-    const districtPool = DISTRICT_SCENERY_POOLS[matchedDistrictKey];
-    const idx = absHash % districtPool.length;
-    return districtPool[idx].url;
-  }
-
-  // 2. Check Topic-Specific Non-Human Pools (Weather, Transit, Security, Court, Healthcare, etc.)
+  // 1. Topic-First Matching: Check Topic-Specific Non-Human Pools (Saffron, Transit/NH-44, Weather, Security, Court, Healthcare, etc.)
   for (const pool of THEMATIC_SOCIAL_POOLS) {
     if (pool.keywords.test(combined)) {
       const idx = absHash % pool.images.length;
@@ -373,7 +409,15 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
-  // 3. Fallback to rotating general broadsheet / Kashmir landscapes (100% People-Free)
+  // 2. Geographic Regional Fallback: Match authentic district scenery (Doda, Kishtwar, Srinagar, Jammu, etc.)
+  const matchedDistrictKey = normalizeDistrictKey(rawDistrict) || normalizeDistrictKey(title);
+  if (matchedDistrictKey && DISTRICT_SCENERY_POOLS[matchedDistrictKey]) {
+    const districtPool = DISTRICT_SCENERY_POOLS[matchedDistrictKey];
+    const idx = absHash % districtPool.length;
+    return districtPool[idx].url;
+  }
+
+  // 3. General broadsheet & Himalayan Valley Fallback (100% People-Free)
   const fallbackIdx = absHash % GENERAL_BROADSHEET_FALLBACKS.length;
   return GENERAL_BROADSHEET_FALLBACKS[fallbackIdx];
 }

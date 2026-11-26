@@ -210,20 +210,11 @@ export function rewriteHeadlineOriginal(rawTitle, category, district) {
       headline = headline.replace(/^gov(?:t|\.|\b|ernment)\s+/i, 'Administration ');
     }
 
-    if (headline.toLowerCase() === cleanOriginal.toLowerCase()) {
-      if (/tree\s+clearance|environmental|pollution|forest|greenery/i.test(headline)) {
-        headline = `Environmental Watch: ${headline.replace(/\bto\s+tree\s+clearance\b/i, 'Against Tree Clearance')}`;
-      } else if (district) {
-        headline = `${district} Civic Dispatch: ${headline}`;
-      } else if (category && category !== 'General' && category !== 'Local News') {
-        headline = `${category} Report: ${headline}`;
-      } else {
-        headline = `Special Report: ${headline}`;
-      }
-    }
   }
 
-  headline = headline.trim();
+  headline = headline
+    .replace(/^(?:[A-Za-z\s]+ Civic Dispatch|[A-Za-z\s]+ Report|Special Report|National Report|International Report|Civic Dispatch|Ground Report|Environmental Watch):\s*/i, '')
+    .trim();
   return headline ? headline.charAt(0).toUpperCase() + headline.slice(1) : '';
 }
 

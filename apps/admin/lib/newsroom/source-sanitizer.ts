@@ -164,6 +164,9 @@ export function sanitizeHeadline(title: string | null | undefined): string {
 
   let cleaned = title.replace(HEADLINE_SOURCE_BADGE_REGEX, '').trim();
 
+  // Strip robotic prefix tags so news headlines read naturally without monotonous boilerplate
+  cleaned = cleaned.replace(/^(?:[A-Za-z\s]+ Civic Dispatch|[A-Za-z\s]+ Report|Special Report|National Report|International Report|Civic Dispatch|Ground Report|Environmental Watch):\s*/i, '').trim();
+
   // Remove any remaining raw competitor names in headline
   cleaned = cleaned.replace(COMPETITOR_REGEX, '').trim();
 
@@ -303,25 +306,17 @@ export function rewriteHeadlineOriginal(
   // If no specific pattern matched, perform grammatical and structural broadsheet rewrites
   if (!transformed) {
     headline = headline.replace(/^[A-Za-z\s]+:\s*/, '');
+    // Structural broadsheet enhancements without robotic prefix injections
     if (headline.toLowerCase().startsWith('govt ') || headline.toLowerCase().startsWith('government ')) {
       headline = headline.replace(/^gov(?:t|\.|\b|ernment)\s+/i, 'Administration ');
     }
-
-    // Structural rewrite: If headline is still identical to raw wire, apply editorial re-framing
-    if (headline.toLowerCase() === cleanOriginal.toLowerCase()) {
-      if (/tree\s+clearance|environmental|pollution|forest|greenery/i.test(headline)) {
-        headline = `Environmental Watch: ${headline.replace(/\bto\s+tree\s+clearance\b/i, 'Against Tree Clearance')}`;
-      } else if (district) {
-        headline = `${district} Civic Dispatch: ${headline}`;
-      } else if (category && category !== 'General' && category !== 'Local News') {
-        headline = `${category} Report: ${headline}`;
-      } else {
-        headline = `Special Report: ${headline}`;
-      }
-    }
   }
 
-  headline = headline.trim();
+  // Ensure headline never has leading robotic tags like "Srinagar Civic Dispatch:" or "Special Report:"
+  headline = headline
+    .replace(/^(?:[A-Za-z\s]+ Civic Dispatch|[A-Za-z\s]+ Report|Special Report|National Report|International Report|Civic Dispatch|Ground Report|Environmental Watch):\s*/i, '')
+    .trim();
+
   return headline ? headline.charAt(0).toUpperCase() + headline.slice(1) : '';
 }
 

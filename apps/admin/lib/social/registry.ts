@@ -1,6 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { deleteFacebookPost } from './facebook';
-import { deleteInstagramPost } from './instagram';
 
 export interface SocialBroadcastRecord {
   live: boolean;
@@ -168,6 +166,7 @@ export async function unbroadcastArticleFromSocial(
 
     // 1. Delete from Facebook Page if live
     if (status.facebook?.live && status.facebook.postId) {
+      const { deleteFacebookPost } = await import('./facebook');
       const fbRes = await deleteFacebookPost(supabase, status.facebook.postId);
       if (fbRes.success) {
         facebookDeleted = true;
@@ -184,6 +183,7 @@ export async function unbroadcastArticleFromSocial(
 
     // 2. Delete from Instagram if live
     if (status.instagram?.live && status.instagram.postId) {
+      const { deleteInstagramPost } = await import('./instagram');
       const igRes = await deleteInstagramPost(supabase, status.instagram.postId);
       if (igRes.success) {
         instagramDeleted = true;

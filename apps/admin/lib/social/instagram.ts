@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
 import { DEFAULT_INSTAGRAM_HASHTAGS, getOfficialSiteUrl, OFFICIAL_SITE_DOMAIN } from './constants';
 import { resolveEditorialScopeAndDateline } from './dateline-helper';
+import { recordSocialBroadcast } from './registry';
 import { selectThematicSocialImage } from './thematic-images';
 
 export { DEFAULT_INSTAGRAM_HASHTAGS };
@@ -199,8 +200,8 @@ export async function postArticleToInstagram(
     };
   }
 
-  // Duplicate prevention guard: if this article is already live on Instagram, skip!
-  if (!config.force && article.id) {
+  // Duplicate prevention guard: if this article or identical title is already live on Instagram, skip!
+  if (!config.force) {
     try {
       const { data } = await supabase
         .from('site_settings')
@@ -208,11 +209,35 @@ export async function postArticleToInstagram(
         .eq('key', 'social_broadcast_registry')
         .maybeSingle();
 
-      if (data?.value?.[article.id]?.instagram?.live && data?.value?.[article.id]?.instagram?.postId) {
-        console.log(`[Instagram Publisher] Article "${article.title}" is already live on Instagram (Post ID: ${data.value[article.id].instagram.postId}). Skipping duplicate.`);
+      const registry = data?.value;
+      if (article.id && registry?.[article.id]?.instagram?.live && registry?.[article.id]?.instagram?.postId) {
+        console.log(`[Instagram Publisher] Article "${article.title}" is already live on Instagram (Post ID: ${registry[article.id].instagram.postId}). Skipping duplicate.`);
         return {
           success: true,
-          postId: data.value[article.id].instagram.postId,
+          postId: registry[article.id].instagram.postId,
+          skipped: true,
+        };
+      }
+
+      // Check recent audit logs for duplicate broadcast by headline similarity
+      const { data: recentLogs } = await supabase
+        .from('audit_logs')
+        .select('target_id, details, reason')
+        .eq('action', 'social.instagram.published')
+        .order('created_at', { ascending: false })
+        .limit(30);
+
+      const normalizedCurrent = (article.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const duplicateLog = recentLogs?.find((log: any) => {
+        const loggedTitle = (log.details?.title || log.reason || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return loggedTitle && (loggedTitle === normalizedCurrent || (loggedTitle.length > 20 && normalizedCurrent.length > 20 && (loggedTitle.includes(normalizedCurrent) || normalizedCurrent.includes(loggedTitle))));
+      });
+
+      if (duplicateLog) {
+        console.log(`[Instagram Publisher] Article with matching headline was recently published to Instagram. Skipping duplicate.`);
+        return {
+          success: true,
+          postId: duplicateLog.details?.postId,
           skipped: true,
         };
       }
@@ -295,6 +320,33 @@ export async function postArticleToInstagram(
     }
 
     console.log(`[Instagram Publisher] Successfully published "${article.title}" to Instagram (Post ID: ${publishData.id})`);
+
+    // Record to broadcast registry so future queries detect this post immediately
+    if (article.id) {
+      await recordSocialBroadcast(supabase, {
+        articleId: article.id,
+        platform: 'instagram',
+        postId: publishData.id,
+      }).catch((recErr) => console.warn('[Instagram Publisher] Registry recording warning:', recErr));
+    }
+
+    // Record audit log for title-level deduplication
+    try {
+      await supabase.from('audit_logs').insert({
+        action: 'social.instagram.published',
+        target_type: 'article',
+        target_id: article.id || null,
+        result: 'success',
+        reason: `Published to Instagram: ${article.title} (Post ID: ${publishData.id})`,
+        details: {
+          title: article.title,
+          postId: publishData.id,
+        },
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
     return {
       success: true,
       postId: publishData.id,

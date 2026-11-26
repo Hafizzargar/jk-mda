@@ -3,6 +3,7 @@ import { resolvePublicImageUrl } from './instagram';
 import { formatSocialStoryContent, getOrUploadSocialCard } from './card-generator';
 import { DEFAULT_FACEBOOK_HASHTAGS, getOfficialSiteUrl } from './constants';
 import { resolveEditorialScopeAndDateline } from './dateline-helper';
+import { recordSocialBroadcast } from './registry';
 
 export { DEFAULT_FACEBOOK_HASHTAGS };
 
@@ -175,8 +176,8 @@ export async function postArticleToFacebook(
     };
   }
 
-  // Duplicate prevention guard: if this article is already live on Facebook Page, skip!
-  if (!config.force && article.id) {
+  // Duplicate prevention guard: if this article or identical title is already live on Facebook Page, skip!
+  if (!config.force) {
     try {
       const { data } = await supabase
         .from('site_settings')
@@ -184,11 +185,35 @@ export async function postArticleToFacebook(
         .eq('key', 'social_broadcast_registry')
         .maybeSingle();
 
-      if (data?.value?.[article.id]?.facebook?.live && data?.value?.[article.id]?.facebook?.postId) {
-        console.log(`[Facebook Publisher] Article "${article.title}" is already live on Facebook (Post ID: ${data.value[article.id].facebook.postId}). Skipping duplicate.`);
+      const registry = data?.value;
+      if (article.id && registry?.[article.id]?.facebook?.live && registry?.[article.id]?.facebook?.postId) {
+        console.log(`[Facebook Publisher] Article "${article.title}" is already live on Facebook (Post ID: ${registry[article.id].facebook.postId}). Skipping duplicate.`);
         return {
           success: true,
-          postId: data.value[article.id].facebook.postId,
+          postId: registry[article.id].facebook.postId,
+          skipped: true,
+        };
+      }
+
+      // Check recent audit logs for duplicate broadcast by headline similarity
+      const { data: recentLogs } = await supabase
+        .from('audit_logs')
+        .select('target_id, details, reason')
+        .eq('action', 'social.facebook.published')
+        .order('created_at', { ascending: false })
+        .limit(30);
+
+      const normalizedCurrent = (article.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const duplicateLog = recentLogs?.find((log: any) => {
+        const loggedTitle = (log.details?.title || log.reason || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return loggedTitle && (loggedTitle === normalizedCurrent || (loggedTitle.length > 20 && normalizedCurrent.length > 20 && (loggedTitle.includes(normalizedCurrent) || normalizedCurrent.includes(loggedTitle))));
+      });
+
+      if (duplicateLog) {
+        console.log(`[Facebook Publisher] Article with matching headline was recently published to Facebook Page. Skipping duplicate.`);
+        return {
+          success: true,
+          postId: duplicateLog.details?.postId,
           skipped: true,
         };
       }
@@ -282,16 +307,57 @@ export async function postArticleToFacebook(
       }
 
       console.log(`[Facebook Publisher] Successfully published "${article.title}" to Facebook Page Feed (Post ID: ${feedData.id})`);
+      if (article.id) {
+        await recordSocialBroadcast(supabase, {
+          articleId: article.id,
+          platform: 'facebook',
+          postId: feedData.id,
+        }).catch((recErr) => console.warn('[Facebook Publisher] Registry warning:', recErr));
+      }
+      try {
+        await supabase.from('audit_logs').insert({
+          action: 'social.facebook.published',
+          target_type: 'article',
+          target_id: article.id || null,
+          result: 'success',
+          reason: `Published to Facebook Page Feed: ${article.title} (Post ID: ${feedData.id})`,
+          details: { title: article.title, postId: feedData.id },
+        });
+      } catch {
+        // Non-blocking audit log
+      }
+
       return {
         success: true,
         postId: feedData.id,
       };
     }
 
-    console.log(`[Facebook Publisher] Successfully published "${article.title}" to Facebook Page Photos (Post ID: ${photoData.id || photoData.post_id})`);
+    const effectivePostId = photoData.post_id || photoData.id;
+    console.log(`[Facebook Publisher] Successfully published "${article.title}" to Facebook Page Photos (Post ID: ${effectivePostId})`);
+    if (article.id) {
+      await recordSocialBroadcast(supabase, {
+        articleId: article.id,
+        platform: 'facebook',
+        postId: effectivePostId,
+      }).catch((recErr) => console.warn('[Facebook Publisher] Registry warning:', recErr));
+    }
+    try {
+      await supabase.from('audit_logs').insert({
+        action: 'social.facebook.published',
+        target_type: 'article',
+        target_id: article.id || null,
+        result: 'success',
+        reason: `Published to Facebook Page Photos: ${article.title} (Post ID: ${effectivePostId})`,
+        details: { title: article.title, postId: effectivePostId },
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
     return {
       success: true,
-      postId: photoData.post_id || photoData.id,
+      postId: effectivePostId,
     };
   } catch (err: any) {
     console.error('[Facebook Publisher] Exception:', err);

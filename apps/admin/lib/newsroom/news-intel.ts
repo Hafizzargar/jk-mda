@@ -617,7 +617,8 @@ CRITICAL EDITORIAL RULES:
 3. MAGNETIC, ORIGINAL HEADLINE:
    - Formulate a 100% original, active, compelling headline written by KJCPL desk.
    - Do NOT just copy the source headline verbatim. Rewrite it using active voice, strong power verbs, and human significance.
-3. IN-DEPTH, READER-FRIENDLY JOURNALISTIC REPORT:
+   - NEVER add robotic or repetitive prefix tags like "Srinagar Civic Dispatch:", "Civic Dispatch:", "Special Report:", or "[District] Report:". Present the clear, captivating headline directly!
+4. IN-DEPTH, READER-FRIENDLY JOURNALISTIC REPORT:
    - Write a rich, captivating 3-to-4 paragraph news report that readers find easy to understand, informative, and engaging (180-280 words).
    - Paragraph 1 (The Breaking Lead): Must begin immediately with an authoritative ALL-CAPS local dateline based on the district/region:
      * Srinagar / Kashmir: "SRINAGAR — ..."
@@ -782,6 +783,7 @@ Text: ${snippet || title}`;
           priority_score: aiEvaluation.priorityScore,
           ai_evaluation: aiEvaluation,
           original_claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+          raw_source_title: title,
         } as any;
         payload.status = 'pending'; // Stays in Pending Review with live countdown badge for 5 minutes!
 
@@ -813,6 +815,7 @@ Text: ${snippet || title}`;
           priority_score: aiEvaluation.priorityScore,
           ai_evaluation: aiEvaluation,
           original_claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+          raw_source_title: title,
         } as any;
         payload.status = 'pending';
         console.log(`  👤 [NewsIntel] Routed to Manual Editor Review (${aiEvaluation.passed ? 'Auto-pilot disabled' : aiEvaluation.reasons.join('; ')}) [${aiEvaluation.priorityLabel}]: "${cleanEnglishHeadline.slice(0, 60)}..."`);
@@ -900,7 +903,7 @@ export async function processDueAiDrafts(
       try {
         const rawCat = d.category || 'Local News';
         const canonicalCat = getCanonicalCategory(rawCat);
-        let headline = rewriteHeadlineOriginal((d.source_title || '').trim(), canonicalCat.name, d.district);
+        let headline = sanitizeHeadline(rewriteHeadlineOriginal((d.source_title || '').trim(), canonicalCat.name, d.district));
         let summary = stripExternalSourcesFromText((d.summary || headline).trim());
         const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name, d.source_url);
 
@@ -918,12 +921,11 @@ export async function processDueAiDrafts(
           summary = sanitizeDateline(summary, geoResult.dateline, geoResult.scope);
         }
 
-        // Strict Anti-Copy Gate: Never auto-publish un-rewritten wire news!
-        // If headline is identical to the raw wire source title, hold in pending_review.
-        const normalizedWire = (d.source_title || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        // Strict Anti-Copy Gate: Check against original raw wire title (not the AI draft headline)
+        const rawWire = (claims.raw_source_title || claims.ai_evaluation?.rawSourceTitle || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
         const normalizedHead = headline.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (normalizedWire && normalizedHead === normalizedWire) {
-          console.warn(`[processDueAiDrafts] Draft ${d.id} matches verbatim wire title. Holding in pending review.`);
+        if (rawWire && normalizedHead === rawWire && !claims.auto_approved) {
+          console.warn(`[processDueAiDrafts] Draft ${d.id} matches verbatim raw wire title. Holding in pending review.`);
           errors.push(`Draft ${d.id} requires Gemini / editorial transformation before publishing.`);
           continue;
         }
