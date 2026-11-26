@@ -726,70 +726,126 @@ function ArticlesPageContent() {
   };
 
   const handleShareToFacebook = async (article: Article) => {
+    const isCurrentlyLive = Boolean(socialRegistry[article.id]?.facebook?.live);
     try {
       setIsSharingFacebook(article.id);
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
 
-      const res = await fetch('/api/social/facebook/publish', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ articleId: article.id }),
-      });
-
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success(`Broadcasted to Facebook Page successfully! (Post ID: ${json.postId})`);
-        setSocialRegistry((prev) => ({
-          ...prev,
-          [article.id]: {
-            ...prev[article.id],
-            facebook: { live: true, postId: json.postId },
+      if (isCurrentlyLive) {
+        // Toggle OFF: Delete from social registry and unpublish
+        const res = await fetch('/api/social/facebook/unpublish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-        }));
+          body: JSON.stringify({ articleId: article.id }),
+        });
+
+        const json = await res.json();
+        if (res.ok && json.success) {
+          toast.success('Facebook broadcast turned OFF (color removed)');
+          setSocialRegistry((prev) => ({
+            ...prev,
+            [article.id]: {
+              ...prev[article.id],
+              facebook: { live: false, postId: undefined },
+            },
+          }));
+        } else {
+          toast.error(json.error || 'Failed to turn off Facebook broadcast.');
+        }
       } else {
-        toast.error(json.error || 'Failed to broadcast to Facebook. Check Settings ➔ Facebook Broadcast.');
+        // Toggle ON: Publish freshly to Facebook
+        const res = await fetch('/api/social/facebook/publish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ articleId: article.id, force: true }),
+        });
+
+        const json = await res.json();
+        if (res.ok && json.success) {
+          toast.success(`Broadcasted to Facebook Page successfully! (Post ID: ${json.postId})`);
+          setSocialRegistry((prev) => ({
+            ...prev,
+            [article.id]: {
+              ...prev[article.id],
+              facebook: { live: true, postId: json.postId },
+            },
+          }));
+        } else {
+          toast.error(json.error || 'Failed to broadcast to Facebook. Check Settings ➔ Facebook Broadcast.');
+        }
       }
     } catch (err: any) {
-      toast.error('Error broadcasting article to Facebook.');
+      toast.error('Error toggling Facebook broadcast.');
     } finally {
       setIsSharingFacebook(null);
     }
   };
 
   const handleShareToInstagram = async (article: Article) => {
+    const isCurrentlyLive = Boolean(socialRegistry[article.id]?.instagram?.live);
     try {
       setIsSharingInstagram(article.id);
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
 
-      const res = await fetch('/api/social/instagram/publish', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ articleId: article.id }),
-      });
-
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success(`Broadcasted to Instagram successfully! (Post ID: ${json.postId})`);
-        setSocialRegistry((prev) => ({
-          ...prev,
-          [article.id]: {
-            ...prev[article.id],
-            instagram: { live: true, postId: json.postId },
+      if (isCurrentlyLive) {
+        // Toggle OFF: Delete from social registry and unpublish
+        const res = await fetch('/api/social/instagram/unpublish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-        }));
+          body: JSON.stringify({ articleId: article.id }),
+        });
+
+        const json = await res.json();
+        if (res.ok && json.success) {
+          toast.success('Instagram broadcast turned OFF (color removed)');
+          setSocialRegistry((prev) => ({
+            ...prev,
+            [article.id]: {
+              ...prev[article.id],
+              instagram: { live: false, postId: undefined },
+            },
+          }));
+        } else {
+          toast.error(json.error || 'Failed to turn off Instagram broadcast.');
+        }
       } else {
-        toast.error(json.error || 'Failed to broadcast to Instagram. Check Settings ➔ Instagram Broadcast.');
+        // Toggle ON: Publish freshly to Instagram
+        const res = await fetch('/api/social/instagram/publish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ articleId: article.id, force: true }),
+        });
+
+        const json = await res.json();
+        if (res.ok && json.success) {
+          toast.success(`Broadcasted to Instagram successfully! (Post ID: ${json.postId})`);
+          setSocialRegistry((prev) => ({
+            ...prev,
+            [article.id]: {
+              ...prev[article.id],
+              instagram: { live: true, postId: json.postId },
+            },
+          }));
+        } else {
+          toast.error(json.error || 'Failed to broadcast to Instagram. Check Settings ➔ Instagram Broadcast.');
+        }
       }
     } catch (err: any) {
-      toast.error('Error broadcasting article to Instagram.');
+      toast.error('Error toggling Instagram broadcast.');
     } finally {
       setIsSharingInstagram(null);
     }
@@ -1105,8 +1161,8 @@ function ArticlesPageContent() {
                   }`}
                   title={
                     isFbLive
-                      ? `Live on Facebook! (Post ID: ${postId || ''}) — Click to broadcast update`
-                      : 'Not on Facebook — Click to Broadcast now'
+                      ? `Facebook broadcast is ON (Post ID: ${postId || ''}) — Click to turn OFF`
+                      : 'Facebook broadcast is OFF — Click to turn ON (Broadcast now)'
                   }
                 >
                   {isSharingFacebook === article.id ? (
@@ -1144,8 +1200,8 @@ function ArticlesPageContent() {
                   }`}
                   title={
                     isIgLive
-                      ? `Live on Instagram! (@kjcpl.network — Post ID: ${postId || ''}) — Click to broadcast update`
-                      : 'Not on Instagram — Click to Broadcast now'
+                      ? `Instagram broadcast is ON (@kjcpl.network — Post ID: ${postId || ''}) — Click to turn OFF`
+                      : 'Instagram broadcast is OFF — Click to turn ON (Broadcast now)'
                   }
                 >
                   {isSharingInstagram === article.id ? (
@@ -1364,8 +1420,8 @@ function ArticlesPageContent() {
                   }`}
                   title={
                     isFbLive
-                      ? `Live on Facebook! (Post ID: ${postId || ''}) — Click to broadcast update`
-                      : 'Not on Facebook — Click to Broadcast now'
+                      ? `Facebook broadcast is ON (Post ID: ${postId || ''}) — Click to turn OFF`
+                      : 'Facebook broadcast is OFF — Click to turn ON (Broadcast now)'
                   }
                 >
                   {isSharingFacebook === article.id ? (
@@ -1403,8 +1459,8 @@ function ArticlesPageContent() {
                   }`}
                   title={
                     isIgLive
-                      ? `Live on Instagram! (@kjcpl.network — Post ID: ${postId || ''}) — Click to broadcast update`
-                      : 'Not on Instagram — Click to Broadcast now'
+                      ? `Instagram broadcast is ON (@kjcpl.network — Post ID: ${postId || ''}) — Click to turn OFF`
+                      : 'Instagram broadcast is OFF — Click to turn ON (Broadcast now)'
                   }
                 >
                   {isSharingInstagram === article.id ? (

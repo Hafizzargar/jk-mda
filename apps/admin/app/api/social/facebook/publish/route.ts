@@ -36,10 +36,14 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Article not found.' }, { status: 404 });
     }
 
-    const postResult = await postArticleToFacebook(authorization.service, {
-      ...article,
-      image_url: article.featured_image_url,
-    });
+    const postResult = await postArticleToFacebook(
+      authorization.service,
+      {
+        ...article,
+        image_url: article.featured_image_url,
+      },
+      body.force ? { force: true } : undefined
+    );
 
     if (postResult.success) {
       await Promise.all([
