@@ -189,15 +189,26 @@ export default async function WarTrackerPage({ params, searchParams }: WarTracke
       url: SITE_URL,
     },
     publisher: {
-      '@type': 'NewsMediaOrganization',
+      '@type': 'Organization',
       name: brandName,
       url: SITE_URL,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${SITE_URL}/logo.png`,
+      },
     },
+    distribution: [
+      {
+        '@type': 'DataDownload',
+        encodingFormat: 'application/json',
+        contentUrl: `${SITE_URL}/api/war-tracker/feed`,
+      },
+    ],
     spatialCoverage: {
       '@type': 'Place',
       name: 'Global',
     },
-    temporalCoverage: '2026-11-20/2026-11-24',
+    temporalCoverage: '2026-01-01/..',
   };
 
   // 3. BreadcrumbList Schema for Google Search snippet hierarchy

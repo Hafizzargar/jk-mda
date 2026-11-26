@@ -219,8 +219,20 @@ describe('P0: War Tracker Structured Data & Google Search Console Compliance', (
       "datasetSchema must specify isAccessibleForFree: true"
     );
 
-    // 3. Must specify creator and publisher
-    assert.ok(pageCode.includes('publisher:'), "datasetSchema must specify publisher");
+    // 3. Must specify creator and publisher with valid schema.org Dataset types (Organization, not NewsMediaOrganization)
+    const datasetSection = pageCode.slice(
+      pageCode.indexOf('const datasetSchema'),
+      pageCode.indexOf('const breadcrumbSchema')
+    );
+    assert.ok(datasetSection.includes('publisher:'), "datasetSchema must specify publisher");
+    assert.ok(
+      datasetSection.includes("'@type': 'Organization'") || datasetSection.includes('"@type": "Organization"'),
+      "datasetSchema publisher must specify @type: 'Organization'"
+    );
+    assert.ok(
+      !datasetSection.includes("'@type': 'NewsMediaOrganization'") && !datasetSection.includes('"@type": "NewsMediaOrganization"'),
+      "datasetSchema publisher must strictly be @type: 'Organization' to prevent Google Search Console Dataset validation failures"
+    );
   });
 
   it('ensures LiveBlogPosting does NOT declare armed conflicts as Event type to prevent Google Search Console Events issues', async () => {
