@@ -16,25 +16,36 @@ jobs:
     steps:
       - name: Ping News Intelligence Endpoint
         run: |
-          ADMIN_URL="${{ vars.ADMIN_URL || 'https://admin.kjcpl.site' }}"
-          ENDPOINT="${ADMIN_URL}/api/cron/news-intelligence"
-          echo "Pinging Autonomous News Intelligence at: ${ENDPOINT}"
+          TARGETS=("${{ vars.ADMIN_URL }}" "https://admin.kjcpl.site" "https://jk-mda-admin.vercel.app")
+          SUCCESS=false
 
-          HTTP_CODE=$(curl --silent --show-error --location --write-out "%{http_code}" --output response.json --request POST \
-            -H "Content-Type: application/json" \
-            -H "User-Agent: GitHub-Actions-Newsroom-Cron/1.0" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
-            "${ENDPOINT}")
+          for BASE_URL in "${TARGETS[@]}"; do
+            [ -z "$BASE_URL" ] && continue
+            ENDPOINT="${BASE_URL%/}/api/cron/news-intelligence"
+            echo "Attempting Autonomous News Intelligence cron at: ${ENDPOINT}"
 
-          echo "Response HTTP Status: ${HTTP_CODE}"
-          echo "Response Body:"
-          cat response.json || true
-          echo ""
+            HTTP_CODE=$(curl --silent --show-error --location --write-out "%{http_code}" --output response.json --request POST \
+              --max-time 60 \
+              -H "Content-Type: application/json" \
+              -H "User-Agent: GitHub-Actions-Newsroom-Cron/1.0" \
+              -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+              -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+              "${ENDPOINT}" || echo "000")
 
-          if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ]; then
-            echo "Autonomous News Intelligence endpoint responded with HTTP ${HTTP_CODE}."
-          else
-            echo "Endpoint returned status ${HTTP_CODE}."
+            echo "Response HTTP Status from ${BASE_URL}: ${HTTP_CODE}"
+            cat response.json || true
+            echo ""
+
+            if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ]; then
+              echo "✅ Successfully pinged newsroom cron at ${ENDPOINT} with HTTP ${HTTP_CODE}."
+              SUCCESS=true
+              break
+            else
+              echo "⚠️ Endpoint ${BASE_URL} responded with ${HTTP_CODE}. Checking next fallback..."
+            fi
+          done
+
+          if [ "$SUCCESS" != "true" ]; then
+            echo "❌ All target endpoints failed to execute news intelligence cron."
             exit 1
           fi

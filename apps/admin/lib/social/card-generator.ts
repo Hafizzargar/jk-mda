@@ -450,9 +450,13 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
 
   const siteUrl = getOfficialSiteUrl();
   const activeLogo = logoUrl || `${siteUrl}/kjcpl-emblem.png`;
-  const cleanDomain = (websiteDomain || 'kjcpl.site')
+  const rawDomain = (websiteDomain || 'kjcpl.site')
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '');
+  // Strictly enforce canonical kjcpl.site domain (never show kjcpl.com, localhost, or vercel.app)
+  const cleanDomain = (!rawDomain || rawDomain.includes('kjcpl') || rawDomain.includes('kjin') || rawDomain.includes('vercel') || rawDomain.includes('localhost'))
+    ? 'kjcpl.site'
+    : rawDomain;
 
   const children: React.ReactNode[] = [];
 
