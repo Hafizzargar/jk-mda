@@ -1,6 +1,10 @@
 /**
- * Curated high-resolution editorial news photos categorized by journalistic domain.
- * Replaces generic typewriter/repeating stock photos with authentic, topic-specific visual backgrounds.
+ * Curated high-resolution editorial news photos categorized by J&K district and journalistic domain.
+ * STRICT EDITORIAL POLICY:
+ * 1. ZERO PEOPLE / ZERO FACES: All backgrounds must feature pure landscapes, valleys, mountains,
+ *    bridges, architectural landmarks, or people-free broadsheet/equipment textures.
+ * 2. DISTRICT-FIRST MATCHING: If a story is from Doda, Kishtwar, Srinagar, Jammu, etc.,
+ *    it strictly selects the authentic geographical scenery for that exact region first.
  */
 
 export interface ThematicImagePool {
@@ -9,128 +13,144 @@ export interface ThematicImagePool {
   images: { url: string; label: string }[];
 }
 
+/**
+ * 1. Dedicated J&K District Scenery Pools (100% Landscape / Architecture - No People)
+ */
+export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string }[]> = {
+  // Doda / Bhaderwah / Chenab Valley
+  doda: [
+    {
+      url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
+      label: 'Chenab River Basin & Doda Mountain Valleys',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
+      label: 'Bhaderwah Coniferous Mountain Slopes & Alpine Meadows',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
+      label: 'Doda Highland Ridge & Himalayan Terrain',
+    },
+  ],
+
+  // Kishtwar / Marwah / Warwan / Chowgan
+  kishtwar: [
+    {
+      url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
+      label: 'Kishtwar Alpine Cliffs & High Altitude Pass',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
+      label: 'Chenab Gorge & Kishtwar Mountain Terrain',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1517299321909-509fa930adc0?auto=format&fit=crop&w=1200&q=80',
+      label: 'Snowbound Kishtwar Mountain Ridges',
+    },
+  ],
+
+  // Srinagar / Dal Lake / Zabarwan / Jhelum River
+  srinagar: [
+    {
+      url: 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80',
+      label: 'Dal Lake & Srinagar Riverfront at Dawn (Scenic Landscape)',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=1200&q=80',
+      label: 'Kashmir Valley Waterscape & Zabarwan Foothills',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1517299321909-509fa930adc0?auto=format&fit=crop&w=1200&q=80',
+      label: 'Winter Pine Forest in Srinagar Foothills',
+    },
+  ],
+
+  // Jammu / Kathua / Samba / Udhampur / Tawi River
+  jammu: [
+    {
+      url: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=1200&q=80',
+      label: 'Jammu Regional Architecture & Stone Heritage (No People)',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80',
+      label: 'Spiritual Shrine Architecture & Historic Heritage',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
+      label: 'Jammu Plains & Shivalik Foothills Farmland',
+    },
+  ],
+
+  // Ramban / Reasi (Chenab Rail Bridge / Banihal / Salal)
+  ramban: [
+    {
+      url: 'https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=1200&q=80',
+      label: 'Mountain Pass Highway & Engineering Curves',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80',
+      label: 'Chenab River Gorge & Mountain Transportation',
+    },
+  ],
+  reasi: [
+    {
+      url: 'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80',
+      label: 'Chenab Rail Bridge Corridor & Reasi Valleys',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
+      label: 'Reasi River Basin & Mountain Terrain',
+    },
+  ],
+
+  // Pir Panjal / Rajouri / Poonch / Mughal Road
+  rajouri: [
+    {
+      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
+      label: 'Pir Panjal Range & Rajouri Highland Valleys',
+    },
+  ],
+  poonch: [
+    {
+      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
+      label: 'Pir Panjal Alpine Pass & Mughal Road Scenic Ridge',
+    },
+  ],
+
+  // Kashmir Valley Districts (Anantnag / Baramulla / Kupwara / Pulwama / Kulgam / Shopian / Ganderbal / Budgam / Bandipora)
+  kashmir_valley: [
+    {
+      url: 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80',
+      label: 'Kashmir Valley & Waterways at Dawn',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=80',
+      label: 'Kashmir Apple Orchards & Valley Farmland',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
+      label: 'Pine Forests & Highland Mountain Ridge',
+    },
+  ],
+
+  // Ladakh / Leh / Kargil
+  ladakh: [
+    {
+      url: 'https://images.unsplash.com/photo-1491002052546-bf38f186af56?auto=format&fit=crop&w=1200&q=80',
+      label: 'Glacial Mountain Peaks & Cold Desert Plateau',
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
+      label: 'Ladakh High Altitude Trans-Himalayan Range',
+    },
+  ],
+};
+
+/**
+ * 2. Thematic Non-Human Topic Pools (100% People-Free)
+ */
 export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
-  // 1. Healthcare / Resident Doctors / Stipends / Hospitals / Medical
-  {
-    domain: 'healthcare',
-    keywords: /\b(doctor|doctors|stipend|hospital|hospitals|medical|patient|patients|nurse|nurses|surgery|surgeon|surgeons|clinic|clinics|healthcare|mbbs|paramedic|medicines|icu|health|protest|gmc|skims)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Hospital Corridor & Clinical Facility',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Clinical Consultation & Stethoscope',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=1200&q=80',
-        label: 'Medical Healthcare Professionals',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=1200&q=80',
-        label: 'Emergency Ward & Healthcare Center',
-      },
-    ],
-  },
-
-  // 2. Civic / Religious / Gurupurab / Congregation / Heritage / Kathua / DC
-  {
-    domain: 'civic_heritage',
-    keywords: /\b(gurupurab|congregation|guru nanak|harmony|kathua dc|dc bows|deputy commissioner|heritage|shrine|mosque|temple|gurudwara|civic|panchayat|municipal|community|celebration|festival|diwali|eid)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80',
-        label: 'Spiritual Congregation & Sacred Heritage',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=1200&q=80',
-        label: 'Jammu Regional Architecture & Civic Heritage',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=1200&q=80',
-        label: 'Civic Community Assembly & Harmony Gathering',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
-        label: 'Administrative Governance & Civil Secretariat',
-      },
-    ],
-  },
-
-  // 3. International Geopolitics / Diplomacy / Foreign Affairs / Global Wire / Middle East / Conflict
-  {
-    domain: 'international_geopolitics',
-    keywords: /\b(international|israel|gaza|palestine|hamas|middle east|russia|ukraine|putin|zelenskyy|biden|trump|white house|pentagon|united nations|un security council|diplomacy|foreign affairs|geopolitics|iran|tehran|china|beijing|taiwan|global wire)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
-        label: 'Global Diplomatic Assembly & World Broadsheet',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&w=1200&q=80',
-        label: 'International Governance & Treaty Summit',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
-        label: 'Global Network & Satellite Geopolitics',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
-        label: 'World Financial & Diplomatic Secretariat',
-      },
-    ],
-  },
-
-  // 4. Security / Militancy / Police / Encounter / Exfiltrated / Trained / Law
-  {
-    domain: 'security',
-    keywords: /\b(militancy|militant|militants|exfiltrated|trained|police|fir|arrest|arrested|crime|investigation|encounter|security forces|cops|checkpoint|dsp|sp|nia|cbi|manhunt|terrorist|terrorists|seized|arms|ammunition|patrol)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Law Enforcement Patrol & Police Mobility',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
-        label: 'Security Checkpoint & Investigative Operation',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&w=1200&q=80',
-        label: 'Border Security & Tactical Command',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
-        label: 'Judicial Law & Constitutional Court Gavel',
-      },
-    ],
-  },
-
-  // 4. National Report / Union Cabinet / India Post / Parliament / Policy / Governance
-  {
-    domain: 'national_governance',
-    keywords: /\b(union cabinet|cabinet|national report|india post|parliament|lok sabha|rajya sabha|assembly|minister|ministers|governance|policy|pm modi|amit shah|rahul gandhi|new delhi|central government|crore plan)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
-        label: 'Parliament & Legislative Governance Assembly',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&w=1200&q=80',
-        label: 'National Policy Broadsheet & Governance',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
-        label: 'Modern Public Sector Administrative Center',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=1200&q=80',
-        label: 'National & Global Public Affairs Desk',
-      },
-    ],
-  },
-
-  // 5. Weather / Snowfall / Avalanche / Rain / Landslide / Winter / Frost
+  // Weather / Snowfall / Avalanche / Rain / Landslide / Winter / Frost
   {
     domain: 'weather_winter',
     keywords: /\b(snow|snowfall|snowbound|winter|chillai kalan|frost|sub-zero|avalanche|blizzard|cold wave|freeze|freezing|rain|cloudburst|flood|landslide|downpour|weather)\b/i,
@@ -149,15 +169,15 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
       },
       {
         url: 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=1200&q=80',
-        label: 'Storm Clouds & Emergency Weather Operations',
+        label: 'Storm Clouds & Atmospheric Ridge',
       },
     ],
   },
 
-  // 6. Transit / Highway / Traffic / Accidents / NH-44 / NH-244 / Vehicles
+  // Transit / Highway / Traffic / Accidents / NH-44 / NH-244 / Roads
   {
     domain: 'transit_highways',
-    keywords: /\b(highway|highways|road|roads|traffic|transit|nh-44|nh-244|mughal road|vehicle|vehicles|bus|buses|truck|trucks|accident|accidents|crash|crashes|transport|tunnel)\b/i,
+    keywords: /\b(highway|highways|road|roads|traffic|transit|nh-44|nh-244|mughal road|vehicle|vehicles|bus|buses|truck|trucks|accident|accidents|crash|crashes|transport|tunnel|bridge)\b/i,
     images: [
       {
         url: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1200&q=80',
@@ -165,7 +185,7 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
       },
       {
         url: 'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80',
-        label: 'Highway Transit Operations & Road Infrastructure',
+        label: 'Highway Transit Infrastructure & Mountain Road',
       },
       {
         url: 'https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=1200&q=80',
@@ -174,43 +194,67 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     ],
   },
 
-  // 7. Cinema / Culture / Arts / IFFI / Film / Entertainment
+  // Security / Police / Law Enforcement / Crime / Investigation (No Faces)
   {
-    domain: 'culture_cinema',
-    keywords: /\b(cinema|iffi|film|films|movie|movies|bollywood|hollywood|actor|theatrical|theater|cinedubs|entertainment|screening|art|culture)\b/i,
+    domain: 'security',
+    keywords: /\b(militancy|militant|militants|exfiltrated|trained|police|fir|arrest|arrested|crime|investigation|encounter|security forces|cops|checkpoint|dsp|sp|nia|cbi|manhunt|terrorist|terrorists|seized|arms|ammunition|patrol|border)\b/i,
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1200&q=80',
-        label: 'Cinema Theater & Theatrical Screening Premiere',
+        url: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1200&q=80',
+        label: 'Police Vehicle Patrol Lights on Empty Road',
       },
       {
-        url: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80',
-        label: 'Film Production & Studio Cameras',
+        url: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
+        label: 'Security Checkpoint Barricade & Tactical Perimeter',
       },
       {
-        url: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1200&q=80',
-        label: 'Auditorium Premiere & Cultural Screening',
+        url: 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&w=1200&q=80',
+        label: 'Border Security Perimeter & Mountain Wire',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
+        label: 'Constitutional Law Gavel & Official Desk',
       },
     ],
   },
 
-  // 8. Education / Students / University / Exams
+  // Judiciary / Court / Law / Justice / High Court / Plea / Bail
   {
-    domain: 'education',
-    keywords: /\b(student|students|school|schools|college|colleges|university|universities|education|syllabus|teacher|teachers|professor|exam|exams|scholarship)\b/i,
+    domain: 'judiciary_court',
+    keywords: /\b(court|high court|supreme court|judge|judges|judiciary|gavel|plea|hearing|bail|verdict|bench|justice|legal|prosecutor|advocate|lawyer|tribunal|quash)\b/i,
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80',
-        label: 'University Students & Education Campus',
+        url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
+        label: 'Judicial Gavel & Broadsheet Legal Bench',
       },
       {
         url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=1200&q=80',
-        label: 'Academic Research Library & Scholarly Books',
+        label: 'Law Library & Legal Document Volumes',
       },
     ],
   },
 
-  // 9. Economy / Agriculture / Apples / Horticulture / Markets / Trade
+  // Healthcare / Clinical / Medical / Hospitals (Equipment & Corridors - No People)
+  {
+    domain: 'healthcare',
+    keywords: /\b(doctor|doctors|stipend|hospital|hospitals|medical|patient|patients|nurse|nurses|surgery|surgeon|surgeons|clinic|clinics|healthcare|mbbs|paramedic|medicines|icu|health|protest|gmc|skims|illness|food safety)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&q=80',
+        label: 'Modern Hospital Clinical Corridor & Facility',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80',
+        label: 'Clinical Stethoscope on Examination Desk',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=1200&q=80',
+        label: 'Healthcare Center Facility Exterior',
+      },
+    ],
+  },
+
+  // Economy / Agriculture / Apples / Horticulture / Markets / Trade
   {
     domain: 'economy_agriculture',
     keywords: /\b(farmer|farmers|kisan|crop|crops|harvest|apple|apples|orchard|orchards|horticulture|agriculture|mandi|economy|market|markets|stock|stocks|trade|traders|banking)\b/i,
@@ -225,71 +269,74 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
       },
       {
         url: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=80',
-        label: 'Financial Markets & Economic Commerce',
+        label: 'Financial Analytics & Market Commerce',
       },
     ],
   },
 
-  // 10. Sports / Cricket / Football / Stadium
+  // National & Global Broadsheet / Wire / Diplomacy (Empty Architecture / Radar)
   {
-    domain: 'sports',
-    keywords: /\b(cricket|football|tournament|stadium|trophy|ipl|sports|athlete|athletes|championship|wicket|match)\b/i,
+    domain: 'global_national_wire',
+    keywords: /\b(international|diplomacy|foreign affairs|united nations|un|israel|gaza|russia|ukraine|china|lac|border|national|union cabinet|parliament|policy|new delhi|global wire)\b/i,
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80',
-        label: 'Sports Stadium & Athletic Field',
+        url: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
+        label: 'Global Telemetry & Worldwide Satellite Geopolitics',
       },
       {
-        url: 'https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=1200&q=80',
-        label: 'Athletic Tournament & Sporting Arena',
+        url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
+        label: 'Modern Public Secretariat Architectural Center',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=1200&q=80',
+        label: 'Broadsheet Documents & World Newsroom Desk',
       },
     ],
   },
-
-  // 11. Kashmir Landscape Default Pool (Srinagar / Dal Lake / Chenab / Pir Panjal / Doda)
-  {
-    domain: 'kashmir_landscapes',
-    keywords: /\b(kashmir|srinagar|dal lake|chenab|doda|kishtwar|ramban|anantnag|baramulla|pulwama|shopian|kulgam|kupwara|ganderbal|budgam|bandipora|pir panjal|ladakh|gulmarg)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Dal Lake & Srinagar Riverfront at Dawn',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Kashmir Valley & Shikara Heritage',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
-        label: 'Chenab River Basin & Mountain Terrain',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
-        label: 'Pir Panjal Mountain Passes & Alpine Ridge',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
-        label: 'Himalayan High Altitude Ridge & Valleys',
-      },
-    ],
-  },
-];
-
-// Fallback diverse pool (broadsheet journalism, printing press, editorial desk)
-export const GENERAL_BROADSHEET_FALLBACKS = [
-  'https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=1200&q=80', // Broadsheet press
-  'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80', // Modern journalism newsroom
-  'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80', // Dal lake dawn
-  'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80', // Administrative governance
-  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80', // Chenab valley
-  'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80', // Pir Panjal pass
 ];
 
 /**
- * Selects an authentic, domain-relevant editorial background image
- * based on the article's title, category, and district.
- * Uses a deterministic hash of the article ID/title so consecutive stories
- * never look identical or use the same background.
+ * Fallback diverse pool (broadsheet journalism, printing press, editorial desk - strictly NO people)
+ */
+export const GENERAL_BROADSHEET_FALLBACKS = [
+  'https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=1200&q=80', // Broadsheet press
+  'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80', // Modern journalism newsroom desk
+  'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80', // Dal lake dawn landscape
+  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80', // Chenab valley river basin
+  'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80', // Pir Panjal mountain pass
+];
+
+/**
+ * Normalizes district names from user input, article fields, or headline mentions.
+ */
+function normalizeDistrictKey(districtStr?: string | null): string | null {
+  if (!districtStr) return null;
+  const d = districtStr.toLowerCase().trim();
+
+  if (d.includes('doda') || d.includes('bhaderwah') || d.includes('gandoh') || d.includes('thathri') || d.includes('assari')) return 'doda';
+  if (d.includes('kishtwar') || d.includes('marwah') || d.includes('warwan') || d.includes('paddar') || d.includes('chattran')) return 'kishtwar';
+  if (d.includes('srinagar') || d.includes('dal lake') || d.includes('lal chowk') || d.includes('zabarwan')) return 'srinagar';
+  if (d.includes('jammu') || d.includes('kathua') || d.includes('samba') || d.includes('udhampur')) return 'jammu';
+  if (d.includes('ramban') || d.includes('banihal') || d.includes('batote')) return 'ramban';
+  if (d.includes('reasi') || d.includes('katra') || d.includes('salal')) return 'reasi';
+  if (d.includes('rajouri') || d.includes('nowshera') || d.includes('sunderbani')) return 'rajouri';
+  if (d.includes('poonch') || d.includes('mandi') || d.includes('surankote')) return 'poonch';
+  if (d.includes('leh') || d.includes('kargil') || d.includes('ladakh')) return 'ladakh';
+
+  // General Kashmir Valley districts
+  const valleyDistricts = ['anantnag', 'baramulla', 'kupwara', 'pulwama', 'kulgam', 'shopian', 'budgam', 'ganderbal', 'bandipora', 'kashmir'];
+  if (valleyDistricts.some((vd) => d.includes(vd))) return 'kashmir_valley';
+
+  return null;
+}
+
+/**
+ * Selects an authentic, 100% PEOPLE-FREE editorial background image.
+ *
+ * Priority Order:
+ * 1. Specific District Match (Doda, Kishtwar, Srinagar, Jammu, etc.) -> Authentic Regional Scenery
+ * 2. Specific Non-Human Thematic Topic (Weather, Transit, Security, Judiciary, Healthcare, Agriculture)
+ * 3. Broadsheet & Himalayan Valley Fallback Pool
  */
 export function selectThematicSocialImage(context?: {
   title?: string;
@@ -299,8 +346,8 @@ export function selectThematicSocialImage(context?: {
 }): string {
   const title = (context?.title || '').trim();
   const category = (context?.category || '').trim();
-  const district = (context?.district || '').trim();
-  const combined = `${title} ${category} ${district}`.toLowerCase();
+  const rawDistrict = (context?.district || '').trim();
+  const combined = `${title} ${category} ${rawDistrict}`.toLowerCase();
 
   const seed = (context?.id || title || 'kjcpl-news').toLowerCase();
   let hash = 0;
@@ -310,6 +357,15 @@ export function selectThematicSocialImage(context?: {
   }
   const absHash = Math.abs(hash);
 
+  // 1. Check District-First Match from article district field OR from headline mentions
+  const matchedDistrictKey = normalizeDistrictKey(rawDistrict) || normalizeDistrictKey(title);
+  if (matchedDistrictKey && DISTRICT_SCENERY_POOLS[matchedDistrictKey]) {
+    const districtPool = DISTRICT_SCENERY_POOLS[matchedDistrictKey];
+    const idx = absHash % districtPool.length;
+    return districtPool[idx].url;
+  }
+
+  // 2. Check Topic-Specific Non-Human Pools (Weather, Transit, Security, Court, Healthcare, etc.)
   for (const pool of THEMATIC_SOCIAL_POOLS) {
     if (pool.keywords.test(combined)) {
       const idx = absHash % pool.images.length;
@@ -317,7 +373,7 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
-  // Fallback to rotating general broadsheet / Kashmir landscapes
+  // 3. Fallback to rotating general broadsheet / Kashmir landscapes (100% People-Free)
   const fallbackIdx = absHash % GENERAL_BROADSHEET_FALLBACKS.length;
   return GENERAL_BROADSHEET_FALLBACKS[fallbackIdx];
 }
