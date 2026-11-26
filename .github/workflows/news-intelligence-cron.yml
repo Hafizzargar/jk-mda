@@ -2,8 +2,8 @@ name: Autonomous News Intelligence Cron
 
 on:
   schedule:
-    # Staggered 30-minute interval (minutes 15 and 45) to ensure news discovery runs 24/7 independently of PC state
-    - cron: '15,45 * * * *'
+    # Hourly surveillance interval to preserve free tier CPU while ensuring continuous news coverage
+    - cron: '0 * * * *'
   # Allows triggering manually from the GitHub Actions tab anytime
   workflow_dispatch:
 

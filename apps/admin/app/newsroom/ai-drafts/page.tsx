@@ -116,7 +116,7 @@ export default function AIDraftsApprovalPage() {
         }
       } catch (e) {}
     }
-    return 5;
+    return 0; // Default to OFF to prevent excessive Vercel CPU usage
   });
   const [currentTime, setCurrentTime] = useState<number>(Date.now());
 
@@ -152,8 +152,8 @@ export default function AIDraftsApprovalPage() {
     if (autoFetchInterval <= 0) return;
     const ms = autoFetchInterval * 60 * 1000;
     const interval = setInterval(() => {
-      console.log(`[Auto-Fetch] Running ${autoFetchInterval}m background wire check...`);
-      handleSync(true);
+      console.log(`[Auto-Fetch] Refreshing pending drafts from database...`);
+      loadDrafts();
     }, ms);
     return () => clearInterval(interval);
   }, [autoFetchInterval]);

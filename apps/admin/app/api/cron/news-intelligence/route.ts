@@ -40,26 +40,11 @@ async function handleCronExecution(request: Request) {
 
     const service = createClient(url, key, { auth: { persistSession: false } });
 
-    console.log('[RailwayScheduledWorker] Cron triggered: executing KJCPL News Intelligence discovery cycle...');
+    console.log('[NewsroomCron] Checking KJCPL News Intelligence cycle...');
 
-    // 1. Autonomous Web Discovery (Google Search Grounding across beats, Chenab Valley prioritized)
-    const discoveryResult = await runAutonomousNewsDiscovery(service);
-
-    // 2. Broadcast Surveillance (YouTube public feeds & video search)
-    const broadcastResult = await runYouTubeHourlySync(service, { autoPublish: false });
-
-    // 3. Official Wire Feeds Ingestion & AI Synthesis (Greater Kashmir, Daily Excelsior, Kashmir Observer, Al Jazeera, BBC, etc.)
-    const wireFeedsResult = await runNewsIntelCycle(service, { maxStories: 3 }).catch((err) => ({
-      made: 0,
-      skipped: 0,
-      errors: [err instanceof Error ? err.message : String(err)],
-    }));
-
-    // 4. Process any pending auto-publishes whose 5-min grace window has completed
-    const autoPublishResult = await processPendingAutoPublishes(service).catch(() => ({ processed: 0, publishedIds: [] }));
-    const dueAiDraftsResult = await processDueAiDrafts(service).catch(() => ({ published: 0, errors: [] }));
-
-    // Record persistent scan execution in site_settings
+    // CPU Protection: Check when full internet discovery last executed
+    let shouldRunFullScan = true;
+    let currentSettingsValue: Record<string, any> = {};
     try {
       const { data: currentSettings } = await service
         .from('site_settings')
@@ -67,15 +52,57 @@ async function handleCronExecution(request: Request) {
         .eq('key', 'newsroom_auto_pilot')
         .maybeSingle();
 
-      const intervalMinutes = Number(currentSettings?.value?.interval_minutes) || 3;
+      currentSettingsValue = currentSettings?.value || {};
+      const lastFullScanAt = currentSettingsValue.last_full_scan_at
+        ? new Date(currentSettingsValue.last_full_scan_at).getTime()
+        : 0;
+
+      // Throttle heavy external crawling to once every 60 minutes to prevent Vercel Fluid CPU exhaustion
+      if (Date.now() - lastFullScanAt < 60 * 60 * 1000) {
+        shouldRunFullScan = false;
+      }
+    } catch {
+      // Continue with default
+    }
+
+    let discoveryResult: any = null;
+    let broadcastResult: any = null;
+    let wireFeedsResult: any = null;
+
+    if (shouldRunFullScan) {
+      console.log('[NewsroomCron] Running full external discovery & wire ingestion cycle...');
+      // 1. Autonomous Web Discovery (Google Search Grounding across beats)
+      discoveryResult = await runAutonomousNewsDiscovery(service);
+
+      // 2. Broadcast Surveillance (YouTube public feeds & video search)
+      broadcastResult = await runYouTubeHourlySync(service, { autoPublish: false });
+
+      // 3. Official Wire Feeds Ingestion & AI Synthesis (Greater Kashmir, Daily Excelsior, Al Jazeera, etc.)
+      wireFeedsResult = await runNewsIntelCycle(service, { maxStories: 3 }).catch((err) => ({
+        made: 0,
+        skipped: 0,
+        errors: [err instanceof Error ? err.message : String(err)],
+      }));
+    } else {
+      console.log('[NewsroomCron] Skipping heavy external crawl (ran recently). Running fast auto-publish cycle only.');
+    }
+
+    // 4. Always process pending auto-publishes whose 5-min grace window has completed (fast, lightweight)
+    const autoPublishResult = await processPendingAutoPublishes(service).catch(() => ({ processed: 0, publishedIds: [] }));
+    const dueAiDraftsResult = await processDueAiDrafts(service).catch(() => ({ published: 0, errors: [] }));
+
+    // Record persistent scan execution in site_settings
+    try {
       const now = new Date();
+      const intervalMinutes = Number(currentSettingsValue.interval_minutes) || 60;
       const nextScanAt = new Date(now.getTime() + intervalMinutes * 60 * 1000).toISOString();
 
       await service.from('site_settings').upsert({
         key: 'newsroom_auto_pilot',
         value: {
-          ...(currentSettings?.value || {}),
+          ...currentSettingsValue,
           last_scan_at: now.toISOString(),
+          ...(shouldRunFullScan ? { last_full_scan_at: now.toISOString() } : {}),
           next_scan_at: nextScanAt,
         },
         updated_at: now.toISOString(),
