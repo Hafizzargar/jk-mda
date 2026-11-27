@@ -60,10 +60,63 @@ export async function POST(request: Request) {
     let overrides: {
       topics?: Record<string, { url: string; label: string }[]>;
       districts?: Record<string, { url: string; label: string }[]>;
-    } = existingData?.value || { topics: {}, districts: {} };
+      customCategories?: Record<
+        string,
+        { name: string; emoji?: string; description?: string; keywordsSample?: string; type?: 'topic' | 'district' }
+      >;
+    } = existingData?.value || { topics: {}, districts: {}, customCategories: {} };
 
     if (!overrides.topics) overrides.topics = {};
     if (!overrides.districts) overrides.districts = {};
+    if (!overrides.customCategories) overrides.customCategories = {};
+
+    if (action === 'create_category') {
+      const rawName = (body.name || '').trim();
+      if (!rawName) {
+        return Response.json({ error: 'Category name is required.' }, { status: 400 });
+      }
+      const slugId = rawName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      if (!slugId) {
+        return Response.json({ error: 'Category name must contain letters or numbers.' }, { status: 400 });
+      }
+      const catType: 'topic' | 'district' = body.categoryType === 'district' ? 'district' : 'topic';
+      if (
+        overrides.customCategories[slugId] ||
+        THEMATIC_SOCIAL_POOLS.some((p) => p.domain === slugId) ||
+        Boolean(DISTRICT_SCENERY_POOLS[slugId])
+      ) {
+        return Response.json({ error: `Category "${rawName}" already exists.` }, { status: 400 });
+      }
+
+      overrides.customCategories[slugId] = {
+        name: rawName,
+        emoji: (body.emoji || (catType === 'district' ? '📍' : '🖼️')).trim(),
+        description: (body.description || `Custom visual asset pool for ${rawName}.`).trim(),
+        keywordsSample: (body.keywordsSample || rawName.toLowerCase()).trim(),
+        type: catType,
+      };
+      if (catType === 'district') {
+        overrides.districts[slugId] = [];
+      } else {
+        overrides.topics[slugId] = [];
+      }
+
+      await authorization.service.from('site_settings').upsert({
+        key: 'social_thematic_image_pools',
+        value: overrides,
+        updated_at: new Date().toISOString(),
+      });
+
+      return Response.json({
+        success: true,
+        categoryId: slugId,
+        message: `Category "${rawName}" created! You can now paste or upload images into it.`,
+        categories: getThematicCatalog(overrides),
+      });
+    }
 
     if (action === 'reset_all') {
       overrides = { topics: {}, districts: {} };

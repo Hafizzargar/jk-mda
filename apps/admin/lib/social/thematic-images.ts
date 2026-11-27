@@ -307,6 +307,18 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Jammu / Kathua / Samba / Udhampur / Tawi River
   jammu: [
     {
+      url: '/images/jammu/jammu-1.jpg',
+      label: 'Jammu Smart City Flyover & Urban Transit Corridor',
+    },
+    {
+      url: '/images/jammu/jammu-2.jpg',
+      label: 'Jammu City Tawi Bridge Traffic & Tricolor Skyline',
+    },
+    {
+      url: '/images/jammu/jammu-3.jpg',
+      label: 'Historic Ranbir Singh Pura Heritage Brick Railway Station, Jammu',
+    },
+    {
       url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
       label: 'Aerial View of Katra & Jammu Foothill Valley Settlement Sprawling Across Shivalik Ridges',
     },
@@ -1187,6 +1199,38 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     ],
   },
 
+  // 13b. Tunnels & Mountain Passes (Zojila, Z-Morh, Chenani-Nashri, Banihal, Chattargala)
+  {
+    domain: 'tunnels',
+    keywords: /\b(tunnel|tunnels|z-morh|zmorh|zojila|zoji-la|chenani-nashri|shyama prasad mukherjee|banihal tunnel|qazigund tunnel|chattargala|shinkun la|breakthrough|portal|underpass|viaduct)\b/i,
+    images: [
+      {
+        url: '/images/tunnels/tunnel-1.jpg',
+        label: 'Mountain Tunnel Excavation Bore & Rockface Breakthrough',
+      },
+      {
+        url: '/images/tunnels/tunnel-2.jpg',
+        label: 'Highway Mountain Tunnel Portal Entrance & Cut-Slope',
+      },
+      {
+        url: '/images/tunnels/tunnel-3.jpg',
+        label: 'Zojila High-Altitude Himalayan Tunnel Portal',
+      },
+      {
+        url: '/images/tunnels/tunnel-4.jpg',
+        label: 'Snowbound Twin-Tube Himalayan Highway Tunnel & Bridge',
+      },
+      {
+        url: '/images/tunnels/tunnel-5.jpg',
+        label: 'Illuminated Modern Two-Lane Highway Tunnel Interior',
+      },
+      {
+        url: '/images/tunnels/tunnel-6.jpg',
+        label: 'Heavy Machinery & Tunnel Portal Construction Site',
+      },
+    ],
+  },
+
   // 14. Protests / Demonstrations / Strikes / Aspirants Agitations / Assembly Uproar
   {
     domain: 'protests_demonstrations',
@@ -1645,8 +1689,14 @@ export const THEMATIC_CATEGORY_METADATA: Record<
   transit_highways: {
     name: 'Transit & Infrastructure',
     emoji: '🛣️',
-    description: 'NH-44 highway passes, Zoji-la Tunnel, mountain bridges, railways.',
-    keywordsSample: 'highway, nh-44, nh-244, tunnel, zoji-la, railway, bridge, transport',
+    description: 'NH-44 highway passes, mountain bridges, railways.',
+    keywordsSample: 'highway, nh-44, nh-244, railway, bridge, transport, road',
+  },
+  tunnels: {
+    name: 'Tunnels & Mountain Passes',
+    emoji: '🚇',
+    description: 'Zojila, Z-Morh, Chenani-Nashri, Banihal, and Chattargala highway tunnels.',
+    keywordsSample: 'tunnel, tunnels, z-morh, zojila, chenani-nashri, banihal tunnel, breakthrough',
   },
   fire_emergency: {
     name: 'Fire Emergencies',
@@ -1689,12 +1739,18 @@ export function getThematicCatalog(
   userOverrides?: {
     topics?: Record<string, { url: string; label: string }[]>;
     districts?: Record<string, { url: string; label: string }[]>;
+    customCategories?: Record<
+      string,
+      { name: string; emoji?: string; description?: string; keywordsSample?: string; type?: 'topic' | 'district' }
+    >;
   } | null
 ): ThematicCategoryInfo[] {
   const result: ThematicCategoryInfo[] = [];
+  const seenIds = new Set<string>();
 
   // 1. Topics
   for (const pool of THEMATIC_SOCIAL_POOLS) {
+    seenIds.add(pool.domain);
     const meta = THEMATIC_CATEGORY_METADATA[pool.domain] || {
       name: pool.domain,
       emoji: '📰',
@@ -1717,6 +1773,7 @@ export function getThematicCatalog(
 
   // 2. Districts
   for (const [key, defaultImages] of Object.entries(DISTRICT_SCENERY_POOLS)) {
+    seenIds.add(key);
     const meta = DISTRICT_METADATA[key] || {
       name: key.toUpperCase(),
       emoji: '📍',
@@ -1734,6 +1791,27 @@ export function getThematicCatalog(
       keywordsSample: key,
       images,
     });
+  }
+
+  // 3. User-created custom categories
+  if (userOverrides?.customCategories) {
+    for (const [id, customMeta] of Object.entries(userOverrides.customCategories)) {
+      if (seenIds.has(id)) continue;
+      const catType = customMeta.type === 'district' ? 'district' : 'topic';
+      const images =
+        catType === 'district'
+          ? userOverrides.districts?.[id] || []
+          : userOverrides.topics?.[id] || [];
+      result.push({
+        id,
+        type: catType,
+        name: customMeta.name || id,
+        emoji: customMeta.emoji || (catType === 'district' ? '📍' : '🖼️'),
+        description: customMeta.description || 'Custom visual asset category.',
+        keywordsSample: customMeta.keywordsSample || id,
+        images,
+      });
+    }
   }
 
   return result;

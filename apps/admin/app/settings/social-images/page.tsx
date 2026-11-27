@@ -53,17 +53,74 @@ export default function SocialImagesSettingsPage() {
   // Reset confirmation state
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Create Custom Category Modal State
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatEmoji, setNewCatEmoji] = useState('🖼️');
+  const [newCatType, setNewCatType] = useState<'topic' | 'district'>('topic');
+  const [newCatKeywords, setNewCatKeywords] = useState('');
+  const [isCreatingCat, setIsCreatingCat] = useState(false);
+
   // Close modals on Escape key
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setPreviewImage(null);
         setEditingImage(null);
+        setCreateModalOpen(false);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  async function handleCreateCategory(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newCatName.trim()) {
+      toast.error('Please enter a category name.');
+      return;
+    }
+    try {
+      setIsCreatingCat(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+
+      const res = await fetch('/api/settings/social-images', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          action: 'create_category',
+          name: newCatName.trim(),
+          emoji: newCatEmoji.trim() || (newCatType === 'district' ? '📍' : '🖼️'),
+          categoryType: newCatType,
+          keywordsSample: newCatKeywords.trim() || newCatName.trim().toLowerCase(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to create category.');
+        return;
+      }
+
+      setCategories(data.categories || []);
+      if (data.categoryId) {
+        setSelectedId(data.categoryId);
+        setFilterType('all');
+      }
+      setCreateModalOpen(false);
+      setNewCatName('');
+      setNewCatKeywords('');
+      toast.success(data.message || 'Category created! Paste or upload images now.');
+    } catch {
+      toast.error('Failed to create custom category.');
+    } finally {
+      setIsCreatingCat(false);
+    }
+  }
 
   async function handleUploadFile(file: File) {
     if (!file.type.startsWith('image/')) {
@@ -386,7 +443,15 @@ export default function SocialImagesSettingsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <Button
+              size="sm"
+              onClick={() => setCreateModalOpen(true)}
+              disabled={actionLoading}
+              className="text-xs bg-cyan-600 hover:bg-cyan-500 text-white font-semibold"
+            >
+              ➕ Create Category
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -1090,6 +1155,116 @@ export default function SocialImagesSettingsPage() {
                   className="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4"
                 >
                   {isSavingEdit ? 'Saving...' : '💾 Save Summary'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Create Custom Category Modal */}
+      {createModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setCreateModalOpen(false)}
+        >
+          <div
+            className="relative max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <span>➕</span>
+                <span>Create Custom Visual Category</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="text-slate-400 hover:text-white text-sm"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateCategory} className="space-y-4">
+              <div className="grid grid-cols-4 gap-3">
+                <div className="col-span-3 space-y-1">
+                  <label className="text-xs font-semibold text-slate-300">Category Name *</label>
+                  <input
+                    type="text"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    placeholder="e.g. Bridges & Flyovers"
+                    className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-300">Emoji</label>
+                  <input
+                    type="text"
+                    value={newCatEmoji}
+                    onChange={(e) => setNewCatEmoji(e.target.value)}
+                    placeholder="🖼️"
+                    className="w-full px-3 py-2 text-xs text-center bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-300">Category Type</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewCatType('topic')}
+                    className={`py-2 px-3 rounded-xl text-xs font-semibold border transition ${
+                      newCatType === 'topic'
+                        ? 'bg-cyan-600/20 border-cyan-500 text-cyan-300'
+                        : 'bg-slate-950 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    🏷️ Topic / Event
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewCatType('district')}
+                    className={`py-2 px-3 rounded-xl text-xs font-semibold border transition ${
+                      newCatType === 'district'
+                        ? 'bg-cyan-600/20 border-cyan-500 text-cyan-300'
+                        : 'bg-slate-950 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    📍 District / Place
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-300">Keywords (comma-separated)</label>
+                <input
+                  type="text"
+                  value={newCatKeywords}
+                  onChange={(e) => setNewCatKeywords(e.target.value)}
+                  placeholder="e.g. bridge, viaduct, flyover, overpass"
+                  className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-800">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isCreatingCat || !newCatName.trim()}
+                  className="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold"
+                >
+                  {isCreatingCat ? 'Creating...' : 'Create & Add Images'}
                 </Button>
               </div>
             </form>
