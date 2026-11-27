@@ -1,5 +1,3 @@
-export const runtime = 'edge'
-
 import { createServerAnonClient } from '@/lib/supabase-server';
 import { getAllCelebrations } from '@/lib/festive';
 

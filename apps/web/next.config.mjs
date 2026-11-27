@@ -197,6 +197,10 @@ const isProd = process.env.NODE_ENV === 'production';
 export const nextConfig = {
   reactStrictMode: true,
   productionBrowserSourceMaps: false,
+  serverExternalPackages: [
+    '@supabase/supabase-js',
+    '@supabase/ssr',
+  ],
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -204,8 +208,9 @@ export const nextConfig = {
   images: {
     remotePatterns: buildImageRemotePatterns(),
     formats: ['image/avif', 'image/webp'],
-    // unoptimized: true — required for Cloudflare Pages (no server-side image optimization)
-    // Also avoids Vercel bandwidth overage for Supabase/CDN-hosted images.
+    // Setting unoptimized: true stops Vercel's Serverless Image Optimization function
+    // from processing images. All images load directly from Supabase Storage CDN and
+    // Unsplash CDN with zero Vercel compute/bandwidth cost, preventing the 153% usage pause.
     unoptimized: true,
   },
   async headers() {

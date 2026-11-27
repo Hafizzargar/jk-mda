@@ -1,5 +1,3 @@
-export const runtime = 'edge'
-
 import { NextResponse } from 'next/server';
 import { createServerAnonClient } from '@/lib/supabase-server';
 import { SITE_URL, SITE_NAME, SITE_SHORT_NAME } from '@/lib/config';
