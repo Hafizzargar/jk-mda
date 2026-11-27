@@ -40,10 +40,21 @@ export async function POST(request: Request) {
       featured_image_url,
     } = validation.data;
 
+    const safeExcerpt =
+      excerpt?.trim() ||
+      content
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 240)
+        .replace(/\s+\S*$/, '')
+        .trim() ||
+      title;
+
     // Call the secured database RPC
     const { data, error } = await userClient.rpc('create_article', {
       p_title: title,
-      p_excerpt: excerpt,
+      p_excerpt: safeExcerpt,
       p_content: content,
       p_slug: slug,
       p_district: district,
