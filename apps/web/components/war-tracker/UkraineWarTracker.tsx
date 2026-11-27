@@ -25,10 +25,10 @@ function toTime(dateStr: string): number {
 }
 
 const START_DATE = '2022-02-24';
-const END_DATE = '2026-11-24';
+const END_DATE = new Date().toISOString().slice(0, 10);
 const START_TIME = toTime(START_DATE);
 const END_TIME = toTime(END_DATE);
-const TOTAL_DURATION_MS = END_TIME - START_TIME;
+const TOTAL_DURATION_MS = Math.max(1, END_TIME - START_TIME);
 
 // High-fidelity SVG path for sovereign Ukraine territory
 const UKRAINE_SOVEREIGN_PATH =

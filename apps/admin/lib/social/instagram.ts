@@ -28,10 +28,35 @@ export interface InstagramPostResult {
 
 export function resolvePublicImageUrl(
   rawUrl?: string | null,
-  context?: { title?: string; category?: string | null; district?: string | null; id?: string }
+  context?: {
+    title?: string;
+    category?: string | null;
+    district?: string | null;
+    id?: string;
+    content?: string | null;
+    excerpt?: string | null;
+  }
 ): string {
-  // If no URL or if it was the generic typewriter photo, dynamically resolve a topic-specific editorial photo
-  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim() || rawUrl.includes('photo-1585829365295')) {
+  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return selectThematicSocialImage(context);
+  }
+
+  // Strictly enforce 100% PEOPLE-FREE / NO HUMAN / NO STOCK MISMATCH policy.
+  // If it contains any known human faces, hands, politicians (e.g. Obama), or mismatched photos:
+  const isBannedStockPhoto =
+    rawUrl.includes('photo-1585829365295') || // vintage typewriter
+    rawUrl.includes('photo-1529107386315') || // Obama on telephone with people behind him
+    rawUrl.includes('photo-1579783900882') || // vase of flowers painting
+    rawUrl.includes('photo-1508614589041') || // toy drone
+    rawUrl.includes('photo-1469854523086') || // yellow VW camper van in Utah
+    rawUrl.includes('photo-1519003722824') || // blue BMW sports coupe
+    rawUrl.includes('photo-1523240795612') || // college students / human faces
+    rawUrl.includes('photo-1540910419892') || // human hand inserting ballot
+    rawUrl.includes('photo-1532187863486') || // human lab scientists
+    rawUrl.includes('photo-1589829545856') || // Lady Justice statue
+    rawUrl.includes('photo-1464226184884');   // human hand picking strawberries
+
+  if (isBannedStockPhoto) {
     return selectThematicSocialImage(context);
   }
   let url = rawUrl.trim();
@@ -94,7 +119,7 @@ export async function getInstagramSettings(supabase: SupabaseClient): Promise<In
   return settings;
 }
 
-export async function testInstagramConnection(accountId: string, token: string): Promise<{
+export interface InstagramTestResult {
   success: boolean;
   username?: string;
   name?: string;
@@ -102,9 +127,35 @@ export async function testInstagramConnection(accountId: string, token: string):
   followers_count?: number;
   is_never_expiring?: boolean;
   expires_in_hours?: number | null;
+  publishing_quota?: { total: number; used: number; remaining: number };
   warning?: string;
   error?: string;
-}> {
+}
+
+export function formatMetaInstagramError(errorObj: any, status: number): string {
+  const rawMsg = errorObj?.message || `Meta Graph API error (status ${status})`;
+  const code = errorObj?.code;
+  const subcode = errorObj?.error_subcode;
+
+  if (
+    code === 4 ||
+    code === 32 ||
+    code === 613 ||
+    subcode === 2207001 ||
+    rawMsg.toLowerCase().includes('request limit') ||
+    rawMsg.toLowerCase().includes('rate limit')
+  ) {
+    return 'Meta Instagram publishing limit reached: Meta enforces a strict daily limit of 25 posts per 24 hours per Instagram account and an hourly API request limit. Your Facebook page is unaffected because Facebook uses separate, higher limits. Please wait for Meta\'s rate limit window to reset (typically 30–60 minutes for call spikes, or rolling 24h for post quota).';
+  }
+
+  if (rawMsg.toLowerCase().includes('expired') || rawMsg.toLowerCase().includes('session has expired') || code === 190) {
+    return 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Token in Settings ➔ Instagram.';
+  }
+
+  return rawMsg;
+}
+
+export async function testInstagramConnection(accountId: string, token: string): Promise<InstagramTestResult> {
   const cleanId = (accountId || '').trim();
   const cleanToken = (token || '').trim();
 
@@ -158,6 +209,33 @@ export async function testInstagramConnection(accountId: string, token: string):
       // debug_token check is non-fatal
     }
 
+    // Inspect publishing quota via Meta content_publishing_limit
+    let publishingQuota: { total: number; used: number; remaining: number } | undefined = undefined;
+    try {
+      const quotaRes = await fetch(
+        `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanId)}/content_publishing_limit?fields=config,quota_usage&access_token=${encodeURIComponent(cleanToken)}`,
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (quotaRes.ok) {
+        const quotaData = await quotaRes.json();
+        const firstEntry = quotaData?.data?.[0];
+        if (firstEntry) {
+          const total = firstEntry.config?.quota_total ?? 25;
+          const used = firstEntry.quota_usage ?? 0;
+          publishingQuota = {
+            total,
+            used,
+            remaining: Math.max(0, total - used),
+          };
+          if (used >= total) {
+            warning = `⚠️ Daily Post Limit Reached: You have published ${used}/${total} posts in the last 24 hours (Meta hard limit is ${total} posts/day). Meta will block new Instagram posts until the 24-hour window rolls over.`;
+          }
+        }
+      }
+    } catch {
+      // quota check is non-fatal
+    }
+
     return {
       success: true,
       username: data.username,
@@ -166,6 +244,7 @@ export async function testInstagramConnection(accountId: string, token: string):
       followers_count: data.followers_count,
       is_never_expiring: isNeverExpiring,
       expires_in_hours: expiresInHours,
+      publishing_quota: publishingQuota,
       warning,
     };
   } catch (err: any) {
@@ -288,12 +367,7 @@ export async function postArticleToInstagram(
 
     const containerData = await containerRes.json();
     if (!containerRes.ok || containerData.error) {
-      let errMsg = containerData.error?.message || `Failed to create media container (status ${containerRes.status})`;
-      if (errMsg.toLowerCase().includes('expired') || errMsg.toLowerCase().includes('session has expired')) {
-        errMsg = 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Token in Settings ➔ Instagram.';
-      } else if (errMsg.toLowerCase().includes('request limit') || errMsg.toLowerCase().includes('rate limit')) {
-        errMsg = 'Instagram rate limit reached (Meta caps 25 posts/day & hourly API limits). Please wait 15–30 minutes before broadcasting again.';
-      }
+      const errMsg = formatMetaInstagramError(containerData.error, containerRes.status);
       console.error('[Instagram Publisher] Container creation error:', errMsg);
       return { success: false, error: errMsg };
     }
@@ -314,7 +388,7 @@ export async function postArticleToInstagram(
 
     const publishData = await publishRes.json();
     if (!publishRes.ok || publishData.error) {
-      const errMsg = publishData.error?.message || `Failed to publish media (status ${publishRes.status})`;
+      const errMsg = formatMetaInstagramError(publishData.error, publishRes.status);
       console.error('[Instagram Publisher] Media publish error:', errMsg);
       return { success: false, error: errMsg };
     }

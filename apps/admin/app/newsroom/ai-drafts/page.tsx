@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { toast } from '@/components/Toast';
 import { CATEGORY_OPTIONS, DISTRICT_GROUPS } from '@/lib/taxonomy-options';
 import { MachineInspectorModal } from '@/components/newsroom/MachineInspectorModal';
+import { InstantNewsModal } from '@/components/newsroom/InstantNewsModal';
 
 interface AIDraft {
   id: string;
@@ -104,6 +105,17 @@ export default function AIDraftsApprovalPage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showMachineInspector, setShowMachineInspector] = useState(false);
+  const [showInstantNewsModal, setShowInstantNewsModal] = useState(false);
+  const [isSynthesizingInstant, setIsSynthesizingInstant] = useState(false);
+  const [geminiStatus, setGeminiStatus] = useState<{
+    isWorking: boolean;
+    inCooldown?: boolean;
+    cooldownUntil?: string | null;
+    remainingMinutes?: number;
+    failureReason?: string | null;
+    engineName?: string;
+    message?: string;
+  } | null>(null);
 
   // Auto-Fetch Interval (in minutes: 5, 15, 30, 45, 60, 120, or 0 for manual/off)
   const [autoFetchInterval, setAutoFetchInterval] = useState<number>(() => {
@@ -206,6 +218,9 @@ export default function AIDraftsApprovalPage() {
       }
       if (data.autoApprovalEnabled !== undefined) {
         setAutoApprovalEnabled(Boolean(data.autoApprovalEnabled));
+      }
+      if (data.geminiStatus !== undefined) {
+        setGeminiStatus(data.geminiStatus);
       }
     } catch (err) {
       console.error('Error loading AI drafts:', err);
@@ -675,6 +690,38 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
+  async function handleRunInstantNewsSynthesis() {
+    try {
+      setIsSynthesizingInstant(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast.error('Session expired. Please log in.');
+        return;
+      }
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'instant_news_generate' }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to synthesize instant news.');
+      } else {
+        toast.success(json.message || `⚡ Synthesized ${json.count || 0} stories with Instant News!`);
+        await loadDrafts();
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error during Instant News synthesis.');
+    } finally {
+      setIsSynthesizingInstant(false);
+    }
+  }
+
   async function handleToggleAutoApproval(nextState: boolean) {
     try {
       setIsTogglingAutoApproval(true);
@@ -802,6 +849,35 @@ export default function AIDraftsApprovalPage() {
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-center">
+          {/* Instant News Button (Zero API Cost, Guaranteed Broadsheet Synthesizer) */}
+          <button
+            type="button"
+            onClick={() => setShowInstantNewsModal(true)}
+            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer shadow-md border ${
+              geminiStatus?.isWorking === false
+                ? 'bg-amber-950/80 border-amber-500/60 text-amber-300 hover:bg-amber-900 shadow-amber-950/50'
+                : 'bg-gradient-to-r from-cyan-950/90 via-slate-900 to-emerald-950/90 border-cyan-500/50 text-cyan-200 hover:border-cyan-400 shadow-cyan-950/50'
+            }`}
+            title="Instant News: Synthesize verified broadsheet news with live step-by-step AI activity visualizer"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                geminiStatus?.isWorking === false ? 'bg-amber-400' : 'bg-cyan-400'
+              }`}></span>
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${
+                geminiStatus?.isWorking === false ? 'bg-amber-500' : 'bg-cyan-400'
+              }`}></span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span>⚡ Instant News</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono uppercase font-bold ${
+                geminiStatus?.isWorking === false ? 'bg-amber-900/80 text-amber-300 border border-amber-700/60' : 'bg-cyan-900/60 text-cyan-300 border border-cyan-700/60'
+              }`}>
+                {geminiStatus?.isWorking === false ? 'In-House Engine' : '0% API'}
+              </span>
+            </span>
+          </button>
+
           {/* Manual / Auto-Approve Switch */}
           <div className="flex items-center rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs">
             <button
@@ -975,6 +1051,34 @@ export default function AIDraftsApprovalPage() {
         </div>
       </div>
 
+      {/* 1.1 Gemini Status Alert Banner (Shown when Gemini is in cooldown or quota limited) */}
+      {geminiStatus && !geminiStatus.isWorking && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-4 text-xs text-amber-200 flex items-start gap-3.5 shadow-lg">
+          <span className="text-xl">⚠️</span>
+          <div className="flex-1">
+            <p className="font-bold text-amber-300 text-sm flex items-center gap-2">
+              <span>Google Gemini AI is currently resting</span>
+              {geminiStatus.remainingMinutes ? (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-900/80 border border-amber-700/60 font-mono text-amber-200">
+                  {geminiStatus.remainingMinutes}m cooldown remaining
+                </span>
+              ) : null}
+            </p>
+            <p className="mt-1 text-amber-200/90 text-xs leading-relaxed">
+              <strong>Instant News is fully operational.</strong> All stories continue to synthesize into complete 4-paragraph broadsheet journalism with authentic district photography and 0 duplicate copies using our in-house engine ($0 API cost, zero downtime).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowInstantNewsModal(true)}
+            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition text-xs cursor-pointer shrink-0 shadow-md flex items-center gap-1.5"
+          >
+            <span>See What AI Is Doing</span>
+            <span>➔</span>
+          </button>
+        </div>
+      )}
+
       {/* Migration Notice if Needed */}
       {!tableReady && (
         <div className="rounded-2xl border border-amber-800/60 bg-amber-950/30 p-5 text-amber-200 space-y-3">
@@ -1116,6 +1220,34 @@ export default function AIDraftsApprovalPage() {
           )}
         </div>
       </div>
+
+      {/* 1.1 Gemini Status Alert Banner (Shown when Gemini is in cooldown or quota limited) */}
+      {geminiStatus && !geminiStatus.isWorking && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-4 text-xs text-amber-200 flex items-start gap-3.5 shadow-lg">
+          <span className="text-xl">⚠️</span>
+          <div className="flex-1">
+            <p className="font-bold text-amber-300 text-sm flex items-center gap-2">
+              <span>Google Gemini AI is currently resting</span>
+              {geminiStatus.remainingMinutes ? (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-900/80 border border-amber-700/60 font-mono text-amber-200">
+                  {geminiStatus.remainingMinutes}m cooldown remaining
+                </span>
+              ) : null}
+            </p>
+            <p className="mt-1 text-amber-200/90 text-xs leading-relaxed">
+              <strong>Instant News is fully operational.</strong> All stories continue to synthesize into complete 4-paragraph broadsheet journalism with authentic district photography and 0 duplicate copies using our in-house engine ($0 API cost, zero downtime).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowInstantNewsModal(true)}
+            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition text-xs cursor-pointer shrink-0 shadow-md flex items-center gap-1.5"
+          >
+            <span>See What AI Is Doing</span>
+            <span>➔</span>
+          </button>
+        </div>
+      )}
 
       {/* 4. Story Cards List */}
       {loading ? (
@@ -1863,6 +1995,15 @@ export default function AIDraftsApprovalPage() {
           await handleSync(false);
         }}
         syncing={syncing}
+      />
+
+      {/* 8. Instant News AI Activity & Synthesis Pop-up Modal */}
+      <InstantNewsModal
+        isOpen={showInstantNewsModal}
+        onClose={() => setShowInstantNewsModal(false)}
+        geminiStatus={geminiStatus}
+        onRunInstantSynthesis={handleRunInstantNewsSynthesis}
+        isSynthesizing={isSynthesizingInstant}
       />
     </div>
   );

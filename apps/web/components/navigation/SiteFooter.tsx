@@ -252,17 +252,33 @@ export function SiteFooter({
               textSecondary={textSecondary}
             />
 
-            <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
-              <Link href={`${langPrefix}/category/investigation`} className={`${textMuted} hover:${textPrimary}`}>
-                Investigations
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs font-semibold">
+              <Link href={`${langPrefix}/about`} className={`${textMuted} hover:${textPrimary}`}>
+                About Us
               </Link>
               <span className={textMuted}>&bull;</span>
-              <Link href={`${langPrefix}/latest`} className={`${textMuted} hover:${textPrimary}`}>
-                Live Wire
+              <Link href={`${langPrefix}/contact`} className={`${textMuted} hover:${textPrimary}`}>
+                Contact
+              </Link>
+              <span className={textMuted}>&bull;</span>
+              <Link href={`${langPrefix}/editorial-policy`} className={`${textMuted} hover:${textPrimary}`}>
+                Editorial Standards
+              </Link>
+              <span className={textMuted}>&bull;</span>
+              <Link href={`${langPrefix}/privacy-policy`} className={`${textMuted} hover:${textPrimary}`}>
+                Privacy Policy
+              </Link>
+              <span className={textMuted}>&bull;</span>
+              <Link href={`${langPrefix}/terms`} className={`${textMuted} hover:${textPrimary}`}>
+                Terms & Disclaimer
               </Link>
               <span className={textMuted}>&bull;</span>
               <Link href={`${langPrefix}/careers`} className={`${textMuted} hover:${textPrimary}`}>
                 Work With Us / Careers
+              </Link>
+              <span className={textMuted}>&bull;</span>
+              <Link href={`${langPrefix}/latest`} className={`${textMuted} hover:${textPrimary}`}>
+                Live Wire
               </Link>
             </div>
           </div>
@@ -564,17 +580,33 @@ export function SiteFooter({
             textSecondary={textSecondary}
           />
 
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold">
-            <Link href={`${langPrefix}/category/investigation`} className={`${textMuted} hover:${textPrimary}`}>
-              Investigations
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-semibold">
+            <Link href={`${langPrefix}/about`} className={`${textMuted} hover:${textPrimary}`}>
+              About Us
             </Link>
             <span className={textMuted}>&bull;</span>
-            <Link href={`${langPrefix}/latest`} className={`${textMuted} hover:${textPrimary}`}>
-              Live Wire
+            <Link href={`${langPrefix}/contact`} className={`${textMuted} hover:${textPrimary}`}>
+              Contact
+            </Link>
+            <span className={textMuted}>&bull;</span>
+            <Link href={`${langPrefix}/editorial-policy`} className={`${textMuted} hover:${textPrimary}`}>
+              Editorial Standards
+            </Link>
+            <span className={textMuted}>&bull;</span>
+            <Link href={`${langPrefix}/privacy-policy`} className={`${textMuted} hover:${textPrimary}`}>
+              Privacy Policy
+            </Link>
+            <span className={textMuted}>&bull;</span>
+            <Link href={`${langPrefix}/terms`} className={`${textMuted} hover:${textPrimary}`}>
+              Terms & Disclaimer
             </Link>
             <span className={textMuted}>&bull;</span>
             <Link href={`${langPrefix}/careers`} className={`${textMuted} hover:${textPrimary}`}>
               Work With Us / Careers
+            </Link>
+            <span className={textMuted}>&bull;</span>
+            <Link href={`${langPrefix}/latest`} className={`${textMuted} hover:${textPrimary}`}>
+              Live Wire
             </Link>
           </div>
         </div>

@@ -694,48 +694,53 @@ export async function getLiveWorldCrisisEvents(): Promise<GlobalCrisisEvent[]> {
 
   const liveEvents: GlobalCrisisEvent[] = [];
 
-  // 1. Fetch live external defense wire RSS (UN Peace & Security)
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
+  // 1. Fetch live external defense wire RSS feeds (UN, BBC World, Al Jazeera)
+  const rssUrls = [
+    'https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml',
+    'https://feeds.bbci.co.uk/news/world/rss.xml',
+    'https://www.aljazeera.com/xml/rss/all.xml',
+  ];
 
-    const res = await fetch(
-      'https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml',
-      {
+  for (const feedUrl of rssUrls) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+
+      const res = await fetch(feedUrl, {
         signal: controller.signal,
         headers: {
           'User-Agent': 'KJCPL-Defense-Radar/1.0 (2-Hour Autonomous Geocoding)',
           Accept: 'application/rss+xml, application/xml, text/xml, */*',
         },
-      }
-    );
-    clearTimeout(timer);
+      });
+      clearTimeout(timer);
 
-    if (res.ok) {
-      const xml = await res.text();
-      const itemBlocks = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
+      if (res.ok) {
+        const xml = await res.text();
+        const itemBlocks = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
 
-      for (const block of itemBlocks.slice(0, 25)) {
-        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
-        const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
-        const dateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
-        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+        for (const block of itemBlocks.slice(0, 25)) {
+          const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+          const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+          const dateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+          const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
 
-        if (titleMatch && titleMatch[1]) {
-          const title = cleanHtml(titleMatch[1]);
-          const desc = descMatch ? cleanHtml(descMatch[1]) : '';
-          const dateStr = dateMatch ? cleanHtml(dateMatch[1]) : new Date().toISOString();
-          const link = linkMatch ? cleanHtml(linkMatch[1]) : 'https://www.kjcpl.site/en/war-tracker';
+          if (titleMatch && titleMatch[1]) {
+            const title = cleanHtml(titleMatch[1]);
+            const desc = descMatch ? cleanHtml(descMatch[1]) : '';
+            const dateStr = dateMatch ? cleanHtml(dateMatch[1]) : new Date().toISOString();
+            const link = linkMatch ? cleanHtml(linkMatch[1]) : 'https://www.kjcpl.site/en/war-tracker';
 
-          const geocoded = geocodeWorldCrisisItem(title, desc, dateStr, link);
-          if (geocoded) {
-            liveEvents.push(geocoded);
+            const geocoded = geocodeWorldCrisisItem(title, desc, dateStr, link);
+            if (geocoded) {
+              liveEvents.push(geocoded);
+            }
           }
         }
       }
+    } catch {
+      // Continue to next feed if one fails
     }
-  } catch {
-    // Fallback gracefully
   }
 
   // 2. Fetch from Supabase published editorial articles

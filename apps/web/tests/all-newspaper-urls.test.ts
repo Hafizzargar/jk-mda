@@ -27,6 +27,11 @@ test('P0: Newspaper Full URL Structure & Routing Integrity', async (t) => {
       { path: '/map', description: 'Territorial Map & District Intelligence' },
       { path: '/transit', description: 'High Altitude Mountain Pass Telemetry' },
       { path: '/careers', description: 'Careers & Bureau Postings' },
+      { path: '/about', description: 'About Newsroom & Mission' },
+      { path: '/contact', description: 'Contact & Grievance Redressal' },
+      { path: '/privacy-policy', description: 'Privacy Policy & AdSense Disclosures' },
+      { path: '/editorial-policy', description: 'Editorial Standards & Fact-Checking' },
+      { path: '/terms', description: 'Terms of Service & Disclaimer' },
       { path: '/sitemap-news.xml', description: 'Google News XML Sitemap' },
       { path: '/api/feed', description: 'Syndicated Bureau News Feed' },
     ];
@@ -50,6 +55,11 @@ test('P0: Newspaper Full URL Structure & Routing Integrity', async (t) => {
       const localeTransit = `/${lang}/transit`;
       const localeMap = `/${lang}/map`;
       const localeCareers = `/${lang}/careers`;
+      const localeAbout = `/${lang}/about`;
+      const localeContact = `/${lang}/contact`;
+      const localePrivacy = `/${lang}/privacy-policy`;
+      const localeEditorial = `/${lang}/editorial-policy`;
+      const localeTerms = `/${lang}/terms`;
 
       assert.equal(localeIndia, `/${lang}/india`);
       assert.equal(localeInternational, `/${lang}/international`);
@@ -57,6 +67,11 @@ test('P0: Newspaper Full URL Structure & Routing Integrity', async (t) => {
       assert.equal(localeTransit, `/${lang}/transit`);
       assert.equal(localeMap, `/${lang}/map`);
       assert.equal(localeCareers, `/${lang}/careers`);
+      assert.equal(localeAbout, `/${lang}/about`);
+      assert.equal(localeContact, `/${lang}/contact`);
+      assert.equal(localePrivacy, `/${lang}/privacy-policy`);
+      assert.equal(localeEditorial, `/${lang}/editorial-policy`);
+      assert.equal(localeTerms, `/${lang}/terms`);
     }
   });
 

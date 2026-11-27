@@ -22,6 +22,210 @@ export interface EditorialScopeAndDateline {
 export const LEADING_DATELINE_REGEX =
   /^["'“‘\s]*(?:📍\s*)?(?:SRINAGAR|JAMMU|KASHMIR|CHENAB VALLEY|DODA|KISHTWAR|BHADERWAH|RAMBAN|BANIHAL|POONCH|RAJOURI|NEW DELHI|GLOBAL DESK|WASHINGTON|LONDON|MOSCOW|BEIJING|JERUSALEM|TEL AVIV|GAZA|HYDERABAD|MUMBAI|CHENNAI|AMARAVATI|PANAJI|BENGALURU)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i;
 
+export interface DetectedDistrictInfo {
+  district: string;
+  badge: string;
+  dateline: string;
+  tagline: string;
+}
+
+/**
+ * Intelligent detector for J&K district and regional bureaus.
+ * Accurately extracts district context from title, content, and tags when district metadata is missing.
+ */
+export function detectJkDistrictContext(text: string): DetectedDistrictInfo | null {
+  const lower = text.toLowerCase();
+
+  // 1. Chenab Valley
+  if (/\b(doda|bhaderwah|gandoh|bhalessa|thathri|assar|marmat|chiralla|neeru|jai valley|padri|pul doda|premnagar|kastigarh|kahara|bhalla|khellani|gundna|malhori)\b/i.test(lower)) {
+    return {
+      district: 'Doda',
+      badge: 'DODA',
+      dateline: '📍 DODA — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(kishtwar|marwah|warwan|dachhan|paddar|padder|chattran|chowgan|sinthan)\b/i.test(lower)) {
+    return {
+      district: 'Kishtwar',
+      badge: 'KISHTWAR',
+      dateline: '📍 KISHTWAR — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(ramban|banihal|batote|gool|ramsu|chanderkote)\b/i.test(lower)) {
+    return {
+      district: 'Ramban',
+      badge: 'RAMBAN',
+      dateline: '📍 RAMBAN — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(chenab valley)\b/i.test(lower)) {
+    return {
+      district: 'Chenab Valley',
+      badge: 'CHENAB VALLEY',
+      dateline: '📍 CHENAB VALLEY — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+
+  // 2. Pir Panjal
+  if (/\b(poonch|surankote|mendhar|mandi|loran|haveli|mughal road)\b/i.test(lower)) {
+    return {
+      district: 'Poonch',
+      badge: 'POONCH',
+      dateline: '📍 POONCH — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(rajouri|nowshera|sunderbani|thanamandi|kalakote|budhal|darhal|pir panjal)\b/i.test(lower)) {
+    return {
+      district: 'Rajouri',
+      badge: 'RAJOURI',
+      dateline: '📍 RAJOURI — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+
+  // 3. Jammu Region
+  if (/\b(jammu|bahu fort|tawi|akhnoor|r\.?\s*s\.?\s*pura|nagrota)\b/i.test(lower)) {
+    return {
+      district: 'Jammu',
+      badge: 'JAMMU',
+      dateline: '📍 JAMMU — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(reasi|katra|vaishno devi|salal|mahore|arnas|chenab rail bridge)\b/i.test(lower)) {
+    return {
+      district: 'Reasi',
+      badge: 'REASI',
+      dateline: '📍 REASI — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(kathua|billawar|basohli|hiranagar|bani)\b/i.test(lower)) {
+    return {
+      district: 'Kathua',
+      badge: 'KATHUA',
+      dateline: '📍 KATHUA — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(samba|vijaypur)\b/i.test(lower)) {
+    return {
+      district: 'Samba',
+      badge: 'SAMBA',
+      dateline: '📍 SAMBA — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(udhampur|chenani|ramnagar)\b/i.test(lower)) {
+    return {
+      district: 'Udhampur',
+      badge: 'UDHAMPUR',
+      dateline: '📍 UDHAMPUR — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+
+  // 4. Kashmir Valley
+  if (/\b(srinagar|dal lake|lal chowk|downtown|hazratbal|zabarwan)\b/i.test(lower)) {
+    return {
+      district: 'Srinagar',
+      badge: 'SRINAGAR',
+      dateline: '📍 SRINAGAR — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(anantnag|pahalgam|bijbehara|kokernag|verinag|qazigund)\b/i.test(lower)) {
+    return {
+      district: 'Anantnag',
+      badge: 'ANANTNAG',
+      dateline: '📍 ANANTNAG — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(baramulla|sopore|gulmarg|uri|tangmarg|pattan)\b/i.test(lower)) {
+    return {
+      district: 'Baramulla',
+      badge: 'BARAMULLA',
+      dateline: '📍 BARAMULLA — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(kupwara|handwara|karnah|lolab|tangdar)\b/i.test(lower)) {
+    return {
+      district: 'Kupwara',
+      badge: 'KUPWARA',
+      dateline: '📍 KUPWARA — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(pulwama|pampore|tral|awantipora)\b/i.test(lower)) {
+    return {
+      district: 'Pulwama',
+      badge: 'PULWAMA',
+      dateline: '📍 PULWAMA — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(kulgam|d\.?h\.?\s*pora|yaripora)\b/i.test(lower)) {
+    return {
+      district: 'Kulgam',
+      badge: 'KULGAM',
+      dateline: '📍 KULGAM — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(shopian|keller|zainapora)\b/i.test(lower)) {
+    return {
+      district: 'Shopian',
+      badge: 'SHOPIAN',
+      dateline: '📍 SHOPIAN — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(budgam|beerwah|chadoora|magam|charar-i-sharief)\b/i.test(lower)) {
+    return {
+      district: 'Budgam',
+      badge: 'BUDGAM',
+      dateline: '📍 BUDGAM — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(ganderbal|kangan|sonamarg|manasbal)\b/i.test(lower)) {
+    return {
+      district: 'Ganderbal',
+      badge: 'GANDERBAL',
+      dateline: '📍 GANDERBAL — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+  if (/\b(bandipora|gurez|sumbal|sonawari|wular)\b/i.test(lower)) {
+    return {
+      district: 'Bandipora',
+      badge: 'BANDIPORA',
+      dateline: '📍 BANDIPORA — KJCPL Ground Desk',
+      tagline: 'JAMMU & KASHMIR BROADSHEET',
+    };
+  }
+
+  // 5. Ladakh
+  if (/\b(leh|kargil|ladakh|zanskar|drass|nubra|changthang)\b/i.test(lower)) {
+    const isKargil = /\b(kargil|drass|zanskar)\b/i.test(lower);
+    return {
+      district: isKargil ? 'Kargil' : 'Leh',
+      badge: isKargil ? 'KARGIL' : 'LEH',
+      dateline: isKargil ? '📍 KARGIL — KJCPL Ground Desk' : '📍 LEH — KJCPL Ground Desk',
+      tagline: 'LADAKH WIRE',
+    };
+  }
+
+  return null;
+}
+
 /**
  * Resolves contextually logical editorial scope, dateline, card labels, and hashtags.
  * Prevents National or International news from ever carrying Chenab Valley, Srinagar, or J&K datelines.
@@ -121,13 +325,51 @@ export function resolveEditorialScopeAndDateline(article: {
 
   // 5. Local / Regional J&K scope
   const rawDistrict = (article.district || '').trim();
-  const districtUpper = rawDistrict ? rawDistrict.toUpperCase() : 'KASHMIR';
+  // First, check title context directly (prevents stale rawDistrict from mislabeling Doda/Chenab news as Kashmir or vice versa)
+  const detectedFromTitle = detectJkDistrictContext(title);
+  if (detectedFromTitle) {
+    return {
+      scope: 'Local',
+      dateline: detectedFromTitle.dateline,
+      cardDistrict: detectedFromTitle.badge,
+      cardTagline: detectedFromTitle.tagline,
+      hashtags: resolveScopeHashtags(article.category, article.title, article.customHashtags),
+    };
+  }
+
+  const detected = detectJkDistrictContext(`${title} ${rawDistrict} ${content}`);
+  if (detected) {
+    return {
+      scope: 'Local',
+      dateline: detected.dateline,
+      cardDistrict: detected.badge,
+      cardTagline: detected.tagline,
+      hashtags: resolveScopeHashtags(article.category, article.title, article.customHashtags),
+    };
+  }
+
+  // State-Level Administration (Civil Secretariat, JKAS, Raj Bhawan, GAD, Finance Dept)
+  const isStateAdmin = /\b(civil secretariat|secretariat|jkas|ias|ips|lieutenant governor|lg office|raj bhawan|chief secretary|gad|general administration department|finance department|high court of j&k)\b/i.test(
+    `${title} ${content}`
+  );
+
+  if (isStateAdmin) {
+    return {
+      scope: 'Local',
+      dateline: '📍 SRINAGAR / JAMMU — KJCPL State Desk',
+      cardDistrict: 'JAMMU & KASHMIR',
+      cardTagline: 'CIVIL SECRETARIAT DISPATCH',
+      hashtags: resolveScopeHashtags(article.category, article.title, article.customHashtags),
+    };
+  }
+
+  const districtUpper = rawDistrict ? rawDistrict.toUpperCase() : 'JAMMU & KASHMIR';
 
   return {
     scope: 'Local',
     dateline: rawDistrict
       ? `📍 ${districtUpper} — KJCPL Ground Desk`
-      : '📍 KASHMIR — KJCPL Newsroom',
+      : '📍 J&K — KJCPL Newsroom',
     cardDistrict: districtUpper,
     cardTagline: 'JAMMU & KASHMIR BROADSHEET',
     hashtags: resolveScopeHashtags(article.category, article.title, article.customHashtags),

@@ -33,7 +33,8 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
-    unoptimized: process.env.NODE_ENV !== 'production',
+    // Setting unoptimized: true bypasses Vercel image transformation billing.
+    unoptimized: true,
     remotePatterns: [
       { protocol: 'https', hostname: configuredSupabaseHost },
       { protocol: 'https', hostname: `${PRODUCTION_SUPABASE_PROJECT_ID}.supabase.co` },

@@ -1,10 +1,13 @@
 /**
- * Curated high-resolution editorial news photos categorized by J&K district and journalistic domain.
+ * Curated high-resolution editorial news photos categorized by journalistic domain and J&K district.
  * STRICT EDITORIAL POLICY:
  * 1. ZERO PEOPLE / ZERO FACES: All backgrounds must feature pure landscapes, valleys, mountains,
  *    bridges, architectural landmarks, or people-free broadsheet/equipment textures.
- * 2. DISTRICT-FIRST MATCHING: If a story is from Doda, Kishtwar, Srinagar, Jammu, etc.,
- *    it strictly selects the authentic geographical scenery for that exact region first.
+ * 2. TOPIC-FIRST RELATABILITY: When a story covers Crime, Healthcare, Fatalities/Mourning,
+ *    Accidents, Government Directives, Environment, Education, or Weather, it strictly selects
+ *    an evocative, relevant background so the audience immediately connects with the report.
+ * 3. DISTRICT SCENERY FALLBACK: If no specific thematic topic matches, it selects authentic
+ *    geographical scenery for that exact region (Doda, Kishtwar, Srinagar, Jammu, etc.).
  */
 
 export interface ThematicImagePool {
@@ -17,35 +20,271 @@ export interface ThematicImagePool {
  * 1. Dedicated J&K District Scenery Pools (100% Landscape / Architecture - No People)
  */
 export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string }[]> = {
-  // Doda / Bhaderwah / Chenab Valley
+  // Doda / Bhaderwah / Chenab Valley / Gandoh / Bhalessa / Thathri
   doda: [
     {
-      url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
-      label: 'Chenab River Basin & Doda Mountain Valleys',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg',
+      label: 'Chenab River Gorge Flowing Through Doda Mountain Ridges at Sunset',
     },
     {
-      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
-      label: 'Bhaderwah Coniferous Mountain Slopes & Alpine Meadows',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg',
+      label: 'Bhaderwah Padri & Jai Valley Alpine Meadow Slopes and Coniferous Forest',
     },
     {
-      url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
-      label: 'Doda Highland Ridge & Himalayan Terrain',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-3.jpg',
+      label: 'Suspension Bridge Across Chenab River Mountain Valley Corridor',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-4.jpg',
+      label: 'Chenab River Basin Waterway Flanked by Highland Transportation Highway',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-5.jpg',
+      label: 'Pul Doda Highway Bridge Over Swollen Chenab River',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-6.jpg',
+      label: 'Aerial View of Dual Chenab Bridges and Mountain Highway Junction',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-7.jpg',
+      label: 'Terraced Agricultural Cultivation Fields and Misty Deodar Slopes in Bhaderwah',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-8.jpg',
+      label: 'Crystal-Clear Neeru Mountain Stream Flowing Through Rocky Valley',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-9.jpg',
+      label: 'Panoramic View of Rural Bhaderwah Mountain Hamlets and Pine Forests',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-10.jpg',
+      label: 'Flowering Meadow Viewpoint Overlooking Bhaderwah Valley Basin',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-11.jpg',
+      label: 'Eco-Resort Domes in Coniferous Mountain Foothills of Bhaderwah',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-12.jpg',
+      label: 'Misty Highland Terrain and Distant Mountain Ridges Over Chenab Valley',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-13.jpg',
+      label: 'Gatha Lake Waterway Promenade with Snow-Clad Himalayan Peaks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-14.jpg',
+      label: 'Bhaderwah Town Valley Floor Settlement Surrounded by Coniferous Hills',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-15.jpg',
+      label: 'Rolling Alpine Green Ridge with Viewpoint Gazebo in Jai Valley',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-16.jpg',
+      label: 'Historic Temple & Vibrant Double Rainbow Over Bhaderwah Mountain Slopes',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-17.jpg',
+      label: 'Bhaderwah Educational Campus Against Majestic Snowcapped Himalayan Peaks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-18.jpg',
+      label: 'Panoramic Aerial View of Bhaderwah Town & Green Terraced Rice Fields',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-19.jpg',
+      label: 'Wide Highland Valley Agricultural Terraces and Distant Snowy Ranges',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-20.jpg',
+      label: 'Lush Green Highland Meadow with Grazing Livestock Under Mountain Ridgelines',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-21.jpg',
+      label: 'Dawn Mist Rising Over Valley Basin Below Snow-Clad Mountain Crest',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-22.jpg',
+      label: 'Heavy Winter Snowfall Blanketing Pine Forests and Open Ground in Bhaderwah',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-23.jpg',
+      label: 'Stately Winter Trees on Golden Field Before Snowcapped Mountain Vista',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-24.jpg',
+      label: 'Turbulent Chenab River Rapids Rushing Through Steep Mountain Canyon',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-25.jpg',
+      label: 'Picturesque Turquoise-Domed Ziyarat Shrine Perched Over Mountain Waters',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-26.jpg',
+      label: 'Ancient Riverside Stone Temple on Boulder at Chenab River Confluence',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-27.jpg',
+      label: 'Historic Boulder Shrine & Mountain Highway Along Turbulent Chenab Waters',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-28.jpg',
+      label: 'Bhaderwah Sports Ground Flanked by Dense Pine Hills and Snowbound Mountain Ridge',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-29.jpg',
+      label: 'Aerial View of Chenab Riverbank Township & Valley Settlement',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-30.jpg',
+      label: 'Winding Highland Highway Following Turquoise Mountain River Gorge',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-31.jpg',
+      label: 'Crystal-Clear Turquoise Chenab Waters Under Snow-Clad Himalayan Peaks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-32.jpg',
+      label: 'Steel Truss Bridge & Highway Corridor Across Rugged Chenab Mountain Gorge',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-33.jpg',
+      label: 'Glacial Alpine Lake Under Towering Rocky Cirque Crests in Kailash Kund Range',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-34.jpg',
+      label: 'High Himalayan Glacial Moraine Valley & Craggy Mountain Cirque',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-35.jpg',
+      label: 'Padri Meadow Highland Pasture with Winding Alpine Stream Channel',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-36.jpg',
+      label: 'Mountain Pass Panorama with Dramatic Cloud Formations Over Rugged Peaks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-37.jpg',
+      label: 'Baglihar Hydroelectric Power Station Dam Spillway Discharging River Torrent',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-38.jpg',
+      label: 'Civic Institutional Campus & Town Settlement in Scenic Doda Valley Basin',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-39.jpg',
+      label: 'Dense Deodar Pine Forest Ridge Shrouded in Atmospheric Highland Mist',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-40.jpg',
+      label: 'Verdant Terraced Valley Slopes & Coniferous Forest Canopies of Bhaderwah',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-41.jpg',
+      label: 'Chenab River Gorge Roadbed Flanked by Sheer Mountain Rock Faces',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-42.jpg',
+      label: 'Sunlit Highland Alpine Ridge Overlooking Deep Forested Mountain Valleys',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-43.jpg',
+      label: 'Pristine Mountain Stream Tumbling Over Boulders in Seoj Dhar Basin',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-44.jpg',
+      label: 'Expansive Panoramic Vista of Mountain Ridgelines and Pine Covered Hills',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-45.jpg',
+      label: 'Serene Highland Meadow Pastures Bordered by Coniferous Pine Forests',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-46.jpg',
+      label: 'Snow-Dusted Mountain Peaks Towering Above Highland Rural Settlements',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-47.jpg',
+      label: 'Evening Glow Over Chenab River Canyon & Surrounding Mountain Ranges',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-48.jpg',
+      label: 'Golden Hour Dusk Over Chenab River Waters Winding Through Deep Valley Gorge',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-49.jpg',
+      label: 'Historic Vasuki Nag Temple with Vibrant Double Rainbow Over Pine Mountains',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-50.jpg',
+      label: 'Panoramic Snowbound Himalayan Mountain Crest Above Valley Open Fields',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg',
+      label: 'Steel Bailey Bridge Spanning Mountain Stream Along Cliffside Gorge Road',
     },
   ],
 
   // Kishtwar / Marwah / Warwan / Chowgan
   kishtwar: [
     {
-      url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
-      label: 'Kishtwar Alpine Cliffs & High Altitude Pass',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg',
+      label: 'Rushing Glacial Marwah River Flowing Past Riverside Settlement and Dense Pine Slopes',
     },
     {
-      url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
-      label: 'Chenab Gorge & Kishtwar Mountain Terrain',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-2.jpg',
+      label: 'Turbulent White-Water Rapids of Marwah River Carving Through Coniferous Valley',
     },
     {
-      url: 'https://images.unsplash.com/photo-1517299321909-509fa930adc0?auto=format&fit=crop&w=1200&q=80',
-      label: 'Snowbound Kishtwar Mountain Ridges',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-3.jpg',
+      label: 'Highland Wooden Footbridge Spanning Glacial Torrent in Marwah Pine Forest',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-4.jpg',
+      label: 'Rustic Timber Cantilever Bridge Across Rushing Mountain Torrent in Dachhan-Marwah',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-5.jpg',
+      label: 'Panoramic Aerial View of Emerald Terraced Fields & Meandering River in Marwah Valley',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-6.jpg',
+      label: 'Sunlit Pine-Clad Mountain Ridgeline and Distant Alpine Crests Under Blue Sky',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-7.jpg',
+      label: 'Towering Snow-Capped Brammah Massif & High Altitude Meadows in Kishtwar National Park',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-8.jpg',
+      label: 'Cascading Mountain Waterfall Tumbling Over Massive Granite Boulders in Kishtwar',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-9.jpg',
+      label: 'Hilltop Gazebo Pavilion Overlooking Mist-Covered Valleys and Distant Snow Ranges',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-10.jpg',
+      label: 'Winding Gravel Pass Road Through Alpine Meadows & Glacial Moraines at Margan-Sinthan',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-11.jpg',
+      label: 'Stepped Alpine Cascade & Mountain Stream Rushing Down Rocky Scree Slopes',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-12.jpg',
+      label: 'Glaciated Himalayan Peak with Cloud Bank Rising Behind Kishtwar Coniferous Forest',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-13.jpg',
+      label: 'Panoramic View of Historic Kishtwar Township Framed by Rugged Mountain Ridges',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-14.jpg',
+      label: 'Dramatic High-Altitude Glacial Cirques, Arêtes & Snow Massifs Across Kishtwar Range',
     },
   ],
 
@@ -60,7 +299,7 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
       label: 'Kashmir Valley Waterscape & Zabarwan Foothills',
     },
     {
-      url: 'https://images.unsplash.com/photo-1517299321909-509fa930adc0?auto=format&fit=crop&w=1200&q=80',
+      url: 'https://images.unsplash.com/photo-1516431883659-655d41c09bf9?auto=format&fit=crop&w=1200&q=80',
       label: 'Winter Pine Forest in Srinagar Foothills',
     },
   ],
@@ -68,23 +307,75 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Jammu / Kathua / Samba / Udhampur / Tawi River
   jammu: [
     {
-      url: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=1200&q=80',
-      label: 'Jammu Regional Architecture & Stone Heritage (No People)',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
+      label: 'Aerial View of Katra & Jammu Foothill Valley Settlement Sprawling Across Shivalik Ridges',
     },
     {
-      url: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80',
-      label: 'Spiritual Shrine Architecture & Historic Heritage',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-2.jpg',
+      label: 'Steep Craggy Slopes of Trikuta Mountains Rising Dramatically Above Shivalik Basin',
     },
     {
-      url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
-      label: 'Jammu Plains & Shivalik Foothills Farmland',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-3.jpg',
+      label: 'Katra Town Complex and Shrine Board Infrastructure Framed by Towering Trikuta Hills',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-4.jpg',
+      label: 'Pilgrimage Pathway Winding Across Lush Forested Slopes of Trikuta Mountains',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-5.jpg',
+      label: 'Massive Salal Hydroelectric Project Dam Spillway Discharging Foaming Water on Chenab River',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-6.jpg',
+      label: 'Sacred Baba Dhansar / Siar Baba Moss-Covered Grotto Waterfall Cascading into Turquoise Pool',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-7.jpg',
+      label: 'World-Famous Chenab Rail Bridge Corridors Spanning Mountain Gorge Under Morning Mist',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-8.jpg',
+      label: 'Tranquil Blue Waters of Surinsar-Mansar Lake Bordered by Shivalik Woodlands',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-9.jpg',
+      label: 'Historic Dogra Gateway Arch Monument Welcoming Travelers on Jammu Regional Highway',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-10.jpg',
+      label: 'Majestic Sri Venkateswara Swamy (Tirupati Balaji) Temple Gopuram at Sidhra, Jammu',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-11.jpg',
+      label: 'Panoramic Temple Plaza Viewpoint Overlooking Tawi River Basin & Jammu Cityscape',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-12.jpg',
+      label: 'Vibrant Sunset Glow Over Shivalik Mountain Ridgeline & Distant Jammu Horizon',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-13.jpg',
+      label: 'Historic Bahu Fort Red Sandstone Ramparts & Arched Colonnade Above Tawi Valley',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-14.jpg',
+      label: 'Ancient Stone Bastions & Watchtowers of Bahu Fort Perched Over Tawi River Corridor',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-15.jpg',
+      label: 'Sacred Mansar-Surinsar Lake Waters Bordered by Lush Shivalik Pine Forest',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-16.jpg',
+      label: 'Atmospheric Overcast Panoramic View Across Mansar-Surinsar Lake Promenade',
     },
   ],
 
   // Ramban / Reasi (Chenab Rail Bridge / Banihal / Salal)
   ramban: [
     {
-      url: 'https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=1200&q=80',
+      url: 'https://images.unsplash.com/photo-1517032337119-a883e1ba1ef8?auto=format&fit=crop&w=1200&q=80',
       label: 'Mountain Pass Highway & Engineering Curves',
     },
     {
@@ -106,54 +397,492 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Pir Panjal / Rajouri / Poonch / Mughal Road
   rajouri: [
     {
-      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
-      label: 'Pir Panjal Range & Rajouri Highland Valleys',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-1.jpg',
+      label: 'High Alpine Glacial Valley with Braided Streams and Dark Rocky Peaks in Pir Panjal Range',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-2.jpg',
+      label: 'Spectacular Cloud Inversion and Sea of Clouds Floating Beneath Snowy Pir Panjal Crests',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-3.jpg',
+      label: 'Sharp Snowbound Pyramid Peak Rising Over Coniferous Pine Slopes in Pir Panjal Massif',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-4.jpg',
+      label: 'Sunset Glow and Golden Twilight Clouds Over Misty Foothill Ridges of Rajouri',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-5.jpg',
+      label: 'High-Altitude Snowbound Glacier Cirque and Alpine Pass Along Pir Panjal Mountain Corridor',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-6.jpg',
+      label: 'Expansive Aerial Panorama of Snow-Capped Pir Panjal Mountain Ridges Across the Horizon',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-7.jpg',
+      label: 'Panoramic Aerial View of Rajouri Township Valley Flanked by Verdant Green Hills and Agricultural Terraces',
     },
   ],
   poonch: [
     {
-      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
-      label: 'Pir Panjal Alpine Pass & Mughal Road Scenic Ridge',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-1.jpg',
+      label: 'Historic Poonch Fort & Moti Mahal Palace Heritage Architecture with Classical Arches',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-2.jpg',
+      label: 'Lush Highland Alpine Pasture & Mountain Stream in Dehra Ki Gali Under Pine Forest Slopes',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-3.jpg',
+      label: 'Mughal Garden Riverside Water Channel & Heritage Promenade in Poonch',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-4.jpg',
+      label: 'Expansive Grassy Mountain Plateau Viewpoint with Solitary Pine Tree Overlooking Pir Panjal Valleys',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-5.jpg',
+      label: 'Hillside Village Settlement with Terraced Slopes Below Snowbound Pir Panjal Mountain Crests',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-6.jpg',
+      label: 'Snow-Covered Highland Ridge with Historic Stone Heritage Outpost Overlooking Winter Valley',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-7.jpg',
+      label: 'High-Voltage Power Transmission Corridor Crossing Cloud-Shrouded Pine Ridges on Mughal Road',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-8.jpg',
+      label: 'Mughal Road Alpine Highway Flanked by Winter Snowbanks & Jagged Pir Panjal Peaks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-9.jpg',
+      label: 'Poonch River Rapids & Rocky Mountain Gorge Confluence with Tilted Boulder Formations',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-10.jpg',
+      label: 'Snowcapped Pir Panjal Mountain Range Viewed Across Verdant Agricultural Fields of Poonch',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-11.jpg',
+      label: 'High-Altitude Pir Panjal Glacial Snowfield Under Dramatic Storm Clouds on Mughal Road Pass',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-12.jpg',
+      label: 'Turquoise Alpine Glacial Lake Nestled in Craggy Pir Panjal Massifs (Seven Lakes / Nandan Sar)',
     },
   ],
 
   // Kashmir Valley Districts (Anantnag / Baramulla / Kupwara / Pulwama / Kulgam / Shopian / Ganderbal / Budgam / Bandipora)
   kashmir_valley: [
     {
-      url: 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80',
-      label: 'Kashmir Valley & Waterways at Dawn',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-1.jpg',
+      label: 'Traditional Mud-Roof Dhok Log Cabin in Lush Alpine Meadow Surrounded by Dense Pine Forests',
     },
     {
-      url: 'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=80',
-      label: 'Kashmir Apple Orchards & Valley Farmland',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-2.jpg',
+      label: 'Snowbound Terraced Apple Orchards and Hillside Valley Villages Under Winter Snows',
     },
     {
-      url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
-      label: 'Pine Forests & Highland Mountain Ridge',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-3.jpg',
+      label: 'Historic Octagonal Verinag Spring Reservoir with Azure Waters and Mughal Arches (Origin of Jhelum River)',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-4.jpg',
+      label: 'Mughal Heritage Water Pavilion Arcade and Emerald Spring Pool Reflection',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-5.jpg',
+      label: 'Mughal Garden Central Water Canal Lined by Stately Chinar Trees and Heritage Lampposts',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-6.jpg',
+      label: 'Autumn Colors at Verinag Spring with Golden Chinar Leaves Reflected in Crystalline Spring Waters',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-7.jpg',
+      label: 'Mughal Garden Waterways and Pavilion Covered Under Deep Chilai Kalan Winter Snow',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-8.jpg',
+      label: 'Terraced Agricultural Rice Fields and Winding Mountain Foothill Roadways in Rural Kashmir Valley',
     },
   ],
 
-  // Ladakh / Leh / Kargil
+  // Ladakh / Leh / Kargil / Zanskar / Nubra
   ladakh: [
     {
-      url: 'https://images.unsplash.com/photo-1491002052546-bf38f186af56?auto=format&fit=crop&w=1200&q=80',
-      label: 'Glacial Mountain Peaks & Cold Desert Plateau',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-1.jpg',
+      label: 'Turquoise Alpine Lake & Winding Himalayan High-Pass Highway',
     },
     {
-      url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
-      label: 'Ladakh High Altitude Trans-Himalayan Range',
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-2.jpg',
+      label: 'Leh Town Valley Night Panorama Under Snowbound Mountain Peaks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-3.jpg',
+      label: 'High Altitude Mountain Pass Hairpin Curves & Himalayan Switchbacks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-4.jpg',
+      label: 'Changthang Cold Desert Plateau & Pashmina Pastures Against Glacial Ridges',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-5.jpg',
+      label: 'Historic Hilltop Buddhist Monastery Gompa & Snowcapped Trans-Himalayan Peaks',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-6.jpg',
+      label: 'Leh Heritage Bazaar Streetscape Adorned with Buddhist Prayer Flags',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-7.jpg',
+      label: 'Indus River Valley Oasis & Golden Sunlit Cold Desert Ranges',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-8.jpg',
+      label: 'Stakna Monastery Architecture on Craggy Mountain Knoll Overlooking Greenery',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-9.jpg',
+      label: 'Sangam Confluence of Indus and Zanskar Rivers in Rugged Mountain Canyon',
+    },
+    {
+      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-10.jpg',
+      label: 'Azure Mountain Lake & Winding High-Altitude Himalayan Highway Pass',
     },
   ],
 };
 
 /**
  * 2. Thematic Non-Human Topic Pools (100% People-Free)
+ * Ordered intentionally so specific high-impact events (Fatalities, Accidents, Fires, Crime, Healthcare,
+ * Government Directives, Environment) match first with relatable, domain-specific visual context.
  */
 export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
-  // Saffron / Pampore / Agriculture / Orchards / Farming
+  // 1. Fatalities / Demise / Mourning / Casualties / Condolences (Solemn, respectful, quiet dawn mist & vigil flame)
+  {
+    domain: 'fatalities_mourning',
+    keywords: /\b(dies|died|death|deaths|dead|demise|passes away|passed away|mourns|mourning|grief|condolence|condolences|succumbed|succumbs|mortal remains|body found|body recovered|loss of life|tragic loss|tragic demise|martyred|fatalities|fatal)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1603574670812-d24560880210?auto=format&fit=crop&w=1200&q=80',
+        label: 'Solemn Memorial Vigil Candlelight Flame in Darkness',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1516431883659-655d41c09bf9?auto=format&fit=crop&w=1200&q=80',
+        label: 'Quiet Somber Morning Mist over Highland Pine Ridges',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1200&q=80',
+        label: 'Tranquil Sunlight through Misty Mountain Canopy',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
+        label: 'Dignified Silent Mountain Ridge at Dusk',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80',
+        label: 'Dark Misty Coniferous Forest in Deep Solemn Silence',
+      },
+    ],
+  },
+
+  // 2. Accidents / Vehicle Collisions / Road Mishaps (User-Provided Authentic Crash & Incident Photos)
+  {
+    domain: 'accidents_collisions',
+    keywords: /\b(accident|accidents|crash|crashes|collision|collided|overturned|overturns|pileup|mishap|mishaps|road mishap|skidded|plunges|plunged|hit and run|head-on|fatal crash|fatal accident)\b/i,
+    images: [
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-1.jpg',
+        label: 'Two-Vehicle Head-On Crash & Severe Side Impact Collision',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-2.jpg',
+        label: 'Overturned Vehicle Highway Mishap & Emergency Responders',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-3.jpg',
+        label: 'Mountain Gorge Ravine Passenger Minibus Crash & Rescue Operation',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-4.jpg',
+        label: 'Severe Multi-Vehicle Highway Rear-End Collision',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-5.jpg',
+        label: 'Highway Transit Collision Scene with Yellow Caution Barrier Tape',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-6.jpg',
+        label: 'Two-Vehicle Severe Side-Impact Crash & Crushed Chassis Incident',
+      },
+    ],
+  },
+
+  // 3. Fire / Emergencies / Inferno / Cylinder Blasts (User-Provided Authentic Incident Photos)
+  {
+    domain: 'fire_emergency',
+    keywords: /\b(fire|blaze|inferno|gutted|gutting|cylinder blast|firefighters|fire brigade|fire tenders|rescue operation|engulfed in flames|massive blaze)\b/i,
+    images: [
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-3.jpg',
+        label: 'Gutted Building Inferno, Charred Debris & LPG Cylinder Blast',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-1.jpg',
+        label: 'Forest Wildfire Response & Pine Firefighting Operations',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-2.jpg',
+        label: 'Power Substation Transformer Grid & Electrical Incident Scene',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-5.jpg',
+        label: 'Disaster Emergency Search & Rubble Debris Rescue Operation',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-6.jpg',
+        label: 'Flash Flood Swollen River Rapid Water Rescue Team',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-4.jpg',
+        label: 'Emergency Water Rescue Lifebuoy & Coastal Lifeguard Post',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-7.jpg',
+        label: 'Forest Firefighters & Ground Wildfire Containment Operation',
+      },
+    ],
+  },
+
+  // 4. War / Defense / Military / Frontier Conflict / Line of Control (User-Provided Authentic Military & Frontier Photos)
+  {
+    domain: 'war_defense_conflict',
+    keywords: /\b(war|warfare|conflict|military|army|iaf|navy|armed forces|airstrike|air strike|missile|missiles|artillery|defense|defence|lac|loc|line of control|shelling|mortar|drone strike|border clash|frontline|battle|combat|tanks|defense ministry|pentagon|ceasefire violation|skirmish|cross-border|anti-terror operation)\b/i,
+    images: [
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-9.jpg',
+        label: 'Border Security Barbed Wire Fence & High-Watchtower Line of Control Patrol',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-3.jpg',
+        label: 'Himalayan High-Altitude Ridge Line of Control Observation Post',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-7.jpg',
+        label: 'Surface-to-Air Missile Defense System & Strategic Artillery Battery',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-6.jpg',
+        label: 'Indian Armed Forces Strategic Fleet: Tanks, Fighter Jets, Rockets & Aircraft Carrier',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-5.jpg',
+        label: 'Airborne Attack Helicopters & Tactical Airstrike Squadron',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-2.jpg',
+        label: 'Frontline Mortar Shelling & Combat Artillery Detonation',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-8.jpg',
+        label: 'Frontline Special Forces Commando on Counter-Terror Alert',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-1.jpg',
+        label: 'Infantry Tactical Patrol & Combat Maneuver',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-4.jpg',
+        label: 'Urban Warfare & Devastated Conflict Infrastructure',
+      },
+      {
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-10.jpg',
+        label: 'Armed Forces Combat Patrol & Frontier Security Reconnaissance',
+      },
+    ],
+  },
+
+  // 5. Diplomatic Talks / Peace Summits / Bilateral Dialogue / Treaties (100% People-Free)
+  {
+    domain: 'talks_diplomacy',
+    keywords: /\b(talk|talks|dialogue|dialogues|summit|peace talks|bilateral talks|roundtable|negotiation|negotiations|negotiate|ceasefire talks|truce talks|treaty|accord|delegation|envoy|diplomatic|diplomat|diplomats|peace pact|mou|bilateral meeting|peace parley)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80',
+        label: 'Summit Conference Chamber Microphones & Administrative Desks',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+        label: 'Executive Diplomatic Round Summit Negotiation Table (Empty)',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1555848962-6e79363ec58f?auto=format&fit=crop&w=1200&q=80',
+        label: 'Classical Diplomatic Summit Facade & International Pillars',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=1200&q=80',
+        label: 'Official Bilateral Accord Documents & Summit Treaty Desk',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
+        label: 'International Diplomatic Convention Center Pavilion',
+      },
+    ],
+  },
+
+  // 6. Crime / Police / Law Enforcement / Raids / Seizures (Strobe beacons, tactical barricades, evidence desks)
+  {
+    domain: 'crime_police',
+    keywords: /\b(crime|crimes|police|fir|arrest|arrested|raid|raids|seized|contraband|narcotics|drugs|smuggling|smuggler|smugglers|theft|thief|robbery|scam|fraud|cybercrime|extortion|bribe|bribery|investigation|investigating|detained|suspect|suspects|encounter|terrorist|terrorists|militant|militants|militancy|arms|ammunition|checkpoint|cops|dsp|sp|nia|cbi|manhunt)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1200&q=80',
+        label: 'Police Vehicle Strobe Patrol Lights on Empty Road',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1573068111653-f18bef611c8a?auto=format&fit=crop&w=1200&q=80',
+        label: 'Police Cordon & Safety Investigation Perimeter',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=1200&q=80',
+        label: 'Law Enforcement Case Archives & Official Documents',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1676181739678-47d76dc38a87?auto=format&fit=crop&w=1200&q=80',
+        label: 'Forensic Legal Investigation Desk & Official Gavel',
+      },
+    ],
+  },
+
+  // 5. Healthcare / Clinical / Hospitals / Medical Treatment (Clinical corridors, stethoscope, lab research)
+  {
+    domain: 'healthcare',
+    keywords: /\b(health|healthcare|hospital|hospitals|doctor|doctors|medical|medicine|medicines|clinical|clinic|clinics|patient|patients|nurse|nurses|surgery|surgeon|surgeons|icu|ward|gmc|skims|paramedic|stipend|mbbs|treatment|vaccine|vaccination|disease|illness|virus|infection|food safety|ayushman)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&q=80',
+        label: 'Modern Hospital Clinical Corridor & Medical Ward',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80',
+        label: 'Clinical Stethoscope & Diagnostic Equipment on Consultation Desk',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=1200&q=80',
+        label: 'Modern Healthcare Center & Medical Facility Exterior',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80',
+        label: 'Pharmaceutical Clinical Laboratory & Diagnostic Glassware',
+      },
+    ],
+  },
+
+  // 6. Environmental / Waste / Dump / Ecological Conservation / Wetlands (Pristine rivers, forest canopy, wetlands)
+  {
+    domain: 'environment_waste_tribunal',
+    keywords: /\b(dump|dumping|waste|garbage|tribunal|ngt|pollution|polluted|environment|environmental|forest|forests|greenery|wetland|wetlands|river basin|waterway|waterways|inspection|swachh|sanitation|ecology|ecological|conservation|wildlife|afforestation|deforestation)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
+        label: 'Natural Mountain River Basin & Ecological Waterways',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=80',
+        label: 'Alpine Forest Canopy & Environmental Conservation',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=1200&q=80',
+        label: 'Kashmir Wetlands & Natural Ecological Reserve',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1676181739678-47d76dc38a87?auto=format&fit=crop&w=1200&q=80',
+        label: 'Judicial Environmental Tribunal Bench & Official Gavel',
+      },
+    ],
+  },
+
+  // 7. Government / Administration / Civil Secretariat / Governance / Circulars / Orders (100% NO PEOPLE - Architecture, Boardrooms, Official Desks)
+  {
+    domain: 'government_administration',
+    keywords: /\b(government|govt|administration|administrative|secretariat|civil secretariat|raj bhawan|cabinet|deputy commissioner|commissioner|dc office|chief secretary|lieutenant governor|lg office|circular|order|directive|notification|official notification|policy|governance|public works|pwd|jal shakti|revenue department|administration mandates|administration orders)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1555848962-6e79363ec58f?auto=format&fit=crop&w=1200&q=80',
+        label: 'Grand Neoclassical Government Secretariat Pillars & Facade (No People)',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=1200&q=80',
+        label: 'Dignified Classical Broadsheet & Government Archive Chamber',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+        label: 'Executive Boardroom Conference Table with Official Seating (Empty)',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80',
+        label: 'Summit Conference Chamber Microphones & Administrative Desks',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=1200&q=80',
+        label: 'Official Administrative Broadsheet Gazette & Document Archives',
+      },
+    ],
+  },
+
+  // 8. Education / Academia / Universities / Schools / Board Exams (Library stacks, study desks, campuses)
+  {
+    domain: 'education_academia',
+    keywords: /\b(school|schools|college|colleges|university|universities|exam|exams|examination|result|results|students|student|admissions|curriculum|syllabus|board exam|cbse|jkbose|academic|scholarship|degree|classroom|lecture)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=1200&q=80',
+        label: 'University Library Bookshelves & Academic Study Hall',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80',
+        label: 'Historic University Campus Quadrangle Facade',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=1200&q=80',
+        label: 'Academic Textbooks & Jurisprudence Library Archive',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
+        label: 'Modern Academic University Architecture & Campus Pavilion',
+      },
+    ],
+  },
+
+  // 9. Judiciary / High Court / Supreme Court / Bail / Verdicts (Official gavel, law library)
+  {
+    domain: 'judiciary_court',
+    keywords: /\b(court|high court|supreme court|judge|judges|judiciary|gavel|plea|hearing|bail|verdict|bench|justice|legal|prosecutor|advocate|lawyer|quash|quashed|petition|interim relief)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1676181739678-47d76dc38a87?auto=format&fit=crop&w=1200&q=80',
+        label: 'Judicial Wooden Gavel & Broadsheet Legal Bench',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=1200&q=80',
+        label: 'Law Library & Legal Document Volumes',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1555848962-6e79363ec58f?auto=format&fit=crop&w=1200&q=80',
+        label: 'High Court Neoclassical Pillars & Judicial Architecture',
+      },
+    ],
+  },
+
+  // 10. Saffron / Pampore / Agriculture / Orchards / Farming (100% NO HANDS, NO PEOPLE)
   {
     domain: 'agriculture_saffron',
-    keywords: /\b(saffron|pampore|zafran|grower|growers|horticulture|agriculture|farmer|farmers|kisan|crop|crops|harvest|apple|apples|orchard|orchards|mandi|field|fields|cultivation)\b/i,
+    keywords: /\b(saffron|pampore|zafran|grower|growers|horticulture|agriculture|farmer|farmers|kisan|crop|crops|harvest|apple|apples|orchard|orchards|mandi|field|fields|cultivation|paddy|fruit growers)\b/i,
     images: [
       {
         url: 'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=80',
@@ -168,41 +897,17 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
         label: 'Golden Hour Agricultural Farmland & Valley Harvest',
       },
       {
-        url: 'https://images.unsplash.com/photo-1516253593875-bd7ba052fbc5?auto=format&fit=crop&w=1200&q=80',
-        label: 'Terraced Alpine Fields & Rural Agricultural Slopes',
+        url: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1200&q=80',
+        label: 'Golden Agricultural Valley Crops & Scenic Slopes',
       },
     ],
   },
 
-  // Environmental / Waste / Dump / Tribunal / Ecology
-  {
-    domain: 'environment_waste_tribunal',
-    keywords: /\b(dump|dumping|waste|garbage|tribunal|ngt|pollution|environment|environmental|forest|greenery|wetland|inspection|swachh|sanitation|ecology)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
-        label: 'Natural Mountain River Basin & Ecological Waterways',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=80',
-        label: 'Alpine Forest Canopy & Environmental Conservation',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
-        label: 'Judicial Tribunal Gavel & Official Environmental Bench',
-      },
-    ],
-  },
-
-  // Weather / Snowfall / Avalanche / Rain / Landslide / Winter / Frost
+  // 11. Weather / Snowfall / Avalanche / Rain / Landslide / Winter / Frost (Snowbound roads, blizzard, storms)
   {
     domain: 'weather_winter',
-    keywords: /\b(snow|snowfall|snowbound|winter|chillai kalan|frost|sub-zero|avalanche|blizzard|cold wave|freeze|freezing|rain|cloudburst|flood|landslide|downpour|weather)\b/i,
+    keywords: /\b(snow|snowfall|snowbound|winter|chillai kalan|frost|sub-zero|avalanche|blizzard|cold wave|freeze|freezing|rain|cloudburst|flood|landslide|downpour|weather forecast|met centre|imd)\b/i,
     images: [
-      {
-        url: 'https://images.unsplash.com/photo-1517299321909-509fa930adc0?auto=format&fit=crop&w=1200&q=80',
-        label: 'Heavy Snowfall on Mountain Pass & Highway',
-      },
       {
         url: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?auto=format&fit=crop&w=1200&q=80',
         label: 'Winter Snowstorm & Himalayan Sub-Zero Freeze',
@@ -212,116 +917,64 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
         label: 'Glacial Mountain Peaks & Alpine Frost',
       },
       {
+        url: 'https://images.unsplash.com/photo-1516431883659-655d41c09bf9?auto=format&fit=crop&w=1200&q=80',
+        label: 'Snow-Clad Coniferous Pine Forest in Winter Mist',
+      },
+      {
         url: 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=1200&q=80',
-        label: 'Storm Clouds & Atmospheric Ridge',
+        label: 'Storm Clouds & Atmospheric Mountain Ridge',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
+        label: 'Alpine Winter Valley Ridge under Heavy Cloudburst',
       },
     ],
   },
 
-  // Transit / Highway / Traffic / Accidents / NH-44 / NH-244 / Roads
+  // 12. Economy / Trade / Banking / Markets / Inflation (Financial charts, commerce desks)
   {
-    domain: 'transit_highways',
-    keywords: /\b(highway|highways|road|roads|traffic|transit|nh-44|nh-244|mughal road|vehicle|vehicles|bus|buses|truck|trucks|accident|accidents|crash|crashes|transport|tunnel|bridge)\b/i,
+    domain: 'economy_trade',
+    keywords: /\b(economy|economic|trade|traders|market|markets|stock|stocks|banking|bank|banks|inflation|price rise|gst|tax|commercial|business|finance|financial)\b/i,
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1200&q=80',
-        label: 'Mountain Highway & Transportation Corridor',
+        url: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=80',
+        label: 'Financial Analytics & Market Commerce Charts',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=1200&q=80',
+        label: 'Commercial Business Exchange & Broadsheet Documents',
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?auto=format&fit=crop&w=1200&q=80',
+        label: 'Financial Market Trends & Treasury Broadsheet Data',
+      },
+    ],
+  },
+
+  // 13. Transit / Highway / Infrastructure / NH-44 / Zoji-la / Railways / Tunnels (Engineering curves & passes)
+  {
+    domain: 'transit_highways',
+    keywords: /\b(highway|highways|road|roads|traffic|transit|nh-44|nh-244|mughal road|vehicle|vehicles|bus|buses|truck|trucks|transport|tunnel|tunnels|zoji-la|zojila|railway|train|vande bharat|bridge|chenab bridge)\b/i,
+    images: [
+      {
+        url: 'https://images.unsplash.com/photo-1517032337119-a883e1ba1ef8?auto=format&fit=crop&w=1200&q=80',
+        label: 'Mountain Highway Pass & Himalayan Transportation Corridor',
       },
       {
         url: 'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80',
         label: 'Highway Transit Infrastructure & Mountain Road',
       },
       {
-        url: 'https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=1200&q=80',
-        label: 'Mountain Pass Highway Curves & Engineering',
+        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg',
+        label: 'Highland Mountain Highway & Bailey Bridge Transport Corridor',
       },
     ],
   },
 
-  // Security / Police / Law Enforcement / Crime / Investigation (No Faces)
-  {
-    domain: 'security',
-    keywords: /\b(militancy|militant|militants|exfiltrated|trained|police|fir|arrest|arrested|crime|investigation|encounter|security forces|cops|checkpoint|dsp|sp|nia|cbi|manhunt|terrorist|terrorists|seized|arms|ammunition|patrol|border)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Police Vehicle Patrol Lights on Empty Road',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
-        label: 'Security Checkpoint Barricade & Tactical Perimeter',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&w=1200&q=80',
-        label: 'Border Security Perimeter & Mountain Wire',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
-        label: 'Constitutional Law Gavel & Official Desk',
-      },
-    ],
-  },
-
-  // Judiciary / Court / Law / Justice / High Court / Plea / Bail
-  {
-    domain: 'judiciary_court',
-    keywords: /\b(court|high court|supreme court|judge|judges|judiciary|gavel|plea|hearing|bail|verdict|bench|justice|legal|prosecutor|advocate|lawyer|tribunal|quash)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
-        label: 'Judicial Gavel & Broadsheet Legal Bench',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=1200&q=80',
-        label: 'Law Library & Legal Document Volumes',
-      },
-    ],
-  },
-
-  // Healthcare / Clinical / Medical / Hospitals (Equipment & Corridors - No People)
-  {
-    domain: 'healthcare',
-    keywords: /\b(doctor|doctors|stipend|hospital|hospitals|medical|patient|patients|nurse|nurses|surgery|surgeon|surgeons|clinic|clinics|healthcare|mbbs|paramedic|medicines|icu|health|protest|gmc|skims|illness|food safety)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Modern Hospital Clinical Corridor & Facility',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80',
-        label: 'Clinical Stethoscope on Examination Desk',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=1200&q=80',
-        label: 'Healthcare Center Facility Exterior',
-      },
-    ],
-  },
-
-  // Economy / Agriculture / Apples / Horticulture / Markets / Trade
-  {
-    domain: 'economy_agriculture',
-    keywords: /\b(farmer|farmers|kisan|crop|crops|harvest|apple|apples|orchard|orchards|horticulture|agriculture|mandi|economy|market|markets|stock|stocks|trade|traders|banking)\b/i,
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=80',
-        label: 'Kashmir Apple Orchards & Fruit Harvest',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
-        label: 'Rural Farmland & Agricultural Crops',
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=80',
-        label: 'Financial Analytics & Market Commerce',
-      },
-    ],
-  },
-
-  // National & Global Broadsheet / Wire / Diplomacy (Empty Architecture / Radar)
+  // 14. National & Global Broadsheet / Wire / Diplomacy (Satellite telemetry, global architecture)
   {
     domain: 'global_national_wire',
-    keywords: /\b(international|diplomacy|foreign affairs|united nations|un|israel|gaza|russia|ukraine|china|lac|border|national|union cabinet|parliament|policy|new delhi|global wire)\b/i,
+    keywords: /\b(international|diplomacy|foreign affairs|united nations|un|israel|gaza|russia|ukraine|china|lac|border dispute|national|union cabinet|parliament|policy|new delhi|global wire|white house)\b/i,
     images: [
       {
         url: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
@@ -351,23 +1004,43 @@ export const GENERAL_BROADSHEET_FALLBACKS = [
 ];
 
 /**
+ * Authentic Inside Jammu & Kashmir Scenery Pool (100% Landscapes & Architecture - Zero People)
+ * Strictly used whenever a news report originates from or references Jammu & Kashmir.
+ */
+export const JK_AUTHENTIC_SCENIC_POOL = [
+  'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80', // Dal Lake & Srinagar Riverfront at Dawn
+  'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=1200&q=80', // Kashmir Valley Waterscape & Zabarwan Foothills
+  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg', // Chenab River Gorge & Doda Mountain Ridges
+  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg', // Bhaderwah Coniferous Mountain Slopes & Alpine Meadows
+  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg', // Aerial View of Katra & Jammu Foothill Valley Settlement
+  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg', // Rushing Glacial Marwah River Flowing Past Riverside Settlement
+  'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=80', // Kashmir Valley Apple Orchards & Rural Farmland
+  'https://images.unsplash.com/photo-1516431883659-655d41c09bf9?auto=format&fit=crop&w=1200&q=80', // Snow-Clad Coniferous Pine Forest in Winter Mist
+  'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80', // Chenab Rail Bridge Corridor & Mountain Pass
+  'https://images.unsplash.com/photo-1491002052546-bf38f186af56?auto=format&fit=crop&w=1200&q=80', // Glacial Himalayan Mountain Peaks & Alpine Frost
+];
+
+/**
  * Normalizes district names from user input, article fields, or headline mentions.
  */
 function normalizeDistrictKey(districtStr?: string | null): string | null {
   if (!districtStr) return null;
   const d = districtStr.toLowerCase().trim();
 
-  if (d.includes('doda') || d.includes('bhaderwah') || d.includes('gandoh') || d.includes('thathri') || d.includes('assari')) return 'doda';
-  if (d.includes('kishtwar') || d.includes('marwah') || d.includes('warwan') || d.includes('paddar') || d.includes('chattran')) return 'kishtwar';
-  if (d.includes('srinagar') || d.includes('dal lake') || d.includes('lal chowk') || d.includes('zabarwan')) return 'srinagar';
-  if (d.includes('jammu') || d.includes('kathua') || d.includes('samba') || d.includes('udhampur')) return 'jammu';
-  if (d.includes('ramban') || d.includes('banihal') || d.includes('batote')) return 'ramban';
+  // 1. Chenab Valley / Doda / Kishtwar / Ramban
+  if (d.includes('doda') || d.includes('bhaderwah') || d.includes('gandoh') || d.includes('thathri') || d.includes('assar') || d.includes('premnagar') || d.includes('bhalessa') || d.includes('marmat') || d.includes('pul doda') || d.includes('chenab valley')) return 'doda';
+  if (d.includes('kishtwar') || d.includes('marwah') || d.includes('warwan') || d.includes('paddar') || d.includes('padder') || d.includes('dachhan') || d.includes('chowgan') || d.includes('sinthan') || d.includes('chattran')) return 'kishtwar';
+  if (d.includes('ramban') || d.includes('banihal') || d.includes('batote') || d.includes('ramsu') || d.includes('gool')) return 'ramban';
+
+  // 2. Jammu Region
+  if (d.includes('jammu') || d.includes('bahu fort') || d.includes('tawi') || d.includes('akhnoor') || d.includes('rs pura') || d.includes('nagrota') || d.includes('kathua') || d.includes('samba') || d.includes('udhampur')) return 'jammu';
   if (d.includes('reasi') || d.includes('katra') || d.includes('salal')) return 'reasi';
   if (d.includes('rajouri') || d.includes('nowshera') || d.includes('sunderbani')) return 'rajouri';
   if (d.includes('poonch') || d.includes('mandi') || d.includes('surankote')) return 'poonch';
-  if (d.includes('leh') || d.includes('kargil') || d.includes('ladakh')) return 'ladakh';
+  if (d.includes('leh') || d.includes('kargil') || d.includes('ladakh') || d.includes('zanskar') || d.includes('nubra') || d.includes('drass') || d.includes('changthang')) return 'ladakh';
 
-  // General Kashmir Valley districts
+  // 3. Kashmir Valley
+  if (d.includes('srinagar') || d.includes('dal lake') || d.includes('lal chowk') || d.includes('zabarwan')) return 'srinagar';
   const valleyDistricts = ['anantnag', 'baramulla', 'kupwara', 'pulwama', 'kulgam', 'shopian', 'budgam', 'ganderbal', 'bandipora', 'kashmir'];
   if (valleyDistricts.some((vd) => d.includes(vd))) return 'kashmir_valley';
 
@@ -378,8 +1051,11 @@ function normalizeDistrictKey(districtStr?: string | null): string | null {
  * Selects an authentic, 100% PEOPLE-FREE editorial background image.
  *
  * Priority Order:
- * 1. Specific District Match (Doda, Kishtwar, Srinagar, Jammu, etc.) -> Authentic Regional Scenery
- * 2. Specific Non-Human Thematic Topic (Weather, Transit, Security, Judiciary, Healthcare, Agriculture)
+ * 1. Topic-First Matching: Check Topic-Specific Non-Human Pools
+ *    (Fatalities/Mourning, Accidents/Collisions, Fire/Disaster, Crime/Police,
+ *     Healthcare, Environment/Ecology, Government/Administration, Education,
+ *     Judiciary, Agriculture/Saffron, Weather, Economy, Transit)
+ * 2. Specific District Match (Doda, Kishtwar, Srinagar, Jammu, etc.) -> Authentic Regional Scenery
  * 3. Broadsheet & Himalayan Valley Fallback Pool
  */
 export function selectThematicSocialImage(context?: {
@@ -387,11 +1063,19 @@ export function selectThematicSocialImage(context?: {
   category?: string | null;
   district?: string | null;
   id?: string;
+  content?: string | null;
+  excerpt?: string | null;
+  customOverrides?: {
+    topics?: Record<string, { url: string; label: string }[]>;
+    districts?: Record<string, { url: string; label: string }[]>;
+  } | null;
 }): string {
   const title = (context?.title || '').trim();
   const category = (context?.category || '').trim();
   const rawDistrict = (context?.district || '').trim();
-  const combined = `${title} ${category} ${rawDistrict}`.toLowerCase();
+  const excerpt = (context?.excerpt || '').trim();
+  const contentSnippet = (context?.content || '').slice(0, 500).trim();
+  const combined = `${title} ${category} ${rawDistrict} ${excerpt} ${contentSnippet}`.toLowerCase();
 
   const seed = (context?.id || title || 'kjcpl-news').toLowerCase();
   let hash = 0;
@@ -401,23 +1085,363 @@ export function selectThematicSocialImage(context?: {
   }
   const absHash = Math.abs(hash);
 
-  // 1. Topic-First Matching: Check Topic-Specific Non-Human Pools (Saffron, Transit/NH-44, Weather, Security, Court, Healthcare, etc.)
-  for (const pool of THEMATIC_SOCIAL_POOLS) {
-    if (pool.keywords.test(combined)) {
-      const idx = absHash % pool.images.length;
-      return pool.images[idx].url;
+  // 0. Absolute Top Priority: Accident in Title or Story Context
+  // Whenever the word "accident", "crash", "collision", "overturned", or "mishap" appears in the title,
+  // strictly and immediately select one of the user-provided real accident images.
+  const isAccidentStory =
+    /\b(accident|accidents|crash|crashes|collision|collided|overturned|overturns|pileup|mishap|mishaps|road mishap|skidded|plunges|plunged|hit and run|head-on)\b/i.test(title) ||
+    /\b(accident|accidents)\b/i.test(combined);
+
+  if (isAccidentStory) {
+    const accidentPool =
+      context?.customOverrides?.topics?.['accidents_collisions'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'accidents_collisions')?.images;
+    if (accidentPool && accidentPool.length > 0) {
+      const idx = absHash % accidentPool.length;
+      return accidentPool[idx].url;
     }
   }
 
-  // 2. Geographic Regional Fallback: Match authentic district scenery (Doda, Kishtwar, Srinagar, Jammu, etc.)
-  const matchedDistrictKey = normalizeDistrictKey(rawDistrict) || normalizeDistrictKey(title);
-  if (matchedDistrictKey && DISTRICT_SCENERY_POOLS[matchedDistrictKey]) {
-    const districtPool = DISTRICT_SCENERY_POOLS[matchedDistrictKey];
-    const idx = absHash % districtPool.length;
-    return districtPool[idx].url;
+  // 0.1 Absolute Top Priority: Fire & Inferno in Title or Story Context
+  // Whenever the word "fire", "blaze", "inferno", "gutted", or "cylinder blast" appears in the title,
+  // strictly and immediately select one of the user-provided real fire & rescue incident images.
+  const isFireStory =
+    /\b(fire|blaze|inferno|gutted|gutting|cylinder blast|firefighters|fire tenders|massive blaze)\b/i.test(title) ||
+    /\b(fire|blaze|inferno|gutted|cylinder blast)\b/i.test(combined);
+
+  if (isFireStory) {
+    const firePool =
+      context?.customOverrides?.topics?.['fire_emergency'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'fire_emergency')?.images;
+    if (firePool && firePool.length > 0) {
+      const idx = absHash % firePool.length;
+      return firePool[idx].url;
+    }
   }
 
-  // 3. General broadsheet & Himalayan Valley Fallback (100% People-Free)
+  // 0.2 Absolute Top Priority: War & Defense in Title or Story Context
+  // Whenever words like "war", "military", "army", "defense", "lac", "loc", "line of control",
+  // "missile", "drone strike", "airstrike", "artillery", "iaf" appear in the title,
+  // strictly and immediately select one of the user-provided real defense & frontline images.
+  const isWarStory =
+    /\b(war|military|army|defense|defence|lac|loc|line of control|missile|missiles|drone strike|airstrike|artillery|iaf|border clash|frontline|ceasefire violation|shelling|mortar)\b/i.test(title) ||
+    /\b(war|military|army|defense|lac|loc|line of control|drone strike|missile)\b/i.test(combined);
+
+  if (isWarStory) {
+    const warPool =
+      context?.customOverrides?.topics?.['war_defense_conflict'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'war_defense_conflict')?.images;
+    if (warPool && warPool.length > 0) {
+      const idx = absHash % warPool.length;
+      return warPool[idx].url;
+    }
+  }
+
+  // 0.3 Crime & Police in Title or Category
+  const isCrimeStory =
+    /\b(crime|police|fir|arrest|arrests|raid|raids|seized|contraband|narcotics|theft|murder)\b/i.test(title) ||
+    category.toLowerCase().includes('crime');
+  if (isCrimeStory) {
+    const crimePool =
+      context?.customOverrides?.topics?.['crime_police'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'crime_police')?.images;
+    if (crimePool && crimePool.length > 0) {
+      const idx = absHash % crimePool.length;
+      return crimePool[idx].url;
+    }
+  }
+
+  // 0.4 Fatalities & Mourning in Title
+  const isMourningStory =
+    /\b(passes away|passed away|demise|mourns|mourning|condolences|mortal remains|tragic demise)\b/i.test(title);
+  if (isMourningStory) {
+    const mourningPool =
+      context?.customOverrides?.topics?.['fatalities_mourning'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'fatalities_mourning')?.images;
+    if (mourningPool && mourningPool.length > 0) {
+      const idx = absHash % mourningPool.length;
+      return mourningPool[idx].url;
+    }
+  }
+
+  // 0.5 Government Circular / Secretariat Orders / Administrative Notifications
+  const isGovtStory =
+    category.toLowerCase().includes('govern') ||
+    /\b(civil secretariat|secretariat issues|administrative notification|all deputy commissioners|general administration department|gad order)\b/i.test(title);
+  if (isGovtStory) {
+    const govtPool =
+      context?.customOverrides?.topics?.['government_administration'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'government_administration')?.images;
+    if (govtPool && govtPool.length > 0) {
+      const idx = absHash % govtPool.length;
+      return govtPool[idx].url;
+    }
+  }
+
+  // 0.6 Environment & Pollution Tribunal
+  const isEnvStory =
+    category.toLowerCase().includes('environ') ||
+    /\b(tribunal|dump|pollution|ngt|wetland)\b/i.test(title);
+  if (isEnvStory) {
+    const envPool =
+      context?.customOverrides?.topics?.['environment_waste_tribunal'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'environment_waste_tribunal')?.images;
+    if (envPool && envPool.length > 0) {
+      const idx = absHash % envPool.length;
+      return envPool[idx].url;
+    }
+  }
+
+  // 0.7 Healthcare & Clinical Hospital
+  const isHealthStory =
+    category.toLowerCase().includes('health') ||
+    /\b(hospital|doctors|doctor|surgery|clinic|skims|gmc|patient|medical|healthcare)\b/i.test(title);
+  if (isHealthStory) {
+    const healthPool =
+      context?.customOverrides?.topics?.['healthcare'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'healthcare')?.images;
+    if (healthPool && healthPool.length > 0) {
+      const idx = absHash % healthPool.length;
+      return healthPool[idx].url;
+    }
+  }
+
+  // 1. District-First Priority: If news mentions or originates from a specific J&K district
+  // (e.g. Doda, Kishtwar, Jammu, Poonch, Rajouri, Ramban, Ladakh, etc.),
+  // STRICTLY prioritize that district's authentic landscape & architectural photography!
+  // This completely eliminates foreign skyscrapers, corporate stock rooms, or mismatched Kashmir photos for Chenab Valley/Jammu news.
+  const matchedDistrictKey =
+    normalizeDistrictKey(title) ||
+    normalizeDistrictKey(rawDistrict) ||
+    normalizeDistrictKey(contentSnippet);
+
+  if (matchedDistrictKey) {
+    const districtPool = context?.customOverrides?.districts?.[matchedDistrictKey] || DISTRICT_SCENERY_POOLS[matchedDistrictKey];
+    if (districtPool && districtPool.length > 0) {
+      const idx = absHash % districtPool.length;
+      return districtPool[idx].url;
+    }
+  }
+
+  // 2. Topic Matching: For stories without a district match (or global/national stories)
+  for (const pool of THEMATIC_SOCIAL_POOLS) {
+    if (pool.keywords.test(combined)) {
+      const poolImages = context?.customOverrides?.topics?.[pool.domain] || pool.images;
+      if (poolImages && poolImages.length > 0) {
+        const idx = absHash % poolImages.length;
+        return poolImages[idx].url;
+      }
+    }
+  }
+
+  // 3. Geographic Regional Fallback: Match authentic district scenery (Doda, Kishtwar, Srinagar, Jammu, etc.)
+  if (matchedDistrictKey) {
+    const districtPool = context?.customOverrides?.districts?.[matchedDistrictKey] || DISTRICT_SCENERY_POOLS[matchedDistrictKey];
+    if (districtPool && districtPool.length > 0) {
+      const idx = absHash % districtPool.length;
+      return districtPool[idx].url;
+    }
+  }
+
+  // 3. Authentic Inside Jammu & Kashmir Fallback
+  // If news is from J&K, strictly pick authentic local scenery (Dal Lake, Chenab Basin, Bhaderwah, Jammu Heritage, Orchards)
+  const isJkStory = Boolean(
+    matchedDistrictKey ||
+    category.toLowerCase().includes('local') ||
+    category.toLowerCase().includes('jammu') ||
+    category.toLowerCase().includes('kashmir') ||
+    category.toLowerCase().includes('chenab') ||
+    /\b(jammu|kashmir|srinagar|doda|kishtwar|bhaderwah|ladakh|leh|kargil|pir panjal|chenab|ramban|reasi|udhampur|kathua|samba|rajouri|poonch|anantnag|baramulla|kupwara|pulwama|kulgam|shopian|ganderbal|budgam|bandipora|dal lake|gulmarg|pahalgam|sonamarg|pampore|zoji-la|zojila|j&k)\b/i.test(combined)
+  );
+  if (isJkStory) {
+    const jkIdx = absHash % JK_AUTHENTIC_SCENIC_POOL.length;
+    return JK_AUTHENTIC_SCENIC_POOL[jkIdx];
+  }
+
+  // 4. General broadsheet & Himalayan Valley Fallback (100% People-Free)
   const fallbackIdx = absHash % GENERAL_BROADSHEET_FALLBACKS.length;
   return GENERAL_BROADSHEET_FALLBACKS[fallbackIdx];
+}
+
+export interface ThematicCategoryInfo {
+  id: string;
+  type: 'topic' | 'district';
+  name: string;
+  emoji: string;
+  description: string;
+  keywordsSample: string;
+  images: { url: string; label: string }[];
+}
+
+export const THEMATIC_CATEGORY_METADATA: Record<
+  string,
+  { name: string; emoji: string; description: string; keywordsSample: string }
+> = {
+  war_defense_conflict: {
+    name: 'War, Defense & Frontline Conflict',
+    emoji: '⚔️',
+    description: 'Frontier perimeter, military operations, Line of Control, air defense, border surveillance radar.',
+    keywordsSample: 'war, military, army, defense, lac, loc, line of control, missile, drone strike, airstrike',
+  },
+  talks_diplomacy: {
+    name: 'Diplomatic Talks & Peace Summits',
+    emoji: '🤝',
+    description: 'High-level diplomatic talks, peace summits, bilateral negotiations, round-table delegations.',
+    keywordsSample: 'talks, dialogue, summit, peace talks, bilateral, negotiation, treaty, accord, envoy',
+  },
+  accidents_collisions: {
+    name: 'Accidents & Collisions',
+    emoji: '🚨',
+    description: 'Vehicle crashes, highway pileups, overturned buses, sharp curve mishaps.',
+    keywordsSample: 'accident, crash, collision, overturned, road mishap, skidded, plunges',
+  },
+  fatalities_mourning: {
+    name: 'Fatalities & Demise',
+    emoji: '🕊️',
+    description: 'Solemn condolences, tragic demise, casualties, tributes, loss of life.',
+    keywordsSample: 'dies, death, dead, demise, passes away, mourns, condolence, tragic loss',
+  },
+  crime_police: {
+    name: 'Crime & Law Enforcement',
+    emoji: '🚔',
+    description: 'Police investigations, FIRs, raids, arrests, seized contraband, theft, fraud.',
+    keywordsSample: 'crime, police, fir, arrest, raid, seized, contraband, narcotics, theft',
+  },
+  healthcare: {
+    name: 'Healthcare & Medical',
+    emoji: '🏥',
+    description: 'Hospitals, clinical doctors, patient treatments, medical care, GMC, SKIMS.',
+    keywordsSample: 'health, hospital, doctor, medical, patient, surgery, clinic, medicine',
+  },
+  environment_waste_tribunal: {
+    name: 'Environment & Ecology',
+    emoji: '🌿',
+    description: 'Clean rivers, forest canopy, pollution control, wetland conservation, NGT.',
+    keywordsSample: 'dump, waste, garbage, tribunal, pollution, environment, forest, wetland',
+  },
+  government_administration: {
+    name: 'Government & Administration',
+    emoji: '🏛️',
+    description: 'Civil Secretariat directives, administrative orders, DC notifications, policies.',
+    keywordsSample: 'government, administration, secretariat, circular, order, deputy commissioner',
+  },
+  education_academia: {
+    name: 'Education & Academia',
+    emoji: '📚',
+    description: 'Schools, colleges, universities, board examinations, student results.',
+    keywordsSample: 'school, college, university, exam, students, result, curriculum, syllabus',
+  },
+  judiciary_court: {
+    name: 'Judiciary & Courts',
+    emoji: '⚖️',
+    description: 'High Court, Supreme Court, hearings, bail petitions, legal verdicts.',
+    keywordsSample: 'court, high court, judge, bail, verdict, bench, justice, hearing',
+  },
+  agriculture_saffron: {
+    name: 'Agriculture & Saffron',
+    emoji: '🍎',
+    description: 'Kashmir apple orchards, saffron cultivation, valley crops, horticulture.',
+    keywordsSample: 'saffron, pampore, apple, orchard, horticulture, farmer, crops, harvest',
+  },
+  weather_winter: {
+    name: 'Weather & Winter',
+    emoji: '❄️',
+    description: 'Snowfall, cold wave, blizzard, frost, heavy rainfall, flood advisories.',
+    keywordsSample: 'snow, snowfall, winter, chillai kalan, frost, avalanche, rain, flood',
+  },
+  economy_trade: {
+    name: 'Economy & Commerce',
+    emoji: '📈',
+    description: 'Financial trade, markets, banking, commercial inflation, commodities.',
+    keywordsSample: 'economy, economic, trade, market, banking, inflation, finance, commerce',
+  },
+  transit_highways: {
+    name: 'Transit & Infrastructure',
+    emoji: '🛣️',
+    description: 'NH-44 highway passes, Zoji-la Tunnel, mountain bridges, railways.',
+    keywordsSample: 'highway, nh-44, nh-244, tunnel, zoji-la, railway, bridge, transport',
+  },
+  fire_emergency: {
+    name: 'Fire Emergencies',
+    emoji: '🔥',
+    description: 'Infernos, building fires, cylinder blasts, fire tender rescue operations.',
+    keywordsSample: 'fire, blaze, inferno, gutted, cylinder blast, firefighters, rescue',
+  },
+  global_national_wire: {
+    name: 'National & Global Wire',
+    emoji: '🌐',
+    description: 'Diplomacy, United Nations, geopolitics, Union Cabinet national dispatches.',
+    keywordsSample: 'international, diplomacy, united nations, national, union cabinet, policy',
+  },
+};
+
+export const DISTRICT_METADATA: Record<string, { name: string; emoji: string; description: string }> = {
+  doda: { name: 'Doda & Chenab Valley', emoji: '🏔️', description: 'Bhaderwah pine slopes, Chenab river basin, highland terrain.' },
+  kishtwar: { name: 'Kishtwar & Marwah', emoji: '🏔️', description: 'Alpine cliffs, high-altitude passes, Chenab gorge.' },
+  srinagar: { name: 'Srinagar & Dal Lake', emoji: '🚤', description: 'Dal Lake dawn waters, Zabarwan foothills, pine valley.' },
+  jammu: { name: 'Jammu & Heritage', emoji: '🏰', description: 'Jammu regional architecture, stone heritage, Shivalik foothills.' },
+  ramban: { name: 'Ramban & Banihal', emoji: '🌉', description: 'Mountain pass highways, Chenab engineering curves.' },
+  reasi: { name: 'Reasi & Chenab Bridge', emoji: '🌁', description: 'World-famous Chenab rail bridge corridor, mountain valleys.' },
+  rajouri: { name: 'Rajouri & Pir Panjal', emoji: '🌲', description: 'Pir Panjal mountain range, highland valleys.' },
+  poonch: { name: 'Poonch & Mughal Road', emoji: '🛣️', description: 'Mughal Road alpine pass, scenic highland ridges.' },
+  kashmir_valley: { name: 'Kashmir Valley', emoji: '🍎', description: 'Apple orchards, waterways, rural farmland across valley.' },
+  ladakh: { name: 'Ladakh & Leh', emoji: '🏔️', description: 'Glacial trans-Himalayan peaks and high-altitude cold plateau.' },
+};
+
+/**
+ * Returns the full catalog of configurable thematic and district visual asset pools,
+ * merging curated defaults with any user-saved overrides.
+ */
+export function getThematicCatalog(
+  userOverrides?: {
+    topics?: Record<string, { url: string; label: string }[]>;
+    districts?: Record<string, { url: string; label: string }[]>;
+  } | null
+): ThematicCategoryInfo[] {
+  const result: ThematicCategoryInfo[] = [];
+
+  // 1. Topics
+  for (const pool of THEMATIC_SOCIAL_POOLS) {
+    const meta = THEMATIC_CATEGORY_METADATA[pool.domain] || {
+      name: pool.domain,
+      emoji: '📰',
+      description: 'News topic background pool.',
+      keywordsSample: '',
+    };
+
+    const images = userOverrides?.topics?.[pool.domain] || pool.images;
+
+    result.push({
+      id: pool.domain,
+      type: 'topic',
+      name: meta.name,
+      emoji: meta.emoji,
+      description: meta.description,
+      keywordsSample: meta.keywordsSample,
+      images,
+    });
+  }
+
+  // 2. Districts
+  for (const [key, defaultImages] of Object.entries(DISTRICT_SCENERY_POOLS)) {
+    const meta = DISTRICT_METADATA[key] || {
+      name: key.toUpperCase(),
+      emoji: '📍',
+      description: `Scenic regional landscape for ${key}.`,
+    };
+
+    const images = userOverrides?.districts?.[key] || defaultImages;
+
+    result.push({
+      id: key,
+      type: 'district',
+      name: meta.name,
+      emoji: meta.emoji,
+      description: meta.description,
+      keywordsSample: key,
+      images,
+    });
+  }
+
+  return result;
 }

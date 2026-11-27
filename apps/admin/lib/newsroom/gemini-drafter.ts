@@ -102,7 +102,13 @@ OFFICIAL GOVERNMENT STATUS:
 ${officialResponseContext}
 
 STRICT EDITORIAL RULES:
-1. 'title': Magnetic, attractive, high-appeal news headline that excites readers and sparks their curiosity while remaining 100% faithful to the facts. Avoid dry bureaucratic memos or passive wording. Do NOT append '— Jammu and Kashmir' unless the story specifically pertains to Jammu and Kashmir.
+1. 'title': High-conversion, human-first news headline under 12 words that triggers genuine curiosity, urgency, personal impact, or local pride ("Does this affect me?"). Front-load the most important words so mobile feeds do not truncate. Always include a person, specific place, or concrete number. Never sound like a dry bureaucratic memo. Give the main fact and tease only the critical detail.
+   - Formulas:
+     * Impact on me: "Kishtwar Travellers: Don't Leave Today Until You Read This"
+     * Urgency: "Jammu-Srinagar Highway Closed Again: Latest Status"
+     * Curiosity Gap: "Why Power Cuts Are Hitting Jammu Every Evening"
+     * Number + Benefit: "3 Roads Open Tomorrow in Kishtwar, 2 Still Blocked"
+     * Local Pride: "Kishtwar Student Outsmarts Hundreds to Win District Trophy"
 2. 'excerpt': Captivating, compelling 2 to 3-sentence lead teaser (60-90 words, 300-450 characters) that sets up the core drama or critical stakes, incorporates concrete data/figures, and makes readers excited to explore the full story.
 3. 'content': Engaging, reader-friendly HTML body paragraphs (<p>, <h2>, <ul>, <li>, <blockquote>).
    - TARGET LENGTH: 500 to 750 words. Never write a shallow stub or an unformatted 4,000-word wall of text.

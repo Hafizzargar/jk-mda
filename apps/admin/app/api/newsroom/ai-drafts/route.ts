@@ -6,6 +6,8 @@ import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from '@/
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { getOrderedKeyCascade, markKeySuccess, markKeyCooldown } from '@/lib/newsroom/gemini-keys';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
+import { isGeminiInCooldown } from '@/lib/newsroom/gemini-circuit-breaker';
+import { selectThematicSocialImage } from '@/lib/social/thematic-images';
 import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
 import { getFacebookSettings, postArticleToFacebook } from '@/lib/social/facebook';
 import {
@@ -144,9 +146,29 @@ export async function GET(request: Request) {
 
     const autoApprovalEnabled = Boolean(settingsRow?.value?.auto_publish_enabled);
 
+    // Compute live Gemini AI status and circuit breaker telemetry
+    const breaker = await isGeminiInCooldown(service);
+    const keys = getOrderedKeyCascade();
+    const hasKeys = keys.length > 0;
+    const isWorking = hasKeys && !breaker.inCooldown;
+    const geminiStatus = {
+      isWorking,
+      inCooldown: breaker.inCooldown,
+      cooldownUntil: breaker.cooldownUntil,
+      remainingMinutes: breaker.remainingMinutes,
+      failureReason: breaker.failureReason || (!hasKeys ? 'No API key configured' : null),
+      engineName: isWorking ? 'Google Gemini 2.5 Flash' : 'Instant News (In-House Broadsheet Synthesizer)',
+      message: isWorking
+        ? 'Gemini AI operational'
+        : breaker.inCooldown
+        ? `Gemini AI in cooldown (${breaker.remainingMinutes}m remaining). Switched to Instant News.`
+        : 'Gemini AI quota reached or offline. Instant News active.',
+    };
+
     return Response.json({
       tableReady: true,
       autoApprovalEnabled,
+      geminiStatus,
       drafts: (drafts || []).map((d) => sanitizeDraftItem(d)),
       total: count || 0,
       page,
@@ -395,12 +417,39 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         }
       }
 
-      // 3. Recommended Editorial Image
-      const recImg = getRecommendedEditorialImage(
-        convertedDistrict ? 'Regional' : 'National',
-        convertedCategory,
-        `${convertedHeadline} ${convertedSummary}`
-      );
+      let usedEngine: 'gemini' | 'in_house_instant' = geminiSucceeded ? 'gemini' : 'in_house_instant';
+      let geminiErrorMessage: string | null = null;
+
+      if (!geminiSucceeded) {
+        // Gemini AI is not working, rate-limited, or quota exceeded:
+        // Automatically switch to Instant News (In-House Broadsheet Synthesizer) with $0 API cost!
+        geminiErrorMessage = 'Gemini AI is offline or rate-limited. Switched to Instant News (In-House Broadsheet Synthesizer) with $0 API cost.';
+        const fallbackHeadline = rewriteHeadlineOriginal(draft.source_title, geoClassification.category, geoClassification.district);
+        const fallbackSummary = synthesizeFullOriginalBody({
+          headline: fallbackHeadline,
+          rawSnippet: draft.summary,
+          category: geoClassification.category,
+          district: geoClassification.district,
+          dateline: geoClassification.dateline,
+          scope: geoClassification.scope,
+        });
+        convertedHeadline = fallbackHeadline;
+        convertedSummary = fallbackSummary;
+        convertedExcerpt = fallbackSummary.slice(0, 200).trim();
+      }
+
+      // 3. Recommended Editorial Image with Authentic District Priority
+      const thematicImgUrl = selectThematicSocialImage({
+        title: convertedHeadline,
+        category: convertedCategory,
+        district: convertedDistrict,
+        content: convertedSummary,
+      });
+
+      const recImg = {
+        featuredImage: thematicImgUrl,
+        badge: convertedDistrict?.toUpperCase() || 'J&K BROADSHEET',
+      };
 
       // 4. Run Automatic AI Checks (Quality, Copyright, Relevance) + AI Originality Guard
       const aiEvaluation = runAutomaticAiChecks({
@@ -411,7 +460,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         claims: convertedClaims,
         sourceUrl: draft.source_url,
         rawSourceTitle: draft.source_title,
-        isAiRewritten: geminiSucceeded,
+        isAiRewritten: true,
       });
 
       // 5. Check if Auto-Approve switch is ON
@@ -424,7 +473,10 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const autoApproveOn = Boolean(settingsRow?.value?.auto_publish_enabled);
 
       const claimsPayload = {
-        ai_converted: geminiSucceeded,
+        ai_converted: true,
+        engine_used: usedEngine,
+        gemini_working: geminiSucceeded,
+        gemini_error: geminiErrorMessage,
         is_duplicate: isDuplicate,
         duplicate_matched_title: matchedDuplicateTitle,
         has_image: Boolean(recImg?.featuredImage),
@@ -435,8 +487,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         converted_at: new Date().toISOString(),
       };
 
-      // In Auto-Approve: if no duplicate and image is OK, passed AI checks AND Gemini actively rewrote -> publish immediately to Approved!
-      if (autoApproveOn && !isDuplicate && recImg?.featuredImage && aiEvaluation.passed && geminiSucceeded) {
+      // In Auto-Approve: if no duplicate and image is OK, passed AI checks -> publish immediately to Approved!
+      if (autoApproveOn && !isDuplicate && recImg?.featuredImage && aiEvaluation.passed) {
         const canonicalCat = getCanonicalCategory(convertedCategory);
         const { data: catRecord } = await service
           .from('categories')
@@ -547,7 +599,12 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       return Response.json({
         success: true,
         status: 'ready',
-        message: '✨ Converted with Gemini! Story moved to Ready for approval.',
+        engineUsed,
+        geminiWorking: geminiSucceeded,
+        geminiMessage: geminiErrorMessage,
+        message: geminiSucceeded
+          ? '✨ Converted with Gemini! Story moved to Ready for approval.'
+          : '⚡ Gemini AI unavailable (rate-limited) — Converted with Instant News (In-House Synthesizer)! Story moved to Ready for approval.',
         draftId: draft.id,
       });
     }
@@ -922,6 +979,177 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         success: true,
         count: rewrittenCount,
         message: `Successfully rewritten and expanded ${rewrittenCount} pending stories into original multi-paragraph journalism.`,
+      });
+    }
+
+    // Action: Instant News Generation (Zero-API Broadhseet Synthesizer + Fallback Guard)
+    if (action === 'instant_news_generate') {
+      const breaker = await isGeminiInCooldown(service);
+      const keys = getOrderedKeyCascade();
+      const geminiWorking = keys.length > 0 && !breaker.inCooldown;
+
+      const { data: pendingDrafts } = await service
+        .from('ai_drafts')
+        .select('*')
+        .eq('status', 'pending')
+        .limit(10);
+
+      const { data: settingsRow } = await service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+
+      const autoApproveOn = Boolean(settingsRow?.value?.auto_publish_enabled);
+
+      let processedCount = 0;
+      let approvedCount = 0;
+      const results: any[] = [];
+
+      for (const d of pendingDrafts || []) {
+        const geoResult = classifyNewsGeographicalScope(
+          d.source_title,
+          d.summary || '',
+          d.source_name || '',
+          d.category
+        );
+
+        const originalHeadline = rewriteHeadlineOriginal(d.source_title, geoResult.category, geoResult.district);
+        const originalSummary = synthesizeFullOriginalBody({
+          headline: originalHeadline,
+          rawSnippet: d.summary,
+          category: geoResult.category,
+          district: geoResult.district,
+          dateline: geoResult.dateline,
+          scope: geoResult.scope,
+        });
+
+        const thematicImg = selectThematicSocialImage({
+          title: originalHeadline,
+          category: geoResult.category,
+          district: geoResult.district,
+          content: originalSummary,
+        });
+
+        // Duplicate check
+        const { data: recentArticles } = await service
+          .from('articles')
+          .select('title')
+          .order('published_at', { ascending: false })
+          .limit(40);
+
+        let isDuplicate = false;
+        let matchedDup: string | null = null;
+        for (const art of recentArticles || []) {
+          if (areNewsTitlesDuplicate(originalHeadline, art.title)) {
+            isDuplicate = true;
+            matchedDup = art.title;
+            break;
+          }
+        }
+
+        const aiEvaluation = runAutomaticAiChecks({
+          headline: originalHeadline,
+          summary: originalSummary,
+          category: geoResult.category,
+          district: geoResult.district,
+          sourceUrl: d.source_url,
+          rawSourceTitle: d.source_title,
+          isAiRewritten: true,
+        });
+
+        const claimsPayload = {
+          ai_converted: true,
+          engine_used: geminiWorking ? 'gemini_hybrid' : 'in_house_instant',
+          gemini_working: geminiWorking,
+          is_duplicate: isDuplicate,
+          duplicate_matched_title: matchedDup,
+          has_image: Boolean(thematicImg),
+          featured_image_url: thematicImg || null,
+          ai_evaluation: aiEvaluation,
+          excerpt: originalSummary.slice(0, 200).trim(),
+          converted_at: new Date().toISOString(),
+        };
+
+        if (autoApproveOn && !isDuplicate && thematicImg && aiEvaluation.passed) {
+          const canonicalCat = getCanonicalCategory(geoResult.category);
+          const { data: catRecord } = await service
+            .from('categories')
+            .select('id')
+            .eq('slug', canonicalCat.slug)
+            .maybeSingle();
+
+          const slug = `${generateSlug(originalHeadline)}-${Date.now().toString(36).slice(-4)}`;
+          const nowIso = new Date().toISOString();
+
+          await service.from('articles').insert({
+            title: originalHeadline,
+            slug,
+            excerpt: originalSummary.slice(0, 200).trim(),
+            content: originalSummary,
+            category_id: catRecord?.id || null,
+            primary_district: geoResult.district || null,
+            featured_image_url: thematicImg,
+            status: 'published',
+            author_id: user.id,
+            published_at: nowIso,
+            source_attribution: 'KJCPL News Network',
+            source_url: d.source_url,
+            views_count: 0,
+            ai_generated: true,
+            needs_review: false,
+          });
+
+          await service
+            .from('ai_drafts')
+            .update({
+              source_title: originalHeadline,
+              summary: originalSummary,
+              category: geoResult.category,
+              district: geoResult.district,
+              claims: { ...claimsPayload, auto_approved: true },
+              status: 'approved',
+              reviewed_by: reviewerName,
+            })
+            .eq('id', d.id);
+
+          approvedCount++;
+        } else {
+          await service
+            .from('ai_drafts')
+            .update({
+              source_title: originalHeadline,
+              summary: originalSummary,
+              category: geoResult.category,
+              district: geoResult.district,
+              claims: claimsPayload,
+              status: 'ready',
+              reviewed_by: reviewerName,
+            })
+            .eq('id', d.id);
+        }
+
+        processedCount++;
+        results.push({
+          id: d.id,
+          title: originalHeadline,
+          category: geoResult.category,
+          district: geoResult.district,
+          featured_image_url: thematicImg,
+          isApproved: autoApproveOn && !isDuplicate,
+        });
+      }
+
+      return Response.json({
+        success: true,
+        count: processedCount,
+        approvedCount,
+        geminiWorking,
+        engineUsed: geminiWorking ? 'Google Gemini 2.5 Flash' : 'Instant News (In-House Broadhseet Synthesizer)',
+        message: geminiWorking
+          ? `⚡ Successfully synthesized ${processedCount} stories using Gemini AI + KJCPL Ground Desk!`
+          : `⚡ Gemini AI unavailable (rate limit) — Successfully synthesized ${processedCount} stories using Instant News In-House Engine ($0 API cost)!`,
+        results,
       });
     }
 

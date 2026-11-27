@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
   const colorParam = searchParams.get('color') || searchParams.get('theme');
   const website = searchParams.get('website') || searchParams.get('domain');
   const logo = searchParams.get('logo');
+  const excerpt = searchParams.get('excerpt');
+  const content = searchParams.get('content');
   const isRandom =
     searchParams.get('random') === 'true' ||
     searchParams.get('random') === '1' ||
@@ -26,6 +28,8 @@ export async function GET(request: NextRequest) {
     district,
     imageUrl,
     date,
+    excerpt,
+    content,
     templateType: typeParam || 'auto',
     colorTheme: isRandom ? 'random' : colorParam,
     websiteDomain: website,

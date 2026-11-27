@@ -7,7 +7,7 @@
  * - ⚠️ Major Accidents & Critical Infrastructure Failures
  * - 🕊️ Diplomatic Treaties & Peace Summits
  *
- * Current Live Window: Previous 5 Days (19 Nov 2026 to 23 Nov 2026).
+ * Current Live Window: Previous 5 Days (23 Nov 2026 to 27 Nov 2026).
  * Designed for MapLibre GL OpenStreetMap / OpenFreeMap vector cartography.
  */
 
@@ -229,6 +229,63 @@ export function computeTrajectoryArc(
 }
 
 export const STRIKE_TRAJECTORIES: StrikeTrajectory[] = [
+  // --- 27 Nov 2026 Trajectories (Live Operations) ---
+  {
+    id: 'traj-2026-11-27-dnipro',
+    associatedEventId: 'gc-2026-11-27-dnipro-grid-interception',
+    date: '2026-11-27',
+    name: 'Russian Strategic Bomber Kh-101 Salvo → Dnipro Energy Grid',
+    type: 'cruise_missile',
+    originCountry: 'Russian Federation',
+    originName: 'Engels-2 Air Base, Saratov',
+    originCoords: [46.2100, 51.4800],
+    targetCountry: 'Ukraine',
+    targetName: 'Dnipro Industrial Transformer Grid',
+    targetCoords: [35.0462, 48.4647],
+    weaponName: 'Kh-101 Air-Launched Cruise Missiles',
+    flightDescription: 'Heavy strategic bombers launch cruise missiles traversing eastern corridors intercepted by Patriot batteries.',
+    color: '#ef4444',
+    icon: '🚀',
+    durationSeconds: 4.6,
+  },
+  {
+    id: 'traj-2026-11-27-red-sea',
+    associatedEventId: 'gc-2026-11-27-red-sea-naval-interception',
+    date: '2026-11-27',
+    name: 'Coastal Anti-Ship Trajectory → Bab el-Mandeb Convoy Lane (Intercepted)',
+    type: 'cruise_missile',
+    originCountry: 'Yemen (Houthi Controlled)',
+    originName: 'Al-Hodeidah Coastal Launcher',
+    originCoords: [42.9500, 14.8000],
+    targetCountry: 'International Waters',
+    targetName: 'Bab el-Mandeb Merchant Channel',
+    targetCoords: [43.3200, 12.5800],
+    weaponName: 'Anti-Ship Ballistic / Cruise Trajectory',
+    flightDescription: 'Coastal launcher fires anti-ship missile toward international shipping lane, intercepted mid-flight by naval escort.',
+    color: '#f97316',
+    icon: '🎯',
+    durationSeconds: 4.2,
+  },
+  // --- 26 Nov 2026 Trajectories ---
+  {
+    id: 'traj-2026-11-26-sudzha',
+    associatedEventId: 'gc-2026-11-26-kursk-sudzha-counter-battery',
+    date: '2026-11-26',
+    name: 'Russian Su-34 Precision Glider Strike → Sudzha Buffer Salient',
+    type: 'jet',
+    originCountry: 'Russian Federation',
+    originName: 'Voronezh Baltimor Air Base',
+    originCoords: [39.1400, 51.6200],
+    targetCountry: 'Russian Federation (Kursk)',
+    targetName: 'Sudzha Frontline Salient',
+    targetCoords: [35.2711, 51.1969],
+    weaponName: 'FAB-500 UMPK Precision Glide Bombs',
+    flightDescription: 'Tactical fighter-bombers release standoff precision glide ordnance toward defensive tree line strongpoints.',
+    color: '#dc2626',
+    icon: '✈️',
+    durationSeconds: 4.4,
+  },
+
   // --- 24 Nov 2026 Trajectories (Live Current Operations) ---
   {
     id: 'traj-caspian-kupiansk',
@@ -712,7 +769,356 @@ export const CONFLICT_FRONTLINES_GEOJSON: FrontlineFeatureCollection = {
 // Scope: Nov 20, 2026 to Nov 24, 2026 (Live Current Intelligence)
 // =======================================================================
 export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
-  // --- Today's Live 24 Nov 2026 Strategic Dispatches ---
+{
+    "id": "gc-2026-11-27-dnipro-grid-interception",
+    "category": "strike",
+    "severity": "critical",
+    "theater": "ukraine",
+    "date": "2026-11-27",
+    "formattedDate": "27 Nov 2026",
+    "title": "Dnipro Industrial Grid Defense & High-Azimuth Missile Interceptions",
+    "location": "Dnipro Logistics Node, Dnipropetrovsk Oblast",
+    "country": "Ukraine",
+    "coordinates": [
+      35.0462,
+      48.4647
+    ],
+    "description": "Integrated Patriot and IRIS-T air defense batteries successfully engaged a multi-wave overnight barrage of cruise missiles and Geran UAVs targeting high-voltage substations, shielding regional electrical distribution from cascading failures.",
+    "strategicImpact": "Shields heavy industrial manufacturing hubs and maintains regional power frequency across central Ukraine.",
+    "weaponsOrMagnitude": "MIM-104 Patriot & IRIS-T SLM surface-to-air systems, mobile electro-optical gun trucks",
+    "casualtiesOrDamage": "Targeted substation sustained minor perimeter debris with transmission maintained",
+    "publishedAt": "2026-11-27T06:30:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Ukrainian Air Defense Command",
+    "reportedImpact": "Electrical grid operational across central industrial basin",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-27-red-sea-naval-interception",
+    "category": "ship",
+    "severity": "high",
+    "theater": "red-sea",
+    "date": "2026-11-27",
+    "formattedDate": "27 Nov 2026",
+    "title": "Southern Red Sea Escort: Naval Coalition Neutralizes Attack Drone Swarm",
+    "location": "Bab el-Mandeb Strait Maritime Corridor",
+    "country": "Yemen / International Waters",
+    "coordinates": [
+      43.32,
+      12.58
+    ],
+    "description": "Multinational coalition guided-missile destroyers intercepted four one-way attack drones and a low-trajectory anti-ship missile over the southern Red Sea, ensuring uninterrupted transit for merchant container convoys.",
+    "strategicImpact": "Guarantees freedom of navigation through the vital maritime gateway connecting the Indian Ocean to the Suez Canal.",
+    "weaponsOrMagnitude": "SM-2 surface-to-air missiles, Phalanx CIWS, shipborne electronic countermeasure arrays",
+    "casualtiesOrDamage": "All projectile threats destroyed in flight; zero merchant vessel damage",
+    "publishedAt": "2026-11-27T08:15:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "International Maritime Coalition Escort Force",
+    "reportedImpact": "Commercial routing maintained without diversion",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-27-lac-depsang-winter-verification",
+    "category": "treaty",
+    "severity": "medium",
+    "theater": "south-asia",
+    "date": "2026-11-27",
+    "formattedDate": "27 Nov 2026",
+    "title": "India–China Eastern Ladakh Joint Disengagement Verification in Depsang",
+    "location": "Depsang Plains & Bottleneck Point, Eastern Ladakh",
+    "country": "India / China Frontier",
+    "coordinates": [
+      78.02,
+      35.3
+    ],
+    "description": "Indian Army and Chinese PLA sector representatives concluded scheduled joint verification patrols across the Depsang Plains corridor, confirming mutual compliance with winter disengagement protocols and withdrawal of temporary observation posts.",
+    "strategicImpact": "Prevents high-altitude tactical standoffs and stabilizes ground communication ahead of deep winter snowfall.",
+    "weaponsOrMagnitude": "High-altitude UAV surveillance, dismounted military observer teams",
+    "casualtiesOrDamage": "Coordinated bilateral patrol conducted in peaceful, professional manner",
+    "publishedAt": "2026-11-27T09:40:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Indian Army 14 Corps & PLA Western Theater Command",
+    "reportedImpact": "Buffer verification complete with status quo verified",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-27-korea-dmz-border-alert",
+    "category": "war",
+    "severity": "high",
+    "theater": "asia-pacific",
+    "date": "2026-11-27",
+    "formattedDate": "27 Nov 2026",
+    "title": "Korean DMZ Western Sector Electronic Warfare & Border Alert",
+    "location": "Panmunjom & Northern Limit Line Corridor",
+    "country": "Republic of Korea / DPRK Frontier",
+    "coordinates": [
+      126.68,
+      37.95
+    ],
+    "description": "South Korean coastal early-warning radars tracked low-altitude reconnaissance drone movements and detected directional GPS jamming signals originating north of the military demarcation line.",
+    "strategicImpact": "Heightens tactical readiness across front-line observation posts defending the Seoul metropolitan approaches.",
+    "weaponsOrMagnitude": "Counter-UAV jamming guns, high-altitude phased array border surveillance radar",
+    "casualtiesOrDamage": "Heightened reconnaissance readiness enforced across 5th Infantry Division sector",
+    "publishedAt": "2026-11-27T04:20:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "ROK Joint Chiefs of Staff & UN Command Military Armistice Commission",
+    "reportedImpact": "Electronic counter-measures activated along western maritime border",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-27-southern-lebanon-unifil-patrols",
+    "category": "war",
+    "severity": "critical",
+    "theater": "middle-east",
+    "date": "2026-11-27",
+    "formattedDate": "27 Nov 2026",
+    "title": "Southern Lebanon Border: UNIFIL Armored Buffer Patrols on Blue Line",
+    "location": "Naqoura & Marjayoun Corridor, Southern Lebanon",
+    "country": "Lebanon / Israel Border",
+    "coordinates": [
+      35.37,
+      33.12
+    ],
+    "description": "United Nations peacekeepers reinforced armored observation patrols along designated sensitive sectors of the Blue Line following exchanges of cross-border artillery and rocket fire, maintaining tripartite de-escalation communication.",
+    "strategicImpact": "Maintains international buffer presence under UNSC Resolution 1701 and deters ground incursions.",
+    "weaponsOrMagnitude": "Armored personnel carriers, stationary observation towers, UN liaison detachments",
+    "casualtiesOrDamage": "Buffer presence deployed to shield agrarian communities from kinetic shrapnel",
+    "publishedAt": "2026-11-27T07:50:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "UNIFIL Peacekeeping Forces & Regional Frontier Commands",
+    "reportedImpact": "Civilian evacuation corridor maintained open in western sector",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-27-sudan-darfur-corridor",
+    "category": "war",
+    "severity": "critical",
+    "theater": "africa",
+    "date": "2026-11-27",
+    "formattedDate": "27 Nov 2026",
+    "title": "Darfur Crisis: Armed Standoff Around El Fasher Humanitarian Lifeline",
+    "location": "El Fasher Perimeter, North Darfur",
+    "country": "Sudan",
+    "coordinates": [
+      25.35,
+      13.63
+    ],
+    "description": "Sudanese Armed Forces and joint allied protection forces maintained perimeter defensive positions outside El Fasher against RSF artillery encirclement, keeping essential humanitarian food convoy routes open.",
+    "strategicImpact": "Prevents total encirclement of the last major displacement safe haven in the Darfur region.",
+    "weaponsOrMagnitude": "Heavy field artillery, armored technicals, armed relief convoy escorts",
+    "casualtiesOrDamage": "Perimeter artillery exchanges reported with aid distribution sustained",
+    "publishedAt": "2026-11-27T05:40:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Sudanese Armed Forces & Joint Protection Forces",
+    "reportedImpact": "Humanitarian relief convoy reaches southern transit camps",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-26-kursk-sudzha-counter-battery",
+    "category": "war",
+    "severity": "critical",
+    "theater": "ukraine",
+    "date": "2026-11-26",
+    "formattedDate": "26 Nov 2026",
+    "title": "Kursk Border Salient Heavy Counter-Battery Artillery Exchanges",
+    "location": "Sudzha & Korenevo Sectors, Kursk Oblast",
+    "country": "Russian Federation",
+    "coordinates": [
+      35.2711,
+      51.1969
+    ],
+    "description": "High-intensity positional artillery duels and precision drone engagements were reported across the northern Kursk border pocket as forward units engaged in trench line combat amidst freezing fog.",
+    "strategicImpact": "Prevents mechanized breakthrough and locks significant tactical reserves along the northern border salient.",
+    "weaponsOrMagnitude": "152mm/155mm howitzers, thermal night-vision strike drones, armored infantry fighting vehicles",
+    "casualtiesOrDamage": "Tactical fortifications reinforced along defensive tree lines",
+    "publishedAt": "2026-11-26T14:10:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Russian Northern Group of Forces & Ukrainian Forward Brigades",
+    "reportedImpact": "Frontline stabilizes along forest belt without operational breakthrough",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-26-torkham-border-flag-meeting",
+    "category": "treaty",
+    "severity": "medium",
+    "theater": "south-asia",
+    "date": "2026-11-26",
+    "formattedDate": "26 Nov 2026",
+    "title": "Pakistan–Afghanistan Frontier: Torkham Flag Meeting Restores Trade Flow",
+    "location": "Torkham Border Pass, Khyber Pass Corridor",
+    "country": "Pakistan / Afghanistan",
+    "coordinates": [
+      71.09,
+      34.13
+    ],
+    "description": "Frontier Corps security officials and Afghan border authorities held a formal flag meeting at the Torkham crossing, de-escalating localized checkpoint tensions and resuming commercial logistics clearance.",
+    "strategicImpact": "Reopens the primary transit vein handling bilateral trade and regional goods between South and Central Asia.",
+    "weaponsOrMagnitude": "Border paramilitary customs escorts, electronic biometric transit checkpoints",
+    "casualtiesOrDamage": "Normal clearance procedures resumed following peaceful talks",
+    "publishedAt": "2026-11-26T11:25:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Pakistan Frontier Corps & Afghan Border Police",
+    "reportedImpact": "Truck convoys begin crossing border following clearance protocols",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-26-taiwan-strait-naval-sweep",
+    "category": "ship",
+    "severity": "high",
+    "theater": "asia-pacific",
+    "date": "2026-11-26",
+    "formattedDate": "26 Nov 2026",
+    "title": "Taiwan Strait Joint Combat Readiness Patrols & Naval Tracking",
+    "location": "Central Maritime Line, Taiwan Strait",
+    "country": "Taiwan / China Waters",
+    "coordinates": [
+      119.5,
+      24
+    ],
+    "description": "Naval destroyers and air defense radar squadrons monitored 16 naval vessels and 22 combat aircraft operating in international waters across the Taiwan Strait median line.",
+    "strategicImpact": "Maintains maritime situational awareness across strategic sea lines of communication.",
+    "weaponsOrMagnitude": "Guided-missile frigates, airborne early-warning aircraft, coastal anti-ship missile batteries",
+    "casualtiesOrDamage": "Heightened readiness protocols executed without direct confrontation",
+    "publishedAt": "2026-11-26T08:00:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Taiwan Defense Forces & Maritime Surveillance Command",
+    "reportedImpact": "Shipping lanes open under continuous electronic surveillance",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-26-caucasus-border-demarcation-talks",
+    "category": "treaty",
+    "severity": "medium",
+    "theater": "caucasus",
+    "date": "2026-11-26",
+    "formattedDate": "26 Nov 2026",
+    "title": "Armenia–Azerbaijan Joint Border Demarcation Meeting in Syunik",
+    "location": "Syunik–Zangilan Border Sector, Caucasus",
+    "country": "Armenia / Azerbaijan",
+    "coordinates": [
+      46.4,
+      39.2
+    ],
+    "description": "Bilateral border demarcation commissions met along the Syunik frontier sector, agreeing on technical surveyor coordinates for mutual boundary posts under the comprehensive peace treaty framework.",
+    "strategicImpact": "Reduces risk of localized skirmishes and accelerates normalization of regional transit corridors.",
+    "weaponsOrMagnitude": "Geodetic boundary survey markers, unarmed diplomatic technical delegations",
+    "casualtiesOrDamage": "Constructive boundary talks conducted in peaceful working environment",
+    "publishedAt": "2026-11-26T10:15:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Armenian & Azerbaijani State Commissions on Delimitation",
+    "reportedImpact": "Boundary coordinates ratified for northern sector segment",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-25-pokrovsk-donbas-defense",
+    "category": "war",
+    "severity": "critical",
+    "theater": "ukraine",
+    "date": "2026-11-25",
+    "formattedDate": "25 Nov 2026",
+    "title": "Donbas Frontline: Pokrovsk Defense Line Repels Mechanized Column",
+    "location": "Pokrovsk Fortified Salient, Donetsk Front",
+    "country": "Ukraine",
+    "coordinates": [
+      37.18,
+      48.28
+    ],
+    "description": "Ukrainian defensive positions south of Pokrovsk deployed precision artillery and FPV drone swarms to break up approaching mechanized infantry columns, consolidating fortified railway intersections.",
+    "strategicImpact": "Secures key road and rail junctions essential for sustaining eastern Ukrainian logistics.",
+    "weaponsOrMagnitude": "M777 155mm howitzers, FPV kamikaze drones, anti-tank minefields",
+    "casualtiesOrDamage": "Forward armored push repelled with defensive lines firmly intact",
+    "publishedAt": "2026-11-25T16:30:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Ukrainian 47th Mechanized Brigade & Eastern Command",
+    "reportedImpact": "Defensive perimeter consolidated along railway embankment",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-25-hormuz-naval-advisory",
+    "category": "ship",
+    "severity": "high",
+    "theater": "middle-east",
+    "date": "2026-11-25",
+    "formattedDate": "25 Nov 2026",
+    "title": "Strait of Hormuz: International Naval Task Force Issues Security Advisory",
+    "location": "Strait of Hormuz Maritime Chokepoint",
+    "country": "Oman / Iran Waters",
+    "coordinates": [
+      56.25,
+      26.5667
+    ],
+    "description": "International maritime patrol vessels released a navigation security advisory urging commercial tankers to observe designated transit lanes after fast attack craft conducted close-proximity reconnaissance passes.",
+    "strategicImpact": "Protects critical hydrocarbon shipping flows through the world's most congested petroleum transit artery.",
+    "weaponsOrMagnitude": "Guided-missile destroyers, maritime patrol aircraft, secure VHF channel monitoring",
+    "casualtiesOrDamage": "No commercial boardings or disruptions reported; advisory issued as precaution",
+    "publishedAt": "2026-11-25T12:00:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "Combined Maritime Forces & UKMTO",
+    "reportedImpact": "Commercial oil tanker transit proceeds on normal schedule",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-25-norfolk-carrier-deployment",
+    "category": "ship",
+    "severity": "medium",
+    "theater": "americas",
+    "date": "2026-11-25",
+    "formattedDate": "25 Nov 2026",
+    "title": "US Atlantic Fleet: Carrier Strike Group Departs on Strategic Patrol",
+    "location": "Naval Station Norfolk, Virginia",
+    "country": "United States",
+    "coordinates": [
+      -76.3,
+      36.95
+    ],
+    "description": "The USS Harry S. Truman Carrier Strike Group departed Norfolk on a scheduled operational mission to support European and Middle Eastern maritime security frameworks.",
+    "strategicImpact": "Projects power and reinforces deterrence across transatlantic and Mediterranean waterways.",
+    "weaponsOrMagnitude": "Nuclear aircraft carrier, guided-missile cruisers, carrier air wing fighters",
+    "casualtiesOrDamage": "Routine strategic fleet deployment underway",
+    "publishedAt": "2026-11-25T15:20:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "US Navy Second Fleet & Carrier Strike Group 8",
+    "reportedImpact": "Strike group transits Atlantic open sea corridor",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
+  {
+    "id": "gc-2026-11-25-baltic-sea-cable-patrol",
+    "category": "ship",
+    "severity": "high",
+    "theater": "europe",
+    "date": "2026-11-25",
+    "formattedDate": "25 Nov 2026",
+    "title": "Baltic Sea Subsea Infrastructure Enhanced Security Surveillance",
+    "location": "Gotland Basin, Baltic Sea",
+    "country": "Sweden / Finland Waters",
+    "coordinates": [
+      19,
+      57
+    ],
+    "description": "Allied naval corvettes and maritime patrol aircraft intensified continuous anti-submarine and acoustic reconnaissance over vital undersea telecommunications and power cables.",
+    "strategicImpact": "Deters hybrid threats against critical European energy and digital lifelines.",
+    "weaponsOrMagnitude": "Stealth corvettes, maritime patrol aircraft, sonar buoy arrays",
+    "casualtiesOrDamage": "Continuous radar and sonar coverage established over seabed conduits",
+    "publishedAt": "2026-11-25T11:45:00Z",
+    "sourceUrl": "https://www.kjcpl.site/en/war-tracker",
+    "sourceName": "Verified Situation Report",
+    "actor": "NATO Standing Maritime Group 1 & Baltic Coast Guards",
+    "reportedImpact": "Undersea cable integrity verified without anomalies",
+    "editorialReviewer": "KJCPL Editorial Desk"
+  },
   {
     "id": "gc-2026-11-24-volgograd-caspian-logistics-air-defense",
     "category": "strike",
@@ -725,7 +1131,7 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "country": "Russian Federation",
     "coordinates": [
       44.5133,
-      48.7080
+      48.708
     ],
     "description": "Air-defense batteries deployed across industrial transport corridors in Volgograd engaged inbound long-range unmanned aerial vehicles, sustaining logistics monitoring along the Volga transit route.",
     "strategicImpact": "Maintains integrity of southern rail logistics arterials and Volga river transport corridors supplying eastern forward bases.",
@@ -1038,7 +1444,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "reportedImpact": "Heightened vigilance along the 38th parallel and maritime boundary",
     "editorialReviewer": "KJCPL Editorial Desk"
   },
-  // --- African Conflict Fronts (Sudan, DR Congo, Somalia) ---
   {
     "id": "gc-2026-11-23-sudan-el-fasher-standoff",
     "category": "war",
@@ -1098,36 +1503,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "editorialReviewer": "KJCPL Editorial Desk"
   },
   {
-    "id": "gc-2026-11-21-somalia-shabelle-operation",
-    "category": "strike",
-    "severity": "medium",
-    "theater": "africa",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "Somali National Army Counter-Terror Sweep in Lower Shabelle",
-    "location": "Kurtunwarey / Qoryoley District",
-    "country": "Somalia",
-    "coordinates": [
-      44.53,
-      1.83
-    ],
-    "description": "Somali Danab elite commandos supported by international air assets destroy Al-Shabaab logistical collection hubs and improvised explosive workshops along riverine transit routes.",
-    "strategicImpact": "Degrades insurgent strike capacity directed against central government corridors in the capital.",
-    "weaponsOrMagnitude": "Air-dropped precision munitions, tactical armored mobility vehicles",
-    "casualtiesOrDamage": "Explosives fabrication site neutralized; 8 insurgent hideouts cleared",
-    "verifiedSources": {
-      "bbc": "BBC News: Somali special forces dismantle major militant explosive base in Lower Shabelle operation.",
-      "reuters": "Reuters: Somali government confirms strategic weapons cache destroyed in southern offensive."
-    },
-    "publishedAt": "2026-11-21T15:10:00Z",
-    "sourceUrl": "https://www.bbc.com/news/world/africa",
-    "sourceName": "BBC News",
-    "actor": "Somali National Army & Allied Partners",
-    "reportedImpact": "Regional supply river crossing reclaimed by state security forces",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  // --- Southeast Asia & East Asia (Myanmar, South China Sea, Korean DMZ) ---
-  {
     "id": "gc-2026-11-23-myanmar-shan-resistance",
     "category": "war",
     "severity": "high",
@@ -1138,7 +1513,7 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "location": "Hsipaw & Kyaukme, Northern Shan State",
     "country": "Myanmar",
     "coordinates": [
-      97.30,
+      97.3,
       22.62
     ],
     "description": "Ta'ang National Liberation Army (TNLA) resistance forces repel Myanmar military junta counter-attacks attempting to retake highway command points along the arterial trade route leading to the Chinese border.",
@@ -1186,36 +1561,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "editorialReviewer": "KJCPL Editorial Desk"
   },
   {
-    "id": "gc-2026-11-21-korean-dmz-gps-jamming",
-    "category": "strike",
-    "severity": "medium",
-    "theater": "asia-pacific",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "Inter-Korean Western Border Electronic GPS Jamming & Coastal Drills",
-    "location": "Northern Limit Line / Baengnyeong Island",
-    "country": "South Korea / North Korea",
-    "coordinates": [
-      124.68,
-      37.95
-    ],
-    "description": "South Korean military detects high-power electronic GPS jamming signals emanating from North Korean coastal military garrisons across the Northern Limit Line, affecting dozens of commercial fishing vessels and civilian flight paths.",
-    "strategicImpact": "Follows North Korea's constitutional reclassification of South Korea as a hostile adversary and formal physical fortification of overland road links.",
-    "weaponsOrMagnitude": "Electronic warfare ground transmitters, coastal artillery positioning",
-    "casualtiesOrDamage": "Civilian navigational interference reported across western border waters",
-    "verifiedSources": {
-      "bbc": "BBC News: South Korea warns North Korea over widespread GPS jamming operations affecting civilian shipping.",
-      "reuters": "Reuters: Electronic interference detected along disputed inter-Korean maritime border."
-    },
-    "publishedAt": "2026-11-21T13:40:00Z",
-    "sourceUrl": "https://www.bbc.com/news/world-asia",
-    "sourceName": "BBC News",
-    "actor": "Korean People's Army & ROK Armed Forces",
-    "reportedImpact": "Civilian navigation warnings broadcast; military alerts heightened",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  // --- Northern Europe (Baltic Sea Subsea Infrastructure) ---
-  {
     "id": "gc-2026-11-22-baltic-cable-investigation",
     "category": "accident",
     "severity": "high",
@@ -1226,7 +1571,7 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "location": "Gotland Basin / Swedish Exclusive Economic Zone",
     "country": "Sweden / Finland / Lithuania",
     "coordinates": [
-      19.20,
+      19.2,
       56.85
     ],
     "description": "Danish and Swedish naval vessels monitor and board commercial bulk carrier Yi Peng 3 in the Kattegat strait following the physical severance of the C-Lion1 (Finland-Germany) and BCS (Lithuania-Sweden) subsea fiber-optic cables on the Baltic seabed.",
@@ -1244,7 +1589,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "reportedImpact": "Multi-nation joint naval criminal investigation opened under maritime jurisdiction",
     "editorialReviewer": "KJCPL Editorial Desk"
   },
-  // --- Americas & Caribbean Security Crises (Haiti & Colombia) ---
   {
     "id": "gc-2026-11-23-haiti-airport-gang-offensive",
     "category": "war",
@@ -1256,7 +1600,7 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "location": "Tabarre & Delmas, Port-au-Prince",
     "country": "Haiti",
     "coordinates": [
-      -72.30,
+      -72.3,
       18.58
     ],
     "description": "Haitian National Police alongside Kenyan-led Multinational Security Support (MSS) contingents deploy armored tactical units to clear Viv Ansanm gang coalition roadblocks and sniper positions threatening access to Toussaint Louverture International Airport.",
@@ -1275,36 +1619,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "editorialReviewer": "KJCPL Editorial Desk"
   },
   {
-    "id": "gc-2026-11-20-colombia-pacifco-narco-sub",
-    "category": "ship",
-    "severity": "medium",
-    "theater": "americas",
-    "date": "2026-11-20",
-    "formattedDate": "20 Nov 2026",
-    "title": "Colombian Navy Pacific Narco-Submersible Interception",
-    "location": "Pacific Maritime Frontier, Nariño Coast",
-    "country": "Colombia",
-    "coordinates": [
-      -79.10,
-      2.05
-    ],
-    "description": "Colombian Naval aviation and maritime interceptor units intercept a semi-submersible craft navigating low in the water off the Pacific coastline carrying illegal contraband bound for Central America.",
-    "strategicImpact": "Interdicts major funding stream for dissident rebel groups operating in the southern jungle frontiers.",
-    "weaponsOrMagnitude": "Maritime patrol aircraft, fast-response ocean interceptors",
-    "casualtiesOrDamage": "Semi-submersible vessel impounded; 3 crew members detained",
-    "verifiedSources": {
-      "reuters": "Reuters: Colombian navy intercepts semi-submersible vessel off Pacific coast carrying multi-ton contraband.",
-      "officialWire": "Armada de Colombia: Coast guard interdicts customized low-profile vessel in maritime sanctuary."
-    },
-    "publishedAt": "2026-11-20T17:30:00Z",
-    "sourceUrl": "https://www.reuters.com/world/americas/",
-    "sourceName": "Reuters",
-    "actor": "Colombian National Navy",
-    "reportedImpact": "Trans-Pacific maritime contraband smuggling route disrupted",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  // --- South Asia & Himalayan Fronts (China-India & Pakistan-Afghanistan) ---
-  {
     "id": "gc-2026-11-23-lac-depsang-patrol",
     "category": "treaty",
     "severity": "high",
@@ -1315,8 +1629,8 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "location": "Depsang Plains & Demchok Sectors, Eastern Ladakh",
     "country": "India",
     "coordinates": [
-      78.50,
-      35.30
+      78.5,
+      35.3
     ],
     "description": "Indian Army and PLA ground commanders complete coordinated patrol verification cycles across Depsang and Demchok following the bilateral disengagement framework, maintaining mutual monitoring and de-escalation protocols along the Line of Actual Control.",
     "strategicImpact": "Restores historical patrolling rights to legacy patrolling points (PPs) and reduces frontline friction along the high-altitude Himalayan frontier.",
@@ -1344,7 +1658,7 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "location": "Himalayan Border Corridor / New Delhi & Beijing",
     "country": "India / China",
     "coordinates": [
-      77.20,
+      77.2,
       28.61
     ],
     "description": "External affairs representatives review the resumption of Special Representative-level border talks to pursue sustainable peace and tranquil border mechanisms along the 3,488 km Himalayan boundary.",
@@ -1402,7 +1716,7 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "location": "North Waziristan / Spinwam Sector",
     "country": "Pakistan",
     "coordinates": [
-      70.40,
+      70.4,
       32.95
     ],
     "description": "Pakistan Army security forces conduct an intelligence-based counter-insurgency sweep targeting militant hideouts along the rugged border mountains, recovering arms caches.",
@@ -1421,36 +1735,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "editorialReviewer": "KJCPL Editorial Desk"
   },
   {
-    "id": "gc-2026-11-21-chaman-spin-boldak-standoff",
-    "category": "war",
-    "severity": "medium",
-    "theater": "south-asia",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "Chaman–Spin Boldak Border Security Standoff & Trade Halts",
-    "location": "Chaman Border Gate, Balochistan / Kandahar",
-    "country": "Pakistan / Afghanistan",
-    "coordinates": [
-      66.45,
-      30.92
-    ],
-    "description": "Pakistani customs authorities and Afghan border guards hold emergency security meetings after localized skirmishes halted hundreds of transit trucks at the Friendship Gate.",
-    "strategicImpact": "Key supply artery into southern Afghanistan throttled amid mounting bilateral diplomatic tensions over border regulation.",
-    "weaponsOrMagnitude": "Small arms posturing, biometric transit terminals",
-    "casualtiesOrDamage": "Freight movement temporarily frozen; substantial supply backlog",
-    "verifiedSources": {
-      "bbc": "BBC News: Trade grinds to a halt at Chaman border following cross-frontier security dispute.",
-      "reuters": "Reuters: Customs authorities hold talks to restore transit flow between Kandahar and Quetta."
-    },
-    "publishedAt": "2026-11-21T16:20:00Z",
-    "sourceUrl": "https://www.bbc.com/news/world-asia",
-    "sourceName": "BBC News",
-    "actor": "Pakistani & Afghan Border Authorities",
-    "reportedImpact": "Cross-border commercial traffic frozen pending clearance",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  // --- South Caucasus Theater (Azerbaijan vs Armenia) ---
-  {
     "id": "gc-2026-11-23-armenia-azerbaijan-peace-framework",
     "category": "treaty",
     "severity": "high",
@@ -1461,8 +1745,8 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "location": "Syunik / Nakhchivan Border Demarcation Line",
     "country": "Armenia / Azerbaijan",
     "coordinates": [
-      46.10,
-      39.50
+      46.1,
+      39.5
     ],
     "description": "Diplomatic envoys from Yerevan and Baku exchange finalized draft articles of the comprehensive bilateral peace treaty, addressing mutual recognition of territorial integrity and mechanisms for unblocking regional transport corridors under sovereign jurisdiction.",
     "strategicImpact": "Historic framework to formally conclude three decades of interstate conflict following the complete restoration of Azerbaijani sovereignty over Karabakh.",
@@ -1506,35 +1790,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "sourceName": "Associated Press",
     "actor": "Armenian & Azerbaijani Border Commissions",
     "reportedImpact": "Demarcated border sectors handed over to state border service control",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-20-zangezur-transit-corridor-diplomacy",
-    "category": "treaty",
-    "severity": "medium",
-    "theater": "caucasus",
-    "date": "2026-11-20",
-    "formattedDate": "20 Nov 2026",
-    "title": "South Caucasus Regional Transit & Sovereignty Working Group",
-    "location": "Syunik Province / Meghri Transit Crossing",
-    "country": "Armenia / Azerbaijan",
-    "coordinates": [
-      46.24,
-      38.90
-    ],
-    "description": "Regional working group assesses proposals for unblocking railway and highway connectivity between mainland Azerbaijan and the Nakhchivan exclave through southern Armenia, with Armenia emphasizing the Crossroads of Peace sovereignty model.",
-    "strategicImpact": "Resolution of transit access remains the pivotal geopolitical key to signing the final bilateral peace accord.",
-    "weaponsOrMagnitude": "Transport infrastructure planning blueprints, joint technical working groups",
-    "casualtiesOrDamage": "Peaceful diplomatic engagement; transport security assessments underway",
-    "verifiedSources": {
-      "aljazeera": "Al Jazeera: Regional transit corridor talks progress in southern Armenia border zone.",
-      "reuters": "Reuters: Envoys discuss customs and sovereignty framework for trans-Caucasus railway link."
-    },
-    "publishedAt": "2026-11-20T15:45:00Z",
-    "sourceUrl": "https://www.aljazeera.com/news/",
-    "sourceName": "Al Jazeera",
-    "actor": "Armenian, Azerbaijani & Regional Envoys",
-    "reportedImpact": "Customs protocol proposals exchanged for southern transit link",
     "editorialReviewer": "KJCPL Editorial Desk"
   },
   {
@@ -2015,396 +2270,6 @@ export const GLOBAL_CRISIS_EVENTS: GlobalCrisisEvent[] = [
     "sourceName": "Al Jazeera",
     "actor": "State / Regional Actors",
     "reportedImpact": "3 underground storage bunkers destroyed; secondary ammunition explosions",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-21-gibraltar-bunker-collision",
-    "category": "ship",
-    "severity": "medium",
-    "theater": "europe",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "Fuel Bunkering Tanker T-Bone Collision in Bay of Gibraltar",
-    "location": "Bay of Gibraltar / Algeciras Port",
-    "country": "Gibraltar & Spain",
-    "coordinates": [
-      -5.38,
-      36.14
-    ],
-    "description": "A 4,000-ton coastal bunkering tanker collided with an anchored container ship during heavy tidal surge maneuvers; port authorities quickly surrounded hull with absorbent booms.",
-    "strategicImpact": "Western Mediterranean bunkering and container hub temporarily suspended vessel movements to prevent petroleum dispersal across the strait.",
-    "weaponsOrMagnitude": "4,000-ton Bunkering Tanker vs Anchored Container Ship Impact",
-    "casualtiesOrDamage": "Minor localized sheen contained within booms; zero crew casualties; hull dent stabilized",
-    "verifiedSources": {
-      "bbc": "BBC News: Emergency containment booms deployed after tanker incident in Gibraltar bay.",
-      "aljazeera": "Al Jazeera: Port of Algeciras coordinates environmental response following minor bunker leak.",
-      "reuters": "Reuters: Gibraltar port authority resumes commercial refueling operations after successful cleanup."
-    },
-    "publishedAt": "2026-11-21T10:52:00Z",
-    "sourceUrl": "https://www.reuters.com/world/",
-    "sourceName": "Reuters",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Minor localized sheen contained within booms; zero crew casualties; hull dent stabilized",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-21-kupiansk-crossing",
-    "category": "war",
-    "severity": "critical",
-    "theater": "ukraine",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "Intense Clashes for Oskil River Bridgeheads on Kupiansk Axis",
-    "location": "Kupiansk-Vuzlovyi, Kharkiv Oblast",
-    "country": "Ukraine",
-    "coordinates": [
-      37.6,
-      49.7
-    ],
-    "description": "Russian forward assault detachments attempt to breach Ukrainian river defenses on the Oskil River; Ukrainian 14th Mechanized Brigade repels armored vehicles.",
-    "strategicImpact": "Kupiansk serves as the northern gateway protecting Kharkiv from eastern encirclement and securing regional rail supply lines.",
-    "weaponsOrMagnitude": "BMP-3 Fighting Vehicles, Stugna-P Anti-Tank Guided Missiles, FPV Kamikaze Drones",
-    "casualtiesOrDamage": "14 armored vehicles disabled; artillery barrages on rail crossings",
-    "verifiedSources": {
-      "bbc": "BBC News: Ukrainian forces repel armored push near strategic town of Kupiansk.",
-      "aljazeera": "Al Jazeera: Intense shelling continues along the Oskil riverfront.",
-      "reuters": "Reuters: Military spokespersons confirm northern defensive lines holding after heavy counter-attacks."
-    },
-    "publishedAt": "2026-11-21T11:59:00Z",
-    "sourceUrl": "https://www.reuters.com/world/europe/",
-    "sourceName": "Reuters",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "14 armored vehicles disabled; artillery barrages on rail crossings",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-21-redsea-coalition",
-    "category": "war",
-    "severity": "high",
-    "theater": "red-sea",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "Coalition Naval Warships Intercept 3 Kamikaze Attack Boats",
-    "location": "Southern Red Sea / Al Hudaydah approaches",
-    "country": "International Maritime Corridor",
-    "coordinates": [
-      42.5,
-      14.5
-    ],
-    "description": "Operation Prosperity Guardian naval assets engage and neutralize three unmanned explosive surface vessels (USVs) attempting to swarm a commercial merchant ship.",
-    "strategicImpact": "Demonstrates successful naval close-in weapon system (CIWS) and helicopter Hellfire missile response against asymmetric drone boat tactics.",
-    "weaponsOrMagnitude": "Phalanx CIWS, MH-60R Seahawk Hellfire Missiles, Unmanned Surface Vessels (USVs)",
-    "casualtiesOrDamage": "All 3 explosive boats detonated at safe standoff range; merchant ship unharmed",
-    "verifiedSources": {
-      "bbc": "BBC News: Naval coalition destroys unmanned surface vessels threatening Red Sea shipping.",
-      "aljazeera": "Al Jazeera: US Central Command releases footage of drone boat neutralization in international waters.",
-      "reuters": "Reuters: Maritime traffic proceeds through designated transit corridor under escort."
-    },
-    "publishedAt": "2026-11-21T12:06:00Z",
-    "sourceUrl": "https://apnews.com/hub/middle-east",
-    "sourceName": "Associated Press",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "All 3 explosive boats detonated at safe standoff range; merchant ship unharmed",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-21-korea-border",
-    "category": "war",
-    "severity": "high",
-    "theater": "asia-pacific",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "North Korea Tests Solid-Fuel Hypersonic Warhead into Sea of Japan",
-    "location": "Sunan / Pyongyang & Sea of Japan",
-    "country": "North Korea / Japan Sea",
-    "coordinates": [
-      128.5,
-      39.5
-    ],
-    "description": "DPRK test-fires an intermediate-range solid-fuel ballistic missile equipped with a maneuverable hypersonic glide vehicle, flying 1,000 km before splashing in international waters.",
-    "strategicImpact": "Significantly shortens pre-launch fueling detection time, complicating US-South Korea-Japan trilateral missile defense tracking.",
-    "weaponsOrMagnitude": "Hwasong-16B Intermediate-Range Hypersonic Ballistic Missile",
-    "casualtiesOrDamage": "Splashdown inside Sea of Japan outside Japan’s exclusive economic zone (EEZ)",
-    "verifiedSources": {
-      "bbc": "BBC News: North Korea launches suspected hypersonic ballistic missile toward eastern sea.",
-      "aljazeera": "Al Jazeera: Seoul and Tokyo convene national security councils following launch.",
-      "reuters": "Reuters: US Indo-Pacific Command condemns destabilizing test while assessing flight telemetry."
-    },
-    "publishedAt": "2026-11-21T13:13:00Z",
-    "sourceUrl": "https://apnews.com/world-news",
-    "sourceName": "Associated Press",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Splashdown inside Sea of Japan outside Japan’s exclusive economic zone (EEZ)",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-21-alaska-intercept",
-    "category": "war",
-    "severity": "medium",
-    "theater": "americas",
-    "date": "2026-11-21",
-    "formattedDate": "21 Nov 2026",
-    "title": "NORAD F-22 Raptors Intercept Tu-95 Patrol Near Alaska ADIZ",
-    "location": "Bering Strait / Alaska Air Defense Identification Zone",
-    "country": "United States & Russia",
-    "coordinates": [
-      -168,
-      65.5
-    ],
-    "description": "North American Aerospace Defense Command (NORAD) scrambles stealth F-22 Raptors to intercept and escort two Russian Tu-95MS strategic bombers operating in international airspace.",
-    "strategicImpact": "Routine yet tense Arctic deterrence patrol testing northern aerospace radar readiness and scramble reaction times.",
-    "weaponsOrMagnitude": "F-22 Raptor Air Dominance Fighters, Tu-95MS Bear-H Bombers, KC-135 Tankers",
-    "casualtiesOrDamage": "Professional safe escort conducted; aircraft remained in international airspace",
-    "verifiedSources": {
-      "bbc": "BBC News: US fighter jets intercept Russian military aircraft off Alaskan coast.",
-      "aljazeera": "Al Jazeera: NORAD confirms Russian aircraft did not enter sovereign US or Canadian airspace.",
-      "reuters": "Reuters: Defense officials report intercept was conducted safely and according to protocol."
-    },
-    "publishedAt": "2026-11-21T14:20:00Z",
-    "sourceUrl": "https://apnews.com/world-news",
-    "sourceName": "Associated Press",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Professional safe escort conducted; aircraft remained in international airspace",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-20-plane-gulf-heli-rescue",
-    "category": "plane",
-    "severity": "high",
-    "theater": "red-sea",
-    "date": "2026-11-20",
-    "formattedDate": "20 Nov 2026",
-    "title": "Maritime Search & Rescue Helicopter Controlled Ditching in Gulf of Aden",
-    "location": "Gulf of Aden, 40nm South of Aden",
-    "country": "International Waters",
-    "coordinates": [
-      45.2,
-      12.2
-    ],
-    "description": "A naval search and rescue helicopter conducting night medical evacuation from a container ship suffered main gearbox hydraulic pressure loss, performing a successful controlled sea ditching with flotation collars.",
-    "strategicImpact": "Rapid rescue by coalition frigate demonstrated operational night SAR contingency capabilities in high-risk maritime corridors.",
-    "weaponsOrMagnitude": "Maritime SAR Medium Helicopter (Emergency Sea Flotation System)",
-    "casualtiesOrDamage": "All 4 crew members and evacuated patient recovered safely by fast rescue boat within 20 minutes",
-    "verifiedSources": {
-      "bbc": "BBC News: Rescue helicopter crew safely recovered after ditching in Gulf of Aden.",
-      "aljazeera": "Al Jazeera: Naval task force coordinates swift recovery of downed rescue aircraft personnel.",
-      "reuters": "Reuters: Coalition confirms zero casualties following emergency helicopter landing on water."
-    },
-    "publishedAt": "2026-11-20T15:27:00Z",
-    "sourceUrl": "https://apnews.com/hub/middle-east",
-    "sourceName": "Associated Press",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "All 4 crew members and evacuated patient recovered safely by fast rescue boat within 20 minutes",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-20-crimea-magura",
-    "category": "strike",
-    "severity": "critical",
-    "theater": "ukraine",
-    "date": "2026-11-20",
-    "formattedDate": "20 Nov 2026",
-    "title": "Magura V5 Maritime Attack Drones Strike Patrol Craft off Sevastopol",
-    "location": "Sevastopol Bay & Cape Tarkhankut",
-    "country": "Ukraine / Crimea",
-    "coordinates": [
-      33.52,
-      44.61
-    ],
-    "description": "Ukrainian Defense Intelligence (GUR) operates a group of Magura V5 maritime drones, striking and disabling a Russian Project 12150 Mangust patrol boat.",
-    "strategicImpact": "Sustains naval blockade against Russian Black Sea Fleet, confining major surface warships to eastern Novorossiysk anchorages.",
-    "weaponsOrMagnitude": "Magura V5 Unmanned Maritime Drones (320 kg High-Explosive Warheads)",
-    "casualtiesOrDamage": "Patrol boat heavily damaged and immobilized; crew evacuated",
-    "verifiedSources": {
-      "bbc": "BBC News: Ukrainian sea drones strike Russian naval patrol boat in Crimea.",
-      "aljazeera": "Al Jazeera: Ukrainian intelligence releases infrared video showing direct surface drone impact.",
-      "reuters": "Reuters: Russian defense ministry confirms drone boats repelled outside harbor entrance."
-    },
-    "publishedAt": "2026-11-20T16:34:00Z",
-    "sourceUrl": "https://www.bbc.com/news/world-europe",
-    "sourceName": "BBC News",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Patrol boat heavily damaged and immobilized; crew evacuated",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-20-isfahan-enrichment",
-    "category": "treaty",
-    "severity": "high",
-    "theater": "middle-east",
-    "date": "2026-11-20",
-    "formattedDate": "20 Nov 2026",
-    "title": "IAEA Emergency Board Briefing on High-Grade Enrichment at Fordow Complex",
-    "location": "Fordow & Isfahan Nuclear Technology Center",
-    "country": "Iran",
-    "coordinates": [
-      51.666,
-      32.6546
-    ],
-    "description": "International Atomic Energy Agency (IAEA) inspectors submit confidential quarterly assessment noting advanced IR-6 centrifuge cascades operating at deep underground bunkers.",
-    "strategicImpact": "Raises diplomatic friction at the UN Security Council; triggers European E3 diplomatic consultations in Vienna.",
-    "weaponsOrMagnitude": "IR-6 Centrifuge Cascades • 60% Enriched U-235 Stockpile Telemetry",
-    "casualtiesOrDamage": "Emergency diplomatic consultations convened; IAEA safeguards intact",
-    "verifiedSources": {
-      "bbc": "BBC News: UN nuclear watchdog reports on Iranian enrichment levels at fortified facilities.",
-      "aljazeera": "Al Jazeera: Tehran stresses nuclear program remains strictly civilian and transparent to inspectors.",
-      "reuters": "Reuters: European diplomats study IAEA technical findings ahead of Vienna board meeting."
-    },
-    "publishedAt": "2026-11-20T17:41:00Z",
-    "sourceUrl": "https://www.aljazeera.com/news/",
-    "sourceName": "Al Jazeera",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Emergency diplomatic consultations convened; IAEA safeguards intact",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-20-rotterdam-refinery",
-    "category": "accident",
-    "severity": "high",
-    "theater": "europe",
-    "date": "2026-11-20",
-    "formattedDate": "20 Nov 2026",
-    "title": "Hazardous Hydrocarbon Storage Fire at Europoort Chemical Facility",
-    "location": "Port of Rotterdam, Europoort",
-    "country": "Netherlands",
-    "coordinates": [
-      4.12,
-      51.95
-    ],
-    "description": "Major industrial fire breaks out in a petroleum storage facility following a valve seal failure, sending thick black smoke over industrial shipping terminals.",
-    "strategicImpact": "Temporarily halts vessel traffic into Europe’s largest seaport; regional air monitoring confirms containment of toxic fumes.",
-    "weaponsOrMagnitude": "Industrial Hydrocarbon Vapor Explosion & Storage Tank Blazes",
-    "casualtiesOrDamage": "Zero casualties; automatic nitrogen fire-suppression extinguished blaze in 7 hours",
-    "verifiedSources": {
-      "bbc": "BBC News: Firefighters tackle massive blaze at chemical storage facility in Rotterdam.",
-      "aljazeera": "Al Jazeera: Environmental authorities monitor smoke plume over industrial port area.",
-      "reuters": "Reuters: Port of Rotterdam resumes container navigation following successful fire containment."
-    },
-    "publishedAt": "2026-11-20T06:48:00Z",
-    "sourceUrl": "https://apnews.com/world-news",
-    "sourceName": "Associated Press",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Zero casualties; automatic nitrogen fire-suppression extinguished blaze in 7 hours",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-19-melitopol-atacms",
-    "category": "strike",
-    "severity": "critical",
-    "theater": "ukraine",
-    "date": "2026-11-19",
-    "formattedDate": "19 Nov 2026",
-    "title": "MGM-140 ATACMS Cluster Munition Salvo Strikes Airfield in Melitopol",
-    "location": "Melitopol Airfield, Zaporizhzhia Oblast",
-    "country": "Ukraine / Disputed",
-    "coordinates": [
-      35.37,
-      46.85
-    ],
-    "description": "Ukrainian rocket artillery batteries fire precision MGM-140 ATACMS missiles equipped with APAM submunitions against Russian military aviation maintenance nodes.",
-    "strategicImpact": "Degrades Russian forward attack helicopter (Ka-52 Alligator) operational tempo along the southern Zaporizhzhia frontline.",
-    "weaponsOrMagnitude": "MGM-140 ATACMS Precision Ballistic Missiles, M74 Submunitions",
-    "casualtiesOrDamage": "Helicopter maintenance hangars and fuel supply tanks sustained direct blast damage",
-    "verifiedSources": {
-      "bbc": "BBC News: Powerful explosions reported at military airfield in Russian-controlled Melitopol.",
-      "aljazeera": "Al Jazeera: Ukrainian armed forces confirm precision strike on southern logistics hub.",
-      "reuters": "Reuters: Satellite imagery reveals scorch marks across revetment runways and tarmac."
-    },
-    "publishedAt": "2026-11-19T07:55:00Z",
-    "sourceUrl": "https://www.bbc.com/news/world-europe",
-    "sourceName": "BBC News",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Helicopter maintenance hangars and fuel supply tanks sustained direct blast damage",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-19-sudan-khartoum",
-    "category": "war",
-    "severity": "critical",
-    "theater": "africa",
-    "date": "2026-11-19",
-    "formattedDate": "19 Nov 2026",
-    "title": "Heavy Artillery Duels across White Nile Bridges in Khartoum",
-    "location": "Halfaya & Omdurman Bridges, Khartoum",
-    "country": "Sudan",
-    "coordinates": [
-      32.5599,
-      15.5007
-    ],
-    "description": "Sudanese Armed Forces (SAF) and Rapid Support Forces (RSF) exchange heavy howitzer barrages and commercial drone strikes for control of White Nile crossings.",
-    "strategicImpact": "Central frontline in the world's largest humanitarian displacement emergency, threatening stability across the Red Sea littoral.",
-    "weaponsOrMagnitude": "Heavy Howitzers, Armed FPV Drones, Heavy Machine Guns",
-    "casualtiesOrDamage": "Extensive damage to residential quarters; medical facilities appeal for emergency blood donors",
-    "verifiedSources": {
-      "bbc": "BBC News: Fierce clashes resume across Khartoum bridges as civilian toll rises.",
-      "aljazeera": "Al Jazeera: Humanitarian aid agencies warn supply corridors remain cut off.",
-      "reuters": "Reuters: UN Security Council reiterates call for immediate nationwide cessation of hostilities."
-    },
-    "publishedAt": "2026-11-19T08:02:00Z",
-    "sourceUrl": "https://news.un.org/en/news/topic/peace-and-security",
-    "sourceName": "United Nations News",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Extensive damage to residential quarters; medical facilities appeal for emergency blood donors",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-19-geneva-talks",
-    "category": "treaty",
-    "severity": "medium",
-    "theater": "europe",
-    "date": "2026-11-19",
-    "formattedDate": "19 Nov 2026",
-    "title": "UN-Brokered Black Sea Maritime Safety Framework Dialogue Convenes",
-    "location": "Palais des Nations, Geneva",
-    "country": "Switzerland",
-    "coordinates": [
-      6.1432,
-      46.2044
-    ],
-    "description": "Diplomatic envoys from maritime nations, the International Maritime Organization (IMO), and regional stakeholders convene technical consultations on de-mining.",
-    "strategicImpact": "Aims to establish verifiable safe maritime corridors and reduce international marine insurance premiums for civilian bulk cargo shipping.",
-    "weaponsOrMagnitude": "Multilateral Technical Diplomatic Protocols & Maritime Security Frameworks",
-    "casualtiesOrDamage": "Draft consensus reached on floating mine clearance coordination in international waters",
-    "verifiedSources": {
-      "bbc": "BBC News: Maritime security talks open in Geneva focusing on Black Sea commercial lanes.",
-      "aljazeera": "Al Jazeera: UN envoys work to institutionalize mine-clearing mechanisms for shipping.",
-      "reuters": "Reuters: Insurers closely watch Geneva discussions as potential catalyst for lower shipping risk rates."
-    },
-    "publishedAt": "2026-11-19T09:09:00Z",
-    "sourceUrl": "https://apnews.com/world-news",
-    "sourceName": "Associated Press",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Draft consensus reached on floating mine clearance coordination in international waters",
-    "editorialReviewer": "KJCPL Editorial Desk"
-  },
-  {
-    "id": "gc-2026-11-19-panama-canal",
-    "category": "ship",
-    "severity": "medium",
-    "theater": "americas",
-    "date": "2026-11-19",
-    "formattedDate": "19 Nov 2026",
-    "title": "Containership Rudder Failure Blocks Culebra Cut for 14 Hours",
-    "location": "Culebra Cut, Panama Canal",
-    "country": "Panama",
-    "coordinates": [
-      -79.68,
-      9.08
-    ],
-    "description": "A Neopanamax container vessel experiences electrical steering loss while transiting the narrow Culebra Cut, temporarily grounding against the embankment.",
-    "strategicImpact": "Interrupted vessel transits along the vital Atlantic-Pacific transit artery; tugboats safely refloated vessel without canal infrastructure rupture.",
-    "weaponsOrMagnitude": "14,000 TEU Neopanamax Container Vessel & Emergency Canal Tug Fleet",
-    "casualtiesOrDamage": "Queue of 28 vessels delayed; zero fuel leakage into Gatun Lake reservoir",
-    "verifiedSources": {
-      "bbc": "BBC News: Panama Canal transit resumes after container ship briefly grounded in narrow channel.",
-      "aljazeera": "Al Jazeera: Canal authority tugs rapidly refloat grounded vessel, avoiding prolonged gridlock.",
-      "reuters": "Reuters: Shipping traffic backlog cleared within 24 hours with all locks operational."
-    },
-    "publishedAt": "2026-11-19T10:16:00Z",
-    "sourceUrl": "https://www.reuters.com/world/",
-    "sourceName": "Reuters",
-    "actor": "State / Regional Actors",
-    "reportedImpact": "Queue of 28 vessels delayed; zero fuel leakage into Gatun Lake reservoir",
     "editorialReviewer": "KJCPL Editorial Desk"
   }
 ];

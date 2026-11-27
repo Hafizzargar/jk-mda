@@ -208,7 +208,10 @@ export const nextConfig = {
   images: {
     remotePatterns: buildImageRemotePatterns(),
     formats: ['image/avif', 'image/webp'],
-    unoptimized: !isProd,
+    // Setting unoptimized: true stops Vercel's Serverless Image Optimization function
+    // from processing images. All images load directly from Supabase Storage CDN and
+    // Unsplash CDN with zero Vercel compute/bandwidth cost, preventing the 153% usage pause.
+    unoptimized: true,
   },
   async headers() {
     return [

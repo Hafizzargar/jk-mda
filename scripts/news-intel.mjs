@@ -83,7 +83,7 @@ async function ai(prompt) {
     .map((k) => k.trim())
     .filter(Boolean);
 
-  const geminiModels = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+  const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
   for (const model of geminiModels) {
     for (const key of geminiKeys) {
@@ -99,7 +99,7 @@ async function ai(prompt) {
               maxOutputTokens: 8192,
             },
           }),
-          signal: AbortSignal.timeout(35000),
+          signal: AbortSignal.timeout(12000),
         });
 
         if (res.ok) {
@@ -112,8 +112,8 @@ async function ai(prompt) {
         } else {
           const errText = await res.text().catch(() => '');
           if (res.status === 429) {
-            console.warn(`  [AI] Gemini ${model} hit rate limit (HTTP 429), trying next key/model...`);
-            continue;
+            console.warn(`  [AI] Gemini ${model} hit rate limit (HTTP 429), switching to in-house engine...`);
+            break; // Don't hang on 429 quota exhaustion
           }
           if (res.status === 404) {
             continue;
@@ -126,13 +126,13 @@ async function ai(prompt) {
     }
   }
 
-  // 2. Fall back to OpenRouter free models
+  // 2. Fall back to OpenRouter free models (top 2 models only with strict 12s timeout)
   if (!openrouterKey) {
-    console.warn('[NewsIntel] No OPENROUTER_KEY provided. Skipping AI processing.');
+    console.warn('[NewsIntel] No OPENROUTER_KEY provided. Switching to In-House Broadsheet Synthesizer.');
     return null;
   }
 
-  for (const model of MODELS) {
+  for (const model of MODELS.slice(0, 2)) {
     try {
       console.log(`  [AI] Querying model: ${model}...`);
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -148,7 +148,7 @@ async function ai(prompt) {
           temperature: 0.2,
           messages: [{ role: 'user', content: prompt }],
         }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(12000),
       });
 
       if (!res.ok) {
@@ -548,8 +548,8 @@ Text: ${rawSnippet || title}`;
         made++;
         recentKnownTitles.push(title);
         if (parsedAi.headline) recentKnownTitles.push(parsedAi.headline);
-        // Respect API rate limits between drafts
-        await new Promise((r) => setTimeout(r, 4000));
+        // Rapid execution cadence
+        await new Promise((r) => setTimeout(r, 500));
       }
     }
   }

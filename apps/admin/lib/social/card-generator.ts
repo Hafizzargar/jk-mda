@@ -13,6 +13,8 @@ export interface SocialCardOptions {
   imageUrl?: string | null;
   date?: string | null;
   articleId?: string | null;
+  content?: string | null;
+  excerpt?: string | null;
   templateType?: NewsCardTemplateType | 'auto';
   colorTheme?: string | null;
   logoUrl?: string | null;
@@ -422,21 +424,24 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     websiteDomain,
   } = options;
   const cleanTitle = (title || 'KJCPL News Network Report').trim();
-  const bgImage = resolvePublicImageUrl(imageUrl, {
-    title: cleanTitle,
-    category,
-    district,
-    id: options.articleId || undefined,
-  });
   const editorial = resolveEditorialScopeAndDateline({
     title: cleanTitle,
     category,
     district,
+    content: options.content,
+  });
+  const districtLabel = editorial.cardDistrict;
+  const bgImage = resolvePublicImageUrl(imageUrl, {
+    title: cleanTitle,
+    category,
+    district: districtLabel || district,
+    id: options.articleId || undefined,
+    content: options.content,
+    excerpt: options.excerpt,
   });
 
   const dateline = formatDateline(date);
   const categoryLabel = (category || (editorial.scope === 'International' ? 'International' : editorial.scope === 'National' ? 'National' : 'Special Report')).trim().toUpperCase();
-  const districtLabel = editorial.cardDistrict;
 
   const resolvedTemplate: NewsCardTemplateType =
     !templateType || templateType === 'auto'
@@ -922,6 +927,8 @@ export async function getOrUploadSocialCard(
     district?: string | null;
     category?: string | null;
     published_at?: string | null;
+    content?: string | null;
+    excerpt?: string | null;
   }
 ): Promise<string> {
   const siteUrl = getOfficialSiteUrl();
@@ -944,6 +951,8 @@ export async function getOrUploadSocialCard(
       imageUrl: article.image_url,
       date: article.published_at,
       articleId: article.id,
+      content: article.content,
+      excerpt: article.excerpt,
       templateType,
     });
 
@@ -978,5 +987,7 @@ export async function getOrUploadSocialCard(
     category: article.category,
     district: article.district,
     id: article.id,
+    content: article.content,
+    excerpt: article.excerpt,
   });
 }

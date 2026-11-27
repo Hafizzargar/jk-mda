@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolvePublicImageUrl, DEFAULT_INSTAGRAM_HASHTAGS } from '../lib/social/instagram';
+import { getThematicCatalog, selectThematicSocialImage } from '../lib/social/thematic-images';
 import { DEFAULT_FACEBOOK_HASHTAGS, testFacebookConnection } from '../lib/social/facebook';
 import {
   DEFAULT_NATIONAL_HASHTAGS,
@@ -59,7 +60,7 @@ describe('Social Media Publishing & Distribution', () => {
 
   it('selects unique, thematic editorial images based on article context and does not repeat typewriter', () => {
     const medicalPhoto = resolvePublicImageUrl(null, {
-      title: "Srinagar Civic Dispatch: J&K Resident Doctors' Stipend Protest Intensifies",
+      title: "J&K Resident Doctors' Stipend Protest Intensifies at GMC",
       category: 'Healthcare',
       district: 'Srinagar',
       id: 'art-doctors-1',
@@ -83,6 +84,278 @@ describe('Social Media Publishing & Distribution', () => {
     });
     assert.notEqual(cabinetPhoto, medicalPhoto, 'Cabinet story must differ from medical');
     assert.notEqual(cabinetPhoto, militancyPhoto, 'Cabinet story must differ from militancy');
+  });
+
+  it('accurately resolves domain-specific thematic images for Crime, Health, Environment, Government, Fatalities, and Accidents', () => {
+    // 1. Crime & Police: Police patrol lights or checkpoint perimeter
+    const crimePhoto = resolvePublicImageUrl(null, {
+      title: 'Police Arrests 3 Kingpins in Massive Narcotics Smuggling Raid, Arms Seized',
+      category: 'Crime',
+      district: 'Baramulla',
+      id: 'art-crime-1',
+    });
+    assert.ok(
+      crimePhoto.includes('photo-1563245372') ||
+      crimePhoto.includes('photo-1579783900882') ||
+      crimePhoto.includes('photo-1508614589041') ||
+      crimePhoto.includes('photo-1589829545856'),
+      'Crime story must pick crime/police/law enforcement pool'
+    );
+
+    // 2. Fatalities & Mourning: Dignified vigil candle, silent misty mountain pines
+    const demisePhoto = resolvePublicImageUrl(null, {
+      title: 'Tourist Passes Away on Dal Lake Houseboat, Valley Mourns Sudden Demise',
+      category: 'Local News',
+      district: 'Srinagar',
+      id: 'art-demise-1',
+    });
+    assert.ok(
+      demisePhoto.includes('photo-1603574670812') ||
+      demisePhoto.includes('photo-1516431883659') ||
+      demisePhoto.includes('photo-1518495973542') ||
+      demisePhoto.includes('photo-1464822759023') ||
+      demisePhoto.includes('photo-1448375240586'),
+      'Demise and mourning story must pick solemn fatalities/mourning pool'
+    );
+
+    // 3. Accidents & Collisions: User-provided authentic accident photos
+    const accidentPhoto = resolvePublicImageUrl(null, {
+      title: 'Tragic Road Accident: Overturned Vehicle on Mountain Curve Leaves Passengers Injured',
+      category: 'Transit',
+      district: 'Ramban',
+      id: 'art-accident-1',
+    });
+    assert.ok(
+      accidentPhoto.includes('accidents/accident-') ||
+      accidentPhoto.includes('accident-1') ||
+      accidentPhoto.includes('accident-2') ||
+      accidentPhoto.includes('accident-3') ||
+      accidentPhoto.includes('accident-4') ||
+      accidentPhoto.includes('accident-5'),
+      'Accident story must pick user-provided authentic accident imagery'
+    );
+
+    // 3b. Fire Emergencies: Gutted building, blaze, cylinder blast
+    const firePhoto = resolvePublicImageUrl(null, {
+      title: 'Devastating Fire Gutted Multi-Story Commercial Complex in Main Market Following Cylinder Blast',
+      category: 'Local News',
+      district: 'Srinagar',
+      id: 'art-fire-1',
+    });
+    assert.ok(
+      firePhoto.includes('fire/fire-') ||
+      firePhoto.includes('fire-1') ||
+      firePhoto.includes('fire-2') ||
+      firePhoto.includes('fire-3') ||
+      firePhoto.includes('fire-4') ||
+      firePhoto.includes('fire-5') ||
+      firePhoto.includes('fire-6'),
+      'Fire story must pick user-provided authentic fire incident imagery'
+    );
+
+    // 3c. War, Defense & Line of Control: Frontier conflict, missile defense, army operations
+    const warPhoto = resolvePublicImageUrl(null, {
+      title: 'Army Steps Up Surveillance Along Line of Control Following Cross-Border Ceasefire Violations and Artillery Shelling',
+      category: 'Defense',
+      district: 'Poonch',
+      id: 'art-war-1',
+    });
+    assert.ok(
+      warPhoto.includes('war/war-') ||
+      warPhoto.includes('war-1') ||
+      warPhoto.includes('war-2') ||
+      warPhoto.includes('war-3') ||
+      warPhoto.includes('war-4') ||
+      warPhoto.includes('war-5') ||
+      warPhoto.includes('war-6') ||
+      warPhoto.includes('war-7') ||
+      warPhoto.includes('war-8') ||
+      warPhoto.includes('war-9'),
+      'War and defense story must pick user-provided authentic military imagery'
+    );
+
+    // 4. Government & Administration: Secretariat pillars, administrative conference desk
+    const govtPhoto = resolvePublicImageUrl(null, {
+      title: 'Civil Secretariat Issues Comprehensive Administrative Notification to All Deputy Commissioners',
+      category: 'Governance',
+      district: 'Srinagar',
+      id: 'art-govt-1',
+    });
+    assert.ok(
+      govtPhoto.includes('photo-1555848962') ||
+      govtPhoto.includes('photo-1486406146926') ||
+      govtPhoto.includes('photo-1497366216548') ||
+      govtPhoto.includes('photo-1517048676732') ||
+      govtPhoto.includes('photo-1526304640581'),
+      'Government circular/order story must pick government administration pool'
+    );
+
+    // 5. Environment & Ecology: Natural river basin, forest canopy, wetland reserve
+    const envPhoto = resolvePublicImageUrl(null, {
+      title: 'Tribunal Mandates Inspection of Pampore Dump Amid Pollution and Environmental Neglect Claims',
+      category: 'Environment',
+      district: 'Pulwama',
+      id: 'art-env-1',
+    });
+    assert.ok(
+      envPhoto.includes('photo-1506744038136') ||
+      envPhoto.includes('photo-1473448912268') ||
+      envPhoto.includes('photo-1598091383021') ||
+      envPhoto.includes('photo-1589829545856'),
+      'Environment & dump inspection story must pick environmental ecology pool'
+    );
+
+    // 6. Healthcare & Medical: Modern hospital corridor, stethoscope, lab research
+    const healthPhoto = resolvePublicImageUrl(null, {
+      title: 'SKIMS Medical Staff and Doctors Roll Out New Specialized Healthcare Treatment Protocol',
+      category: 'Health',
+      district: 'Srinagar',
+      id: 'art-health-1',
+    });
+    assert.ok(
+      healthPhoto.includes('photo-1519494026892') ||
+      healthPhoto.includes('photo-1576091160399') ||
+      healthPhoto.includes('photo-1538108149393') ||
+      healthPhoto.includes('photo-1582719478250'),
+      'Health & hospital story must pick healthcare pool'
+    );
+
+    // 7. War, Defense & Frontline Conflict (already verified in 3c above)
+
+    // 8. Diplomatic Talks & Peace Summits: Formal negotiation round table, summit microphones
+    const talksPhoto = resolvePublicImageUrl(null, {
+      title: 'High-Level Bilateral Talks and Peace Summit Delegation Concludes Comprehensive Accord in Geneva',
+      category: 'International',
+      id: 'art-talks-1',
+    });
+    assert.ok(
+      talksPhoto.includes('photo-1517048676732') ||
+      talksPhoto.includes('photo-1497366216548') ||
+      talksPhoto.includes('photo-1555848962') ||
+      talksPhoto.includes('photo-1526304640581') ||
+      talksPhoto.includes('photo-1486406146926'),
+      'Diplomatic peace talks and summit story must pick talks/diplomacy pool'
+    );
+
+    // 9b. Ladakh & Leh District Scenery: Must resolve to authentic Ladakh imagery
+    const ladakhPhoto = resolvePublicImageUrl(null, {
+      title: 'Heritage Preservation and Youth Cultural Centers Inaugurated Across Leh and Zanskar',
+      category: 'Regional',
+      district: 'Leh',
+      id: 'art-ladakh-1',
+    });
+    assert.ok(
+      ladakhPhoto.includes('ladakh/ladakh-') ||
+      ladakhPhoto.includes('ladakh-1') ||
+      ladakhPhoto.includes('ladakh-2') ||
+      ladakhPhoto.includes('ladakh-3') ||
+      ladakhPhoto.includes('ladakh-4') ||
+      ladakhPhoto.includes('ladakh-5') ||
+      ladakhPhoto.includes('ladakh-6') ||
+      ladakhPhoto.includes('ladakh-7') ||
+      ladakhPhoto.includes('ladakh-8') ||
+      ladakhPhoto.includes('ladakh-9'),
+      'Ladakh and Leh story must pick authentic Ladakh district scenery'
+    );
+    // 9c. Doda & Chenab Valley District Scenery: Must resolve to authentic Doda / Bhaderwah imagery
+    const dodaPhoto = resolvePublicImageUrl(null, {
+      title: 'Community Assembly and Cultural Heritage Festivities Organized Across Bhaderwah and Gandoh',
+      category: 'Regional',
+      district: 'Doda',
+      id: 'art-doda-1',
+    });
+    assert.ok(
+      dodaPhoto.includes('doda/doda-') ||
+      dodaPhoto.includes('doda-1') ||
+      dodaPhoto.includes('doda-2') ||
+      dodaPhoto.includes('doda-3') ||
+      dodaPhoto.includes('doda-4') ||
+      dodaPhoto.includes('doda-5') ||
+      dodaPhoto.includes('doda-6') ||
+      dodaPhoto.includes('doda-7') ||
+      dodaPhoto.includes('doda-8') ||
+      dodaPhoto.includes('doda-9') ||
+      dodaPhoto.includes('doda-10') ||
+      dodaPhoto.includes('doda-11') ||
+      dodaPhoto.includes('doda-12') ||
+      dodaPhoto.includes('doda-13') ||
+      dodaPhoto.includes('doda-14') ||
+      dodaPhoto.includes('doda-15'),
+      'Doda and Chenab Valley story must pick authentic Doda district scenery'
+    );
+
+    const jkLocalPhoto = resolvePublicImageUrl(null, {
+      title: 'Civil Society Across Jammu and Kashmir Welcomes Public Cultural Initiative',
+      category: 'Local News',
+      id: 'art-jk-local-1',
+    });
+    assert.ok(
+      jkLocalPhoto.includes('photo-1595815771614') ||
+      jkLocalPhoto.includes('photo-1598091383021') ||
+      jkLocalPhoto.includes('doda/doda-') ||
+      jkLocalPhoto.includes('doda-1') ||
+      jkLocalPhoto.includes('doda-2') ||
+      jkLocalPhoto.includes('jammu/jammu-') ||
+      jkLocalPhoto.includes('jammu-') ||
+      jkLocalPhoto.includes('kishtwar/kishtwar-') ||
+      jkLocalPhoto.includes('kishtwar-') ||
+      jkLocalPhoto.includes('photo-1506744038136') ||
+      jkLocalPhoto.includes('photo-1544735716') ||
+      jkLocalPhoto.includes('photo-1596176530529') ||
+      jkLocalPhoto.includes('photo-1582510003544') ||
+      jkLocalPhoto.includes('photo-1500382017468') ||
+      jkLocalPhoto.includes('photo-1464822759023') ||
+      jkLocalPhoto.includes('photo-1560493676') ||
+      jkLocalPhoto.includes('photo-1516431883659') ||
+      jkLocalPhoto.includes('photo-1502877338535') ||
+      jkLocalPhoto.includes('photo-1491002052546'),
+      'Jammu & Kashmir news story must strictly pick inside J&K authentic scenery'
+    );
+
+    // 10. Title-First Accident Priority: Any title mentioning "accident" strictly picks from the uploaded accident photos
+    const accidentTitleSample = resolvePublicImageUrl(null, {
+      title: 'Two die in road accident on Mysuru-Bengaluru highway',
+      category: 'National',
+      id: 'art-accident-title-check',
+    });
+    assert.ok(
+      accidentTitleSample.includes('accidents/accident-'),
+      'Any title mentioning "accident" must strictly resolve to one of the user-provided accident photos'
+    );
+  });
+
+  it('provides full thematic catalog and prioritizes custom admin overrides', () => {
+    // 1. Default catalog contains all topics and districts
+    const defaultCatalog = getThematicCatalog();
+    assert.ok(defaultCatalog.length >= 24, 'Must have at least 24 categories (14 topics + 10 districts)');
+    const accidentCat = defaultCatalog.find((c: any) => c.id === 'accidents_collisions');
+    assert.ok(accidentCat, 'Must contain accidents_collisions');
+    assert.ok(accidentCat.images.length > 0);
+
+    // 2. Custom override is reflected in catalog
+    const customPhoto = { url: 'https://images.unsplash.com/custom-police-car.jpg', label: 'Custom Patrol' };
+    const overriddenCatalog = getThematicCatalog({
+      topics: {
+        crime_police: [customPhoto],
+      },
+    });
+    const overriddenCrime = overriddenCatalog.find((c: any) => c.id === 'crime_police');
+    assert.ok(overriddenCrime, 'overriddenCrime must be defined');
+    assert.equal(overriddenCrime.images.length, 1);
+    assert.equal(overriddenCrime.images[0].url, customPhoto.url);
+
+    // 3. selectThematicSocialImage respects custom overrides
+    const selected = selectThematicSocialImage({
+      title: 'Police Arrests Gang in Major Breakthrough',
+      category: 'Crime',
+      id: 'test-crime-override',
+      customOverrides: {
+        topics: {
+          crime_police: [customPhoto],
+        },
+      },
+    });
+    assert.equal(selected, customPhoto.url, 'Must use custom admin image override');
   });
 
   it('validates default regional hashtags contain key J&K focus areas', () => {
@@ -135,6 +408,49 @@ describe('Social Media Publishing & Distribution', () => {
     assert.equal(local.cardDistrict, 'DODA');
     assert.equal(local.cardTagline, 'JAMMU & KASHMIR BROADSHEET');
     assert.ok(local.hashtags.includes('#ChenabValley'), 'Local story includes Chenab Valley hashtag');
+
+    // 4. Headline-detected District (Null district in DB, but Title explicitly names Doda road)
+    const dodaRoad = resolveEditorialScopeAndDateline({
+      title: "Doda's Isolation Shattered: Sheikh Mehboob Iqbal Inaugurates Lifeline Road to Remote Laddu Kansar, Ending Decades of Waiting",
+      category: 'Local News',
+      district: null, // was null in database!
+      content: 'Local residents and leaders in Doda celebrated the inauguration of the long-awaited road...',
+    });
+    assert.equal(dodaRoad.scope, 'Local');
+    assert.equal(dodaRoad.cardDistrict, 'DODA', 'Must detect DODA from title, not default to KASHMIR');
+    assert.ok(dodaRoad.dateline.includes('DODA'), 'Must carry DODA dateline');
+    assert.ok(!dodaRoad.dateline.includes('KASHMIR'), 'Must never label Doda as KASHMIR');
+
+    // 5. State Administration story (JKAS Accounts Officers reshuffle)
+    const stateAdmin = resolveEditorialScopeAndDateline({
+      title: 'J&K Finance Department Initiates Major Reshuffle, Transfers 29 JKAS Accounts Officers',
+      category: 'Local News',
+      district: null,
+      content: 'The government ordered the immediate transfer and posting of 29 JKAS accounts officers...',
+    });
+    assert.equal(stateAdmin.scope, 'Local');
+    assert.equal(stateAdmin.cardDistrict, 'JAMMU & KASHMIR');
+    assert.ok(stateAdmin.dateline.includes('STATE DESK') || stateAdmin.dateline.includes('SRINAGAR / JAMMU'));
+  });
+
+  it('guarantees authentic district imagery and eliminates foreign skyscrapers and coastal roads', () => {
+    // 1. Doda road inauguration must pick authentic Doda landscape/bridge, NEVER coastal ocean road
+    const dodaImg = resolvePublicImageUrl(null, {
+      title: "Doda's Isolation Shattered: Sheikh Mehboob Iqbal Inaugurates Lifeline Road to Remote Laddu Kansar, Ending Decades of Waiting",
+      category: 'Local News',
+      district: null,
+      id: 'doda-road-real-world',
+    });
+    assert.ok(dodaImg.includes('doda/doda-') || dodaImg.includes('doda-'), 'Must pick authentic Doda imagery');
+    assert.ok(!dodaImg.includes('photo-1509316975850'), 'Must never pick coastal sea road');
+
+    // 2. Finance Department reshuffle must NEVER pick American skyscraper
+    const financeImg = resolvePublicImageUrl(null, {
+      title: 'J&K Finance Department Initiates Major Reshuffle, Transfers 29 JKAS Accounts Officers',
+      category: 'Local News',
+      id: 'finance-reshuffle-real-world',
+    });
+    assert.ok(!financeImg.includes('photo-1486406146926'), 'Must never pick American skyscrapers');
   });
 
   it('strips legacy leading datelines from social story bodies', () => {

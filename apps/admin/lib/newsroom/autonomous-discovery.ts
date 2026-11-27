@@ -1172,6 +1172,18 @@ export function calculateHeadlineSimilarity(
   summaryA = '',
   summaryB = '',
 ): { similarity: number; matchCount: number; isDuplicate: boolean; sharedEntities: string[]; sharedTopics: string[] } {
+  const normA = headlineA.toLowerCase().replace(/[^a-z0-9]/g, ' ').trim();
+  const normB = headlineB.toLowerCase().replace(/[^a-z0-9]/g, ' ').trim();
+  if (normA === normB || (normA.length > 15 && (normA.includes(normB) || normB.includes(normA)))) {
+    return {
+      similarity: 1,
+      matchCount: 10,
+      isDuplicate: true,
+      sharedEntities: ['exact_headline_match'],
+      sharedTopics: ['exact_headline_match'],
+    };
+  }
+
   const textA = `${headlineA} ${summaryA}`;
   const textB = `${headlineB} ${summaryB}`;
   const tokensA = getStoryTokens(textA);
@@ -1216,12 +1228,16 @@ export function findDuplicateArticle<T extends { title: string; excerpt?: string
   let bestSimilarity = -1;
 
   for (const article of articles) {
+    const normA = headline.toLowerCase().replace(/[^a-z0-9]/g, ' ').trim();
+    const normB = article.title.toLowerCase().replace(/[^a-z0-9]/g, ' ').trim();
+    const isDirectMatch = normA === normB || (normA.length > 15 && (normA.includes(normB) || normB.includes(normA)));
+
     const sameCategory = normalizeDuplicateCategory(context.category) !== '' &&
       normalizeDuplicateCategory(context.category) === normalizeDuplicateCategory(article.category);
     const candidateRegion = getDuplicateRegion(context.district);
     const articleRegion = getDuplicateRegion(article.district);
     const sameRegion = Boolean(candidateRegion && candidateRegion === articleRegion);
-    if (!sameCategory && !sameRegion) continue;
+    if (!isDirectMatch && !sameCategory && !sameRegion) continue;
 
     const result = calculateHeadlineSimilarity(
       headline,
@@ -2156,18 +2172,21 @@ ${freshCandidates.map((item, index) => `     ${index + 1}. ${item.title.replace(
      * For Jammu: Dateline MUST be "JAMMU –", "KATHUA –", or "UDHAMPUR –".
      * For Kashmir: Dateline MUST be "SRINAGAR –", "ANANTNAG –", or "BARAMULLA –".
 
-6. ATTRACTIVE, MAGNETIC HEADLINES & COMPELLING DESCRIPTIONS (HIGH READER EXCITEMENT):
-   - ATTRACTIVE & EXCITING HEADLINE (CRITICAL):
-     * The headline MUST be magnetic, captivating, and exciting — formulated to immediately grab the reader's attention and make them eager to read what happened!
-     * Use active voice, strong power verbs, dramatic tension, key revelations, human stakes, or fascinating contrasts (inspired by high-engagement broadsheets like BBC News, The New York Times, The Economist, and Axios).
-     * NEVER write dry, bureaucratic, passive announcements (e.g. AVOID: "Department Issues Order Regarding Scheme Implementation" or "University Signs MOU With Agency").
-     * INSTEAD write captivating headlines that reveal the core drama, human significance, or breaking excitement:
-       - Weather/Highways: "Winter Unleashed: Heavy Snow Shuts Key Mountain Passes as Sub-Zero Chill Sweeps Kashmir"
-       - Tech/Science: "Melting Frontiers: Jammu University Launches Landmark Satellite Tech Mission to Track Shifting Himalayan Glaciers"
-       - Security/Defense: "Border Alert: Security Forces Intercept Suspected Drone in Midnight Samba Operation"
-       - Civic/Lifelines: "Lifeline Restored: Emergency Crews Reopen Snowbound Sinthan Top After Intense Night Rescue"
-       - International/Diplomacy: "Diplomatic Showdown: High-Stakes UN Leadership Race Strained by Brewing Middle East Controversy"
-     * 100% FACTUAL INTEGRITY: Keep it magnetic, engaging, and exciting while strictly adhering to genuine verified facts. Never use cheap false clickbait.
+6. HIGH-CONVERSION, HUMAN-FIRST HEADLINES & ENGAGING HOOKS (PSYCHOLOGICAL EMOTIONAL APPEAL):
+   - HUMAN-FIRST HEADLINE MANDATE (CRITICAL):
+     * People click when a headline answers "does this affect me?" and leaves one small thing unanswered.
+     * The emotions that drive the highest engagement for local news in J&K are URGENCY, PERSONAL IMPACT, CURIOSITY, and LOCAL PRIDE.
+     * HEADLINE PSYCHOLOGICAL FORMULAS (Choose the best fit):
+       1. Impact on Me: "Kishtwar Travellers: Don't Leave Today Until You Read This" / "Planning to Travel Tomorrow? Check Highway Status First"
+       2. Urgency: "Jammu-Srinagar Highway Closed Again: Latest Status" / "Alert for Doda Commuters: Heavy Rockfall Shuts Key Stretch"
+       3. Curiosity Gap: "Why Power Cuts Are Hitting Jammu Every Evening" / "After Decades on Foot, How This Remote Doda Village Got Its Road"
+       4. Number + Benefit: "3 Roads Open Tomorrow in Kishtwar, 2 Still Blocked" / "29 Officers Shifted in J&K Finance Reshuffle: Check Your District"
+       5. Local Pride: "Kishtwar Student Outsmarts Hundreds to Bag District Trophy" / "Bhaderwah Farmer Sets New Record in Organic Saffron Yield"
+     * RULES TO PRESERVE TRUST & VIRAL ENGAGEMENT:
+       - Give the main fact, and tease only the critical detail. Never use false clickbait (Facebook penalizes misleading clickbait and users bounce).
+       - Always include a PERSON, a specific PLACE (district/town/village), or a concrete NUMBER in every headline so it feels real and urgent.
+       - STRICT LENGTH: Keep it UNDER 12 WORDS, with the most important words placed first so mobile feeds never truncate the hook.
+       - Tone: Write it the way an informed, caring resident would speak to a neighbor in clear, punchy, conversational words. NEVER sound like a dry government bureaucrat.
 
    - ATTRACTIVE & ENGAGING DESCRIPTION / SUMMARY (CRITICAL):
      * The summary/description is the primary hook when readers browse article cards or share stories. It MUST be exciting, engaging, and impossible to ignore.

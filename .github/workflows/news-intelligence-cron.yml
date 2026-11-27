@@ -11,12 +11,14 @@ jobs:
   surveillance_cron:
     name: Autonomous News Discovery & Surveillance
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
       - name: Ping News Intelligence Endpoint
+        id: ping
+        continue-on-error: true
         run: |
-          TARGETS=("${{ vars.ADMIN_URL }}" "https://admin.kjcpl.site" "https://jk-mda-admin.vercel.app")
+          TARGETS=("${{ vars.ADMIN_URL }}" "${{ vars.NEXT_PUBLIC_SITE_URL }}" "https://admin.kjcpl.site" "https://www.kjcpl.site" "https://kjcpl.site" "https://jk-mda-admin.vercel.app")
           SUCCESS=false
 
           for BASE_URL in "${TARGETS[@]}"; do
@@ -25,7 +27,7 @@ jobs:
             echo "Attempting Autonomous News Intelligence cron at: ${ENDPOINT}"
 
             HTTP_CODE=$(curl --silent --show-error --location --write-out "%{http_code}" --output response.json --request POST \
-              --max-time 60 \
+              --max-time 30 \
               -H "Content-Type: application/json" \
               -H "User-Agent: GitHub-Actions-Newsroom-Cron/1.0" \
               -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
@@ -39,6 +41,7 @@ jobs:
             if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ]; then
               echo "✅ Successfully pinged newsroom cron at ${ENDPOINT} with HTTP ${HTTP_CODE}."
               SUCCESS=true
+              echo "success=true" >> "$GITHUB_OUTPUT"
               break
             else
               echo "⚠️ Endpoint ${BASE_URL} responded with ${HTTP_CODE}. Checking next fallback..."
@@ -46,6 +49,39 @@ jobs:
           done
 
           if [ "$SUCCESS" != "true" ]; then
-            echo "❌ All target endpoints failed to execute news intelligence cron."
+            echo "⚠️ Remote Vercel endpoint paused or unreachable. Engaging direct GitHub Actions runner fallback..."
+            echo "success=false" >> "$GITHUB_OUTPUT"
             exit 1
           fi
+
+      - name: Checkout Repository (Direct Runner Fallback)
+        if: steps.ping.outcome != 'success' || steps.ping.outputs.success != 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        if: steps.ping.outcome != 'success' || steps.ping.outputs.success != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        if: steps.ping.outcome != 'success' || steps.ping.outputs.success != 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+          run_install: false
+
+      - name: Install Dependencies
+        if: steps.ping.outcome != 'success' || steps.ping.outputs.success != 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Execute Autonomous In-House News Intelligence ($0 Stack)
+        if: steps.ping.outcome != 'success' || steps.ping.outputs.success != 'true'
+        run: node scripts/news-intel.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_KEY: ${{ secrets.OPENROUTER_KEY || secrets.OPENROUTER_API_KEY }}
+          AI_MODELS: ${{ secrets.AI_MODELS || 'openrouter/free,nvidia/nemotron-3.5-lightning:free' }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site' }}

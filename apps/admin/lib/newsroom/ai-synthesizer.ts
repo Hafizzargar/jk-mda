@@ -97,8 +97,8 @@ export const EDITORIAL_NEWS_IMAGES: Record<string, EditorialImageOption[]> = {
   ],
   Judiciary: [
     {
-      url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80',
-      label: 'Judicial Gavel & Courtroom Legal Bench',
+      url: 'https://images.unsplash.com/photo-1676181739678-47d76dc38a87?auto=format&fit=crop&w=1200&q=80',
+      label: 'Judicial Wooden Gavel & Courtroom Legal Bench',
       category: 'Law & Justice',
     },
     {
@@ -114,15 +114,15 @@ export const EDITORIAL_NEWS_IMAGES: Record<string, EditorialImageOption[]> = {
       category: 'Security',
     },
     {
-      url: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
-      label: 'Security Checkpoint & Investigative Operation',
+      url: 'https://images.unsplash.com/photo-1573068111653-f18bef611c8a?auto=format&fit=crop&w=1200&q=80',
+      label: 'Security Checkpoint & Tactical Cordon Perimeter',
       category: 'Security',
     },
   ],
   Education: [
     {
-      url: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80',
-      label: 'University Students & Education Campus',
+      url: 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=1200&q=80',
+      label: 'University Library Bookshelves & Academic Quadrangle',
       category: 'Education',
     },
     {
@@ -138,15 +138,15 @@ export const EDITORIAL_NEWS_IMAGES: Record<string, EditorialImageOption[]> = {
       category: 'Sports',
     },
     {
-      url: 'https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=1200&q=80',
-      label: 'Cricket Pitch & Sporting Tournament',
+      url: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80',
+      label: 'Athletic Field & Sporting Pavilion',
       category: 'Sports',
     },
   ],
   Science: [
     {
-      url: 'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?auto=format&fit=crop&w=1200&q=80',
-      label: 'Scientists Conducting Medical & Vaccine Research in Laboratory',
+      url: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80',
+      label: 'Clinical Diagnostic Laboratory & Scientific Glassware',
       category: 'Science & Health',
     },
     {
@@ -157,13 +157,13 @@ export const EDITORIAL_NEWS_IMAGES: Record<string, EditorialImageOption[]> = {
   ],
   Conflict: [
     {
-      url: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
-      label: 'Geopolitical Defense, Tactical Border Forces & Security Command',
+      url: 'https://images.unsplash.com/photo-1566847936715-5e147ef9caec?auto=format&fit=crop&w=1200&q=80',
+      label: 'Frontier Perimeter Barbed Wire & Border Enclosure',
       category: 'Conflict & Geopolitics',
     },
     {
-      url: 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&w=1200&q=80',
-      label: 'Geopolitical Defense & Military Strategic Deployment',
+      url: 'https://images.unsplash.com/photo-1561114073-e034c2f14db9?auto=format&fit=crop&w=1200&q=80',
+      label: 'Geopolitical Defense & Tactical Perimeter Deployment',
       category: 'Conflict & Geopolitics',
     },
   ],
@@ -174,8 +174,8 @@ export const EDITORIAL_NEWS_IMAGES: Record<string, EditorialImageOption[]> = {
       category: 'International',
     },
     {
-      url: 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?auto=format&fit=crop&w=1200&q=80',
-      label: 'International Summit & Press Conference',
+      url: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+      label: 'International Summit Negotiation Table (Empty)',
       category: 'International',
     },
     {
@@ -186,13 +186,13 @@ export const EDITORIAL_NEWS_IMAGES: Record<string, EditorialImageOption[]> = {
   ],
   National: [
     {
-      url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
-      label: 'Parliament & Legislative Assembly',
+      url: 'https://images.unsplash.com/photo-1555848962-6e79363ec58f?auto=format&fit=crop&w=1200&q=80',
+      label: 'Parliament & Legislative Assembly Facade',
       category: 'Politics',
     },
     {
-      url: 'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&w=1200&q=80',
-      label: 'National Policy & Public Address',
+      url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
+      label: 'Modern Public Secretariat Architectural Center',
       category: 'Politics',
     },
   ],
@@ -239,7 +239,7 @@ export const EDITORIAL_NEWS_IMAGES: Record<string, EditorialImageOption[]> = {
       category: 'Jammu (30%)',
     },
     {
-      url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+      url: 'https://images.unsplash.com/photo-1555848962-6e79363ec58f?auto=format&fit=crop&w=1200&q=80',
       label: 'Civil Secretariat & Administrative Governance',
       category: 'Jammu (30%)',
     },

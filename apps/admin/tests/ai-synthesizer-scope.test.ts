@@ -170,7 +170,7 @@ describe('AI Newsroom Scope, Dateline & Category Routing Integrity', () => {
       'Supreme Court constitutional bench delivers landmark verdict on judicial appointments'
     );
     assert.equal(legalImg.alternatives[0]?.category, 'Law & Justice');
-    assert.ok(legalImg.featuredImage?.includes('photo-1589829545856-d10d557cf95f'));
+    assert.ok(legalImg.featuredImage?.includes('photo-1676181739678-47d76dc38a87'));
   });
 });
 

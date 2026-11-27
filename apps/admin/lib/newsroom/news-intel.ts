@@ -15,6 +15,7 @@ import { runAutomaticAiChecks } from './ai-checks';
 import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy-options';
 import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthesizer';
 import { generateSlug } from './gemini-drafter';
+import { selectThematicSocialImage } from '../social/thematic-images';
 
 export interface NewsIntelItem {
   id?: string;
@@ -971,6 +972,15 @@ export async function processDueAiDrafts(
           .eq('slug', canonicalCat.slug)
           .maybeSingle();
 
+        // Select authentic, people-free featured image strictly respecting the district
+        const featuredImageUrl = selectThematicSocialImage({
+          title: headline,
+          category: canonicalCat.name,
+          district: d.district ? String(d.district) : null,
+          content: summary,
+          excerpt: summary.slice(0, 300),
+        });
+
         // 3. Insert article as draft to satisfy Supabase articles_integrity_trigger
         const { data: liveArticle, error: liveArtErr } = await sb
           .from('articles')
@@ -982,6 +992,7 @@ export async function processDueAiDrafts(
             category: canonicalCat.name,
             category_id: catRecord?.id || null,
             district: d.district ? String(d.district).toLowerCase() : null,
+            featured_image_url: featuredImageUrl,
             status: 'draft',
             author_id: defaultAuthorId,
             author_display_name: defaultAuthorName,
