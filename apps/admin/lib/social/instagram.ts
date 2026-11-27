@@ -86,8 +86,6 @@ export function resolvePublicImageUrl(
   return url;
 }
 
-
-
 export async function getInstagramSettings(supabase: SupabaseClient): Promise<InstagramSettings> {
   let settings: InstagramSettings = {
     account_id: process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID || '',
