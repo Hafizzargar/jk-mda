@@ -45,6 +45,11 @@ export default function SocialImagesSettingsPage() {
   // Card Preview Modal State
   const [previewImage, setPreviewImage] = useState<{ url: string; label: string; categoryName: string } | null>(null);
 
+  // Edit Description / Summary Modal State
+  const [editingImage, setEditingImage] = useState<{ url: string; label: string } | null>(null);
+  const [editedLabel, setEditedLabel] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
   // Reset confirmation state
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -233,6 +238,48 @@ export default function SocialImagesSettingsPage() {
       toast.error(err?.message || 'Error removing image.');
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function handleSaveEditedLabel(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingImage || !editedLabel.trim()) {
+      toast.error('Please enter a description or summary for the image.');
+      return;
+    }
+
+    try {
+      setIsSavingEdit(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+
+      const res = await fetch('/api/settings/social-images', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          action: 'edit_label',
+          categoryId: activeCategory.id,
+          categoryType: activeCategory.type,
+          imageUrl: editingImage.url,
+          newLabel: editedLabel.trim(),
+        }),
+      });
+
+      const json = await res.json();
+      if (res.ok && json.success) {
+        toast.success('Image summary updated! AI will now use this description to match news.');
+        setCategories(json.categories);
+        setEditingImage(null);
+      } else {
+        toast.error(json.error || 'Failed to update image summary.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Error updating summary.');
+    } finally {
+      setIsSavingEdit(false);
     }
   }
 
@@ -565,6 +612,17 @@ export default function SocialImagesSettingsPage() {
                               className="text-xs text-slate-400 hover:text-cyan-400 transition"
                             >
                               Card Preview
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingImage({ url: img.url, label: img.label });
+                                setEditedLabel(img.label);
+                              }}
+                              className="text-xs text-amber-400 hover:text-amber-300 hover:underline transition font-medium"
+                            >
+                              ✏️ Edit Summary
                             </button>
 
                             <button
@@ -913,6 +971,93 @@ export default function SocialImagesSettingsPage() {
                 Close Preview
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Image Description / Summary Modal */}
+      {editingImage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+              <div>
+                <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span>✏️ Edit Image Summary for AI Matching</span>
+                </h4>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Describe what is happening in this image. AI uses this text to select this photo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingImage(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg text-lg"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditedLabel} className="space-y-4">
+              {/* Image Preview Thumbnail */}
+              <div className="flex items-center gap-3 p-3 bg-slate-950 border border-slate-800 rounded-xl">
+                <div className="w-20 h-20 rounded-lg overflow-hidden bg-slate-900 border border-slate-800 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={editingImage.url}
+                    alt="Target Photo"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="text-xs truncate">
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-400 border border-cyan-800/60">
+                    {activeCategory.name}
+                  </span>
+                  <p className="text-[10px] text-slate-500 truncate max-w-xs mt-1">
+                    {editingImage.url}
+                  </p>
+                </div>
+              </div>
+
+              {/* Summary Textarea */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+                  Image Summary & Search Keywords <span className="text-cyan-400">*</span>
+                </label>
+                <textarea
+                  rows={4}
+                  value={editedLabel}
+                  onChange={(e) => setEditedLabel(e.target.value)}
+                  placeholder="e.g. Two-Vehicle Head-On Crash & Severe Side Impact Collision. Use for highway car accidents, vehicular damage, collision between two cars without fatalities."
+                  className="w-full px-3.5 py-2.5 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500 leading-relaxed"
+                  required
+                />
+                <div className="mt-2 p-2.5 bg-cyan-950/30 border border-cyan-800/40 rounded-lg text-[11px] text-cyan-300/90 leading-relaxed">
+                  💡 <strong>How AI uses this:</strong> When news arrives (e.g. &quot;Two cars collide on Jammu highway&quot;), the AI matches words in the news with the summary you write here. Writing exact terms like &quot;head-on collision&quot;, &quot;damaged car&quot;, or &quot;highway accident&quot; helps the AI choose this exact photo every time!
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-800/80">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEditingImage(null)}
+                  disabled={isSavingEdit}
+                  className="text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isSavingEdit || !editedLabel.trim()}
+                  className="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4"
+                >
+                  {isSavingEdit ? 'Saving...' : '💾 Save Summary'}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

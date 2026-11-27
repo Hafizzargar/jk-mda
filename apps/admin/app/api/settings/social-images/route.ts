@@ -146,6 +146,47 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'edit_label') {
+      const cleanLabel = (body.newLabel || body.label || '').trim();
+      if (!categoryId || !imageUrl || !cleanLabel) {
+        return Response.json(
+          { error: 'categoryId, imageUrl, and non-empty newLabel are required.' },
+          { status: 400 }
+        );
+      }
+
+      const targetPool = categoryType === 'district' ? overrides.districts : overrides.topics;
+
+      if (!targetPool[categoryId]) {
+        if (categoryType === 'district') {
+          targetPool[categoryId] = [...(DISTRICT_SCENERY_POOLS[categoryId] || [])];
+        } else {
+          const defaultTopic = THEMATIC_SOCIAL_POOLS.find((p) => p.domain === categoryId);
+          targetPool[categoryId] = [...(defaultTopic?.images || [])];
+        }
+      }
+
+      const foundIndex = targetPool[categoryId].findIndex((img) => img.url === imageUrl);
+      if (foundIndex !== -1) {
+        targetPool[categoryId][foundIndex].label = cleanLabel;
+      } else {
+        // If not in existing array, push it
+        targetPool[categoryId].push({ url: imageUrl, label: cleanLabel });
+      }
+
+      await authorization.service.from('site_settings').upsert({
+        key: 'social_thematic_image_pools',
+        value: overrides,
+        updated_at: new Date().toISOString(),
+      });
+
+      return Response.json({
+        success: true,
+        message: `Image description updated successfully.`,
+        categories: getThematicCatalog(overrides),
+      });
+    }
+
     if (action === 'remove') {
       if (!categoryId || !imageUrl) {
         return Response.json({ error: 'categoryId and imageUrl are required.' }, { status: 400 });
