@@ -1187,7 +1187,51 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     ],
   },
 
-  // 14. National & Global Broadsheet / Wire / Diplomacy (Satellite telemetry, global architecture)
+  // 14. Protests / Demonstrations / Strikes / Aspirants Agitations / Assembly Uproar
+  {
+    domain: 'protests_demonstrations',
+    keywords: /\b(protest|protests|protested|protesting|protester|protesters|strike|strikes|striking|hunger strike|demonstration|demonstrations|demonstrating|demonstrators|rally|rallies|sit-in|dharna|agitation|agitations|aspirants|jkssb|jkpsc|uproar|sloganeering|placard|placards|boycott|demands|outrage|gherao|march|protest march)\b/i,
+    images: [
+      {
+        url: '/images/protest/protest-1.png',
+        label: 'Mass Aspirants & Students Protest Outside Press Club Jammu',
+      },
+      {
+        url: '/images/protest/protest-2.jpg',
+        label: 'Youth Demonstration with National Flags & Social Justice Placards',
+      },
+      {
+        url: '/images/protest/protest-3.png',
+        label: 'Jammu & Kashmir Services Selection Board (JKSSB) Signboard',
+      },
+      {
+        url: '/images/protest/protest-4.png',
+        label: 'Peaceful Winter Sit-In Demonstration with Placards in Kashmir',
+      },
+      {
+        url: '/images/protest/protest-5.png',
+        label: 'Evening Torchlight & Mobile Screen Protest Demonstration',
+      },
+      {
+        url: '/images/protest/protest-6.jpg',
+        label: 'Employees Rain Sit-In Demonstration with Umbrellas & Demands',
+      },
+      {
+        url: '/images/protest/protest-7.png',
+        label: 'Protesters Silhouette Raising Placards & Banners Graphic',
+      },
+      {
+        url: '/images/protest/protest-8.png',
+        label: 'Defiant Raised Fists Demonstration Graphic',
+      },
+      {
+        url: '/images/protest/protest-9.jpg',
+        label: 'Legislative Assembly House Uproar, Confrontation & Protest',
+      },
+    ],
+  },
+
+  // 15. National & Global Broadsheet / Wire / Diplomacy (Satellite telemetry, global architecture)
   {
     domain: 'global_national_wire',
     keywords: /\b(international|diplomacy|foreign affairs|united nations|un|israel|gaza|russia|ukraine|china|lac|border dispute|national|union cabinet|parliament|policy|new delhi|global wire|white house)\b/i,
@@ -1422,6 +1466,21 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
+  // 0.8 Protests, Demonstrations, Strikes & Aspirants Agitations
+  const isProtestStory =
+    category.toLowerCase().includes('protest') ||
+    /\b(protest|protests|protested|protesting|strike|strikes|striking|hunger strike|demonstration|demonstrations|rally|rallies|sit-in|dharna|agitation|agitations|aspirants|jkssb|jkpsc|uproar|sloganeering|placard|boycott|gherao)\b/i.test(title) ||
+    /\b(protest|protests|protested|protesting|hunger strike|demonstration|sit-in|dharna|aspirants|jkssb)\b/i.test(combined);
+  if (isProtestStory) {
+    const protestPool =
+      context?.customOverrides?.topics?.['protests_demonstrations'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'protests_demonstrations')?.images;
+    if (protestPool && protestPool.length > 0) {
+      const idx = absHash % protestPool.length;
+      return protestPool[idx].url;
+    }
+  }
+
   // 1. District-First Priority: If news mentions or originates from a specific J&K district
   // (e.g. Doda, Kishtwar, Jammu, Poonch, Rajouri, Ramban, Ladakh, etc.),
   // STRICTLY prioritize that district's authentic landscape & architectural photography!
@@ -1582,6 +1641,12 @@ export const THEMATIC_CATEGORY_METADATA: Record<
     emoji: '🔥',
     description: 'Infernos, building fires, cylinder blasts, fire tender rescue operations.',
     keywordsSample: 'fire, blaze, inferno, gutted, cylinder blast, firefighters, rescue',
+  },
+  protests_demonstrations: {
+    name: 'Protests & Demonstrations',
+    emoji: '✊',
+    description: 'Public rallies, aspirant agitations, sit-ins, strikes, and assembly uproars.',
+    keywordsSample: 'protest, strike, demonstration, rally, sit-in, dharna, aspirants, jkssb, uproar',
   },
   global_national_wire: {
     name: 'National & Global Wire',
