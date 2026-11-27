@@ -599,7 +599,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       return Response.json({
         success: true,
         status: 'ready',
-        engineUsed,
+        engineUsed: usedEngine,
         geminiWorking: geminiSucceeded,
         geminiMessage: geminiErrorMessage,
         message: geminiSucceeded
