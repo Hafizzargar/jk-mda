@@ -372,16 +372,43 @@ async function runAutonomousPublish() {
 
   console.log(`Fetched ${pendingDrafts.length} pending drafts.`);
 
-  // 2. Fetch published articles for deduplication
+  // 2. Fetch published articles for semantic/token-overlap deduplication
   const { data: published } = await supabase
     .from('articles')
     .select('id, title, slug');
 
-  const pubNorms = new Set(
-    published.map((p) =>
-      p.title.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30)
-    )
-  );
+  const STOPWORDS = new Set([
+    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'after',
+    'amid', 'under', 'near', 'across', 'gets', 'says', 'amidst', 'during', 'between',
+  ]);
+  const extractTokens = (text) =>
+    (text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+
+  const isDuplicateHeadline = (candidateTitle, existingTitles) => {
+    const tokensA = new Set(extractTokens(candidateTitle));
+    if (tokensA.size === 0) return false;
+    for (const existing of existingTitles) {
+      const tokensB = new Set(extractTokens(existing));
+      if (tokensB.size === 0) continue;
+      let intersection = 0;
+      for (const t of tokensA) {
+        if (tokensB.has(t)) intersection++;
+      }
+      const union = new Set([...tokensA, ...tokensB]).size;
+      const jaccard = intersection / union;
+      const overlapMin = intersection / Math.min(tokensA.size, tokensB.size);
+      if (intersection >= 4 || (intersection >= 3 && overlapMin >= 0.5) || jaccard >= 0.4) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const publishedTitles = (published || []).map((p) => p.title).filter(Boolean);
 
   let publishedCount = 0;
   const processedDraftIds = [];
@@ -431,9 +458,11 @@ async function runAutonomousPublish() {
   for (const item of selectedDrafts) {
     const { geo } = item;
     const headline = buildBroadsheetHeadline(item.source_title, geo.district, geo.category);
-    const norm = headline.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
 
-    if (pubNorms.has(norm)) {
+    if (
+      isDuplicateHeadline(headline, publishedTitles) ||
+      isDuplicateHeadline(item.source_title, publishedTitles)
+    ) {
       console.log(`Skipping duplicate: "${headline}"`);
       // Mark as approved so it doesn't linger
       await supabase.from('ai_drafts').update({ status: 'approved' }).eq('id', item.id);
@@ -527,7 +556,7 @@ async function runAutonomousPublish() {
       })
       .eq('id', item.id);
 
-    pubNorms.add(norm);
+    publishedTitles.push(headline);
     publishedCount++;
     console.log(`[PUBLISHED] [${geo.district || geo.category}] "${headline}" -> ${featuredImage.slice(0, 70)}...`);
   }
