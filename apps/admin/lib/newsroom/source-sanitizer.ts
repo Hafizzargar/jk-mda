@@ -326,7 +326,8 @@ export function rewriteHeadlineOriginal(
  */
 function paraphraseLeadSentence(snippet: string, headline: string, dateline: string): string {
   if (!snippet || snippet.length < 20) {
-    return `${dateline} In a major development concerning ${headline.toLowerCase().replace(/^(?:special report|environmental watch|civic initiative|national report|economy report):\s*/i, '')}, administrative and statutory authorities have initiated comprehensive procedural reviews following official updates.`;
+    const cleanTopic = headline.replace(/^(?:special report|environmental watch|civic initiative|national report|economy report):\s*/i, '').replace(/[.;:,\s]+$/, '').trim();
+    return `${dateline} In a major development concerning "${cleanTopic}", administrative and statutory authorities have initiated comprehensive procedural reviews following official updates.`;
   }
 
   // Clean raw wire intro boilerplates
@@ -340,8 +341,10 @@ function paraphraseLeadSentence(snippet: string, headline: string, dateline: str
     return `${dateline} A major citizen mobilization gained significant traction as over 1,200 formal representations were officially lodged by local residents and civic forums opposing proposed administrative clearances.`;
   }
 
-  // Active editorial paraphrasing
-  clean = clean.charAt(0).toLowerCase() + clean.slice(1);
+  // Preserve proper nouns, titles (Dr., Mr., CM, LG), and acronyms; only lowercase generic leading words
+  if (/^(?:The|A|An|In|On|At|For|With|After|Before|Amid|Over|More|Several|Officials|Authorities|Residents|Students|Police)\b/.test(clean)) {
+    clean = clean.charAt(0).toLowerCase() + clean.slice(1);
+  }
   return `${dateline} Ground reports and official communications indicate that ${clean}`;
 }
 

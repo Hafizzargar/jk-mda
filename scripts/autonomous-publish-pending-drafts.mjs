@@ -140,14 +140,16 @@ function selectAuthenticPhoto(district, category, text) {
 
 function sanitizeHeadlineText(raw) {
   let h = (raw || '').trim();
-  // Strip competitor media mentions
+  // Strip competitor media mentions and social channel prefixes (e.g. "JKLH. . ", "Pahadi Explorer. . ")
+  h = h.replace(/^(?:JKLH|JK\s*News|Pahadi\s*Explorer|Gulistan\s*News|Kashmir\s*Crown|JK\s*Update)\s*(?:\.\s*)+/gi, '');
   h = h.replace(/\b(Greater Kashmir|Daily Excelsior|The Tribune|Tribune|Kashmir Observer|Rising Kashmir|Chenab Times|Cross Town News|PTI|ANI|UNI|BBC|Reuters|Al Jazeera|NDTV|News18|India Today|Zee News|DD News|Kashmir Indepth|Gulistan News Channel|State Times)\b/gi, '');
   // Strip social tags and metadata
   h = h.replace(/#\w+/g, '');
   h = h.replace(/-(?:\s*Facebook|\s*YouTube|\s*Instagram|\s*DD News|\s*News18J&K|\s*Kashmir Indepth|\s*Kashmiruzma).*/gi, '');
   h = h.replace(/^(?:[A-Za-z\s]+ Civic Dispatch|[A-Za-z\s]+ Report|Civic Dispatch|Ground Report|Special Report|Report:\s*Mir Imran):\s*/i, '');
-  h = h.replace(/\s*[-–—|:]\s*$/g, '');
-  h = h.replace(/^\s*[-–—|:]\s*/g, '');
+  h = h.replace(/(?:\.\.\.|…)+$/g, '');
+  h = h.replace(/\s*[-–—|:;,]\s*$/g, '');
+  h = h.replace(/^\s*[-–—|:;.]+\s*/g, '');
   h = h.replace(/\s+/g, ' ').trim();
   return h;
 }
@@ -323,18 +325,15 @@ function buildBroadsheetHeadline(rawTitle, district, category) {
   h = h.replace(/^govt\s+/i, 'Administration ');
   h = h.replace(/^police\s+arrests\s+/i, 'Police Arrest ');
   h = h.replace(/\bexpresses\s+concern\b/i, 'Voices Urgent Concern');
-
-  // Ensure under 12 words
-  const words = h.split(/\s+/);
-  if (words.length > 12) {
-    h = words.slice(0, 11).join(' ') + '...';
-  }
+  h = h.replace(/(?:\.\.\.|…)+$/g, '').replace(/\s*[-–—|:;,]\s*$/g, '').trim();
 
   return h;
 }
 
 function synthesizeArticleBody(headline, dateline, district, category) {
-  const p1 = `${dateline} Verified dispatches and field bulletins indicate that administrative authorities and local representatives are actively coordinating public measures regarding ${headline.toLowerCase().replace(/^[a-z]+:\s*/, '')}. Regulatory protocols and field inspection teams have been mobilized across designated corridors to ensure standard service delivery and transparent public communication.`;
+  // Preserve proper nouns, titles (Dr., CM, LG, ADC), and place names — NEVER lowercase the headline!
+  const cleanTopic = headline.replace(/^[A-Za-z\s]+:\s*/, '').replace(/[.;:,\s]+$/, '').trim();
+  const p1 = `${dateline} Verified dispatches and field bulletins indicate that administrative authorities and local representatives are actively coordinating public measures regarding "${cleanTopic}". Regulatory protocols and field inspection teams have been mobilized across designated corridors to ensure standard service delivery and transparent public communication.`;
 
   let p2 = '';
   if (district === 'doda' || district === 'kishtwar' || district === 'ramban') {
@@ -443,7 +442,14 @@ async function runAutonomousPublish() {
 
     const featuredImage = selectAuthenticPhoto(geo.district, geo.category, `${headline} ${item.source_title}`);
     const bodyContent = synthesizeArticleBody(headline, geo.dateline, geo.district, geo.category);
-    const excerpt = bodyContent.split('\n\n')[0].replace(/^[A-Z\s&—–-]+—\s*/, '').slice(0, 300);
+    const rawExcerpt = bodyContent.split('\n\n')[0].replace(/^[A-Z\s&—–-]+—\s*/, '').trim();
+    const firstSentenceEnd = rawExcerpt.indexOf('. ');
+    const excerpt =
+      firstSentenceEnd > 40 && firstSentenceEnd < 260
+        ? rawExcerpt.slice(0, firstSentenceEnd + 1)
+        : rawExcerpt.length <= 280
+        ? rawExcerpt
+        : rawExcerpt.slice(0, 280).replace(/\s+\S*$/, '') + '.';
 
     const words = headline
       .toLowerCase()
