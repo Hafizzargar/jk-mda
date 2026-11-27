@@ -48,19 +48,33 @@ export function SiteNavbar({
   const [loadingRegion, setLoadingRegion] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isNavHidden, setIsNavHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Smooth scroll listener to dynamically compact navbar on scroll
+  // Smooth scroll listener: compact navbar on initial scroll, auto-hide on scroll down, reveal on scroll up
   useEffect(() => {
     let ticking = false;
     const handleScroll = () => {
       if (!ticking) {
         window.requestAnimationFrame(() => {
-          const scrollY = window.scrollY || document.documentElement.scrollTop;
+          const scrollY = Math.max(0, window.scrollY || document.documentElement.scrollTop);
           setIsScrolled(scrollY > 35);
+
+          if (scrollY <= 80) {
+            setIsNavHidden(false);
+            lastScrollYRef.current = scrollY;
+          } else if (scrollY > lastScrollYRef.current + 10) {
+            setIsNavHidden(true);
+            lastScrollYRef.current = scrollY;
+          } else if (scrollY < lastScrollYRef.current - 10) {
+            setIsNavHidden(false);
+            lastScrollYRef.current = scrollY;
+          }
+
           ticking = false;
         });
         ticking = true;
@@ -245,6 +259,10 @@ export function SiteNavbar({
   return (
     <header
       className={`w-full sticky top-0 z-50 transition-all duration-300 ${
+        isNavHidden && !mobileMenuOpen
+          ? '-translate-y-full pointer-events-none'
+          : 'translate-y-0'
+      } ${
         isScrolled
           ? isDark
             ? 'shadow-md bg-slate-950/95 border-b border-slate-800 backdrop-blur-md'
