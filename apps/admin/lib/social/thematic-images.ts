@@ -1424,11 +1424,10 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
-  // 0.5 Government Circular / Secretariat Orders / Administrative Notifications
-  const isGovtStory =
-    category.toLowerCase().includes('govern') ||
+  // 0.45 Explicit Government Circular / Secretariat Orders / Administrative Notifications
+  const isSecretariatOrder =
     /\b(civil secretariat|secretariat issues|administrative notification|all deputy commissioners|general administration department|gad order)\b/i.test(title);
-  if (isGovtStory) {
+  if (isSecretariatOrder) {
     const govtPool =
       context?.customOverrides?.topics?.['government_administration'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'government_administration')?.images;
@@ -1438,10 +1437,10 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
-  // 0.6 Environment & Pollution Tribunal
+  // 0.5 Environment & Pollution Tribunal (top priority before district scenery)
   const isEnvStory =
     category.toLowerCase().includes('environ') ||
-    /\b(tribunal|dump|pollution|ngt|wetland)\b/i.test(title);
+    /\b(tribunal|dump|dumping|pollution|ngt|wetland|environment|environmental|ecology|ecological|forest|afforestation|deforestation|plantation|greenery|swachh|sanitation)\b/i.test(title);
   if (isEnvStory) {
     const envPool =
       context?.customOverrides?.topics?.['environment_waste_tribunal'] ||
@@ -1452,7 +1451,7 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
-  // 0.7 Healthcare & Clinical Hospital
+  // 0.6 Healthcare & Clinical Hospital
   const isHealthStory =
     category.toLowerCase().includes('health') ||
     /\b(hospital|doctors|doctor|surgery|clinic|skims|gmc|patient|medical|healthcare)\b/i.test(title);
@@ -1466,7 +1465,7 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
-  // 0.8 Protests, Demonstrations, Strikes & Aspirants Agitations
+  // 0.7 Protests, Demonstrations, Strikes & Aspirants Agitations
   const isProtestStory =
     category.toLowerCase().includes('protest') ||
     /\b(protest|protests|protested|protesting|strike|strikes|striking|hunger strike|demonstration|demonstrations|rally|rallies|sit-in|dharna|agitation|agitations|aspirants|jkssb|jkpsc|uproar|sloganeering|placard|boycott|gherao)\b/i.test(title) ||
@@ -1481,10 +1480,9 @@ export function selectThematicSocialImage(context?: {
     }
   }
 
-  // 1. District-First Priority: If news mentions or originates from a specific J&K district
-  // (e.g. Doda, Kishtwar, Jammu, Poonch, Rajouri, Ramban, Ladakh, etc.),
-  // STRICTLY prioritize that district's authentic landscape & architectural photography!
-  // This completely eliminates foreign skyscrapers, corporate stock rooms, or mismatched Kashmir photos for Chenab Valley/Jammu news.
+  // 1. District-First Priority for Development, Infrastructure, Governance & Regional News:
+  // If news is not an emergency/event above (e.g. development in Jammu, road project in Doda, civic work in Srinagar),
+  // strictly use that district's authentic landscape & landmark photography.
   const matchedDistrictKey =
     normalizeDistrictKey(title) ||
     normalizeDistrictKey(rawDistrict) ||
@@ -1495,6 +1493,20 @@ export function selectThematicSocialImage(context?: {
     if (districtPool && districtPool.length > 0) {
       const idx = absHash % districtPool.length;
       return districtPool[idx].url;
+    }
+  }
+
+  // 1.5 Government Circular / Secretariat Orders (when no specific district scenery matched)
+  const isGovtStory =
+    category.toLowerCase().includes('govern') ||
+    /\b(civil secretariat|secretariat issues|administrative notification|all deputy commissioners|general administration department|gad order)\b/i.test(title);
+  if (isGovtStory) {
+    const govtPool =
+      context?.customOverrides?.topics?.['government_administration'] ||
+      THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'government_administration')?.images;
+    if (govtPool && govtPool.length > 0) {
+      const idx = absHash % govtPool.length;
+      return govtPool[idx].url;
     }
   }
 
