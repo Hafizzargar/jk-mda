@@ -250,10 +250,41 @@ export default function AIDraftsApprovalPage() {
 
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json.error || 'Failed to convert draft with Gemini.');
+        toast.error(json.error || 'Failed to convert draft with AI.');
       } else {
-        toast.success(json.message || '✨ Converted with Gemini! Moved to Ready for approval.');
-        await loadDrafts();
+        toast.success(json.message || '✨ AI Write complete! Moved to Ready for approval.');
+        // Clear any stale local edits so Story Inspector immediately shows the new AI-written headline/summary/body
+        setEditedTitles((prev) => {
+          const next = { ...prev };
+          delete next[draftId];
+          return next;
+        });
+        setEditedSummaries((prev) => {
+          const next = { ...prev };
+          delete next[draftId];
+          return next;
+        });
+        setEditedCategories((prev) => {
+          const next = { ...prev };
+          delete next[draftId];
+          return next;
+        });
+        if (editingDraftId === draftId) {
+          setEditingDraftId(null);
+        }
+        // If the drawer is open on this draft and status changed (e.g. pending -> ready), switch tab to keep it visible
+        if (json.draft) {
+          setDrafts((prev) => {
+            const exists = prev.some((d) => d.id === draftId);
+            return exists ? prev.map((d) => (d.id === draftId ? json.draft : d)) : [json.draft, ...prev];
+          });
+          setSelectedDraftId(draftId);
+        }
+        if (isDrawerOpen && json.status && json.status !== activeTab) {
+          setActiveTab(json.status);
+        } else {
+          await loadDrafts();
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'Conversion request failed.');
@@ -1599,10 +1630,17 @@ export default function AIDraftsApprovalPage() {
                     onClick={async () => {
                       await handleConvertWithGemini(activeDraft.id);
                     }}
-                    className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 text-white font-bold px-3 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                    className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 text-white font-bold px-3 py-1.5 text-xs transition cursor-pointer disabled:opacity-60 flex items-center gap-1.5 shadow-sm"
                   >
-                    <span>✨</span>
-                    <span>{actionLoading[activeDraft.id] === 'convert_with_gemini' ? 'Writing Full Article...' : 'AI Write Full Article (3+ Paragraphs)'}</span>
+                    {actionLoading[activeDraft.id] === 'convert_with_gemini' ? (
+                      <svg className="w-3.5 h-3.5 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                      </svg>
+                    ) : (
+                      <span>✨</span>
+                    )}
+                    <span>{actionLoading[activeDraft.id] === 'convert_with_gemini' ? 'AI Writing Full Article...' : 'AI Write Full Article (3+ Paragraphs)'}</span>
                   </button>
                   <button
                     type="button"
@@ -1613,6 +1651,20 @@ export default function AIDraftsApprovalPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Visible AI Writing Loader Banner inside Story Inspector */}
+              {actionLoading[activeDraft.id] === 'convert_with_gemini' && (
+                <div className="rounded-xl border border-purple-500/40 bg-purple-950/50 px-4 py-3 flex items-center gap-3 animate-pulse">
+                  <svg className="w-5 h-5 animate-spin text-purple-400 shrink-0" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  <div className="text-xs">
+                    <p className="font-bold text-purple-200">AI is rewriting Headline, Lead Summary & Full Article Body...</p>
+                    <p className="text-purple-300/80">Polishing vocabulary, stripping source clutter, and translating to Hindi & Urdu.</p>
+                  </div>
+                </div>
+              )}
 
               {/* Source & Original URL */}
               <div className="flex items-center justify-between text-xs text-slate-400">

@@ -309,17 +309,28 @@ export async function POST(request: Request) {
       const isInternational = geoClassification.scope === 'International';
       const isNational = geoClassification.scope === 'National';
 
+      const cleanRawInputSummary = (draft.summary || draft.source_title || '')
+        .replace(/<iframe[\s\S]*?<\/iframe>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/(?:^[A-Z\s&/]+—\s*)?(?:ground reports and official communications indicate that\s*)+/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
       // Synthesize & rewrite with Gemini (fresh, simple, authoritative language)
       const prompt = `You are a senior investigative journalist writing for KJCPL Newsroom (Jammu & Kashmir).
 Convert and rewrite the following news report into an IN-DEPTH, ORIGINAL, captivating news dispatch.
 
 STRICT EDITORIAL RULES:
-1. HEADLINE: Create a fresh, compelling, 100% original English headline in active voice. Never copy verbatim.
+1. HEADLINE: Create a fresh, compelling, 100% original English headline in active voice using stronger, sharper journalistic words. Never copy verbatim.
 2. ZERO COMPETITOR & ZERO BYLINE INTEGRITY: Look 100% like KJCPL Ground Bureau wrote it. NEVER mention external newspapers or wires (e.g. Greater Kashmir, Daily Excelsior, Tribune, PTI, ANI, BBC) or external journalist bylines (e.g. "writes Frank Gardner"). Attribute directly to primary officials, authorities, or on-ground observers.
 3. SEMANTIC RE-IMAGINING & DEEP PARAPHRASING (SAME MEANING, DIFFERENT WORDS):
-   - Comprehend the core factual meaning deeply, then express the same facts using completely new sentence structures, fresh vocabulary, and natural journalistic phrasing.
+   - Comprehend the core factual meaning deeply, then express the same facts using completely new sentence structures, elevated vocabulary, and natural journalistic phrasing.
    - Example: If the source wire says "He is going to Jammu", understand the meaning and write: "They may have to travel to Jammu" or "Arrangements are underway for transit to Jammu."
-   - Never mirror the grammatical syntax of the input wire. Shift clause order, expand context, and write in clear, simple language so everyday readers understand easily.
+   - Never mirror the grammatical syntax of the input wire. Shift clause order, expand context, and write in clear, authoritative English so everyday readers understand easily.
 4. IN-DEPTH 3-TO-4 PARAGRAPH ARTICLE BODY (MINIMUM 250 TO 400 WORDS):
    - You MUST write a rich, multi-paragraph news article (NOT just 1 or 2 lines!).
    - Even if the input wire text is very short (1-2 sentences), expand it thoroughly with the full military, political, or administrative context, background history, statements, and future outlook.
@@ -328,32 +339,75 @@ STRICT EDITORIAL RULES:
    - Paragraph 3: Official statements, geopolitical/civic context, and expert or diplomatic assessments.
    - Paragraph 4: Future outlook, public impact, and strategic implications.
    - Separate paragraphs cleanly with double newlines (\\n\\n).
-4. LEAD SUMMARY / EXCERPT:
+5. LEAD SUMMARY / EXCERPT:
    - Provide a clean, punchy 2-to-3 sentence lead excerpt (40 to 60 words) highlighting the core development for previews.
-5. CATEGORY & SCOPE:
+6. CATEGORY & SCOPE:
    - If the story is outside India -> category MUST BE "International". Dateline must be "GLOBAL DESK —" or foreign capital.
    - If the story is in India outside Jammu & Kashmir -> category MUST BE "National". Dateline must be "NEW DELHI —" or capital city.
    - If the story is in Jammu & Kashmir or Ladakh -> category MUST BE "Local News". Dateline must be the J&K district (e.g. "SRINAGAR —", "DODA —").
-6. MULTILINGUAL OUTPUT:
+7. MULTILINGUAL OUTPUT:
    - "summary_hi": Full professional Hindi translation of the complete multi-paragraph article in Devanagari script.
    - "summary_ur": Full professional Urdu translation of the complete multi-paragraph article in Nastaliq script.
-7. CLAIMS:
+8. CLAIMS:
    - "claims": Array of 3 to 5 verified factual sentences.
 
 Input Title: ${draft.source_title}
-Input Content: ${draft.summary || draft.source_title}
+Input Content: ${cleanRawInputSummary || draft.source_title}
 
 Return valid JSON with keys: "headline", "excerpt", "summary", "category", "district", "tags", "claims", "summary_hi", "summary_ur".`;
 
+      const stripHtmlNoise = (val: string) =>
+        stripExternalSourcesFromText(
+          (val || '')
+            .replace(/<iframe[\s\S]*?<\/iframe>/gi, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+        );
+
       let convertedHeadline = draft.source_title;
-      let convertedSummary = draft.summary;
-      let convertedExcerpt = draft.summary?.slice(0, 200) || '';
+      let convertedSummary = cleanRawInputSummary || draft.summary;
+      let convertedExcerpt = (cleanRawInputSummary || draft.summary || '').slice(0, 200).trim();
       let convertedHi = draft.summary_hi;
       let convertedUr = draft.summary_ur;
       let convertedCategory = geoClassification.category;
       let convertedDistrict = geoClassification.district || draft.district;
       let convertedTags = draft.tags || [];
       let convertedClaims = Array.isArray(draft.claims) ? draft.claims : [];
+
+      const applyParsedAiOutput = (parsed: any) => {
+        if (parsed.headline) {
+          convertedHeadline = sanitizeHeadline(parsed.headline);
+          geminiSucceeded = true;
+        }
+        if (parsed.summary) convertedSummary = stripHtmlNoise(parsed.summary);
+        if (parsed.excerpt) convertedExcerpt = stripHtmlNoise(parsed.excerpt);
+        if (parsed.summary_hi) convertedHi = stripExternalSourcesFromText(parsed.summary_hi);
+        if (parsed.summary_ur) convertedUr = stripExternalSourcesFromText(parsed.summary_ur);
+
+        if (parsed.category) {
+          const normCat = String(parsed.category).trim().toLowerCase();
+          if (normCat.includes('problem') || normCat.includes('civic') || geoClassification.category === 'Problems') {
+            convertedCategory = 'Problems';
+          } else if (geoClassification.scope === 'Local News') {
+            convertedCategory = 'Local News';
+          } else if (normCat.includes('internation') || normCat.includes('global') || normCat.includes('world') || isInternational) {
+            convertedCategory = 'International';
+          } else if (normCat.includes('nation') || isNational) {
+            convertedCategory = 'National';
+          } else {
+            convertedCategory = geoClassification.category;
+          }
+        }
+        if (geoClassification.district) {
+          convertedDistrict = geoClassification.district;
+        } else if (parsed.district) {
+          convertedDistrict = String(parsed.district).toLowerCase();
+        }
+        if (Array.isArray(parsed.tags)) convertedTags = parsed.tags;
+        if (Array.isArray(parsed.claims)) convertedClaims = parsed.claims;
+      };
 
       const keys = getOrderedKeyCascade();
       let geminiSucceeded = false;
@@ -376,36 +430,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
             if (text) {
               const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
-              if (parsed.headline) {
-                convertedHeadline = sanitizeHeadline(parsed.headline);
-                geminiSucceeded = true;
-              }
-              if (parsed.summary) convertedSummary = stripExternalSourcesFromText(parsed.summary);
-              if (parsed.excerpt) convertedExcerpt = stripExternalSourcesFromText(parsed.excerpt);
-              if (parsed.summary_hi) convertedHi = stripExternalSourcesFromText(parsed.summary_hi);
-              if (parsed.summary_ur) convertedUr = stripExternalSourcesFromText(parsed.summary_ur);
-              
-              if (parsed.category) {
-                const normCat = parsed.category.trim().toLowerCase();
-                if (normCat.includes('problem') || normCat.includes('civic') || geoClassification.category === 'Problems') {
-                  convertedCategory = 'Problems';
-                } else if (geoClassification.scope === 'Local News') {
-                  convertedCategory = 'Local News';
-                } else if (normCat.includes('internation') || normCat.includes('global') || normCat.includes('world') || isInternational) {
-                  convertedCategory = 'International';
-                } else if (normCat.includes('nation') || isNational) {
-                  convertedCategory = 'National';
-                } else {
-                  convertedCategory = geoClassification.category;
-                }
-              }
-              if (geoClassification.district) {
-                convertedDistrict = geoClassification.district;
-              } else if (parsed.district) {
-                convertedDistrict = String(parsed.district).toLowerCase();
-              }
-              if (Array.isArray(parsed.tags)) convertedTags = parsed.tags;
-              if (Array.isArray(parsed.claims)) convertedClaims = parsed.claims;
+              applyParsedAiOutput(parsed);
               markKeySuccess(key);
               break;
             }
@@ -414,6 +439,44 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           }
         } catch {
           // Continue to next key
+        }
+      }
+
+      // OpenRouter free LLM fallback if Gemini keys are exhausted or unavailable
+      const openRouterKey = process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY;
+      if (!geminiSucceeded && openRouterKey) {
+        const models = (process.env.AI_MODELS || 'google/gemini-2.0-flash-exp:free,meta-llama/llama-3.3-70b-instruct:free')
+          .split(',')
+          .map((m) => m.trim())
+          .filter(Boolean);
+
+        for (const model of models.slice(0, 3)) {
+          try {
+            const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${openRouterKey}`,
+              },
+              body: JSON.stringify({
+                model,
+                messages: [{ role: 'user', content: prompt }],
+                response_format: { type: 'json_object' },
+              }),
+              signal: AbortSignal.timeout(20000),
+            });
+            if (orRes.ok) {
+              const orJson = await orRes.json();
+              const orText = orJson.choices?.[0]?.message?.content;
+              if (orText) {
+                const parsed = JSON.parse(orText.replace(/```json|```/g, '').trim());
+                applyParsedAiOutput(parsed);
+                if (geminiSucceeded) break;
+              }
+            }
+          } catch {
+            // Try next model
+          }
         }
       }
 
@@ -427,7 +490,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         const fallbackHeadline = rewriteHeadlineOriginal(draft.source_title, geoClassification.category, geoClassification.district);
         const fallbackSummary = synthesizeFullOriginalBody({
           headline: fallbackHeadline,
-          rawSnippet: draft.summary,
+          rawSnippet: cleanRawInputSummary,
           category: geoClassification.category,
           district: geoClassification.district,
           dateline: geoClassification.dateline,
@@ -435,7 +498,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         });
         convertedHeadline = fallbackHeadline;
         convertedSummary = fallbackSummary;
-        convertedExcerpt = fallbackSummary.slice(0, 200).trim();
+        convertedExcerpt = fallbackSummary.slice(0, 220).replace(/\s+\S*$/, '').trim();
       }
 
       // 3. Recommended Editorial Image with Authentic District Priority
@@ -581,7 +644,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       }
 
       // Otherwise, move to Ready for approval
-      await service
+      const { data: updatedDraft } = await service
         .from('ai_drafts')
         .update({
           source_title: convertedHeadline,
@@ -594,7 +657,9 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           claims: claimsPayload,
           status: 'ready',
         })
-        .eq('id', draft.id);
+        .eq('id', draft.id)
+        .select('*')
+        .single();
 
       return Response.json({
         success: true,
@@ -603,9 +668,10 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         geminiWorking: geminiSucceeded,
         geminiMessage: geminiErrorMessage,
         message: geminiSucceeded
-          ? '✨ Converted with Gemini! Story moved to Ready for approval.'
+          ? '✨ Converted with AI! Story moved to Ready for approval.'
           : '⚡ Gemini AI unavailable (rate-limited) — Converted with Instant News (In-House Synthesizer)! Story moved to Ready for approval.',
         draftId: draft.id,
+        draft: updatedDraft || null,
       });
     }
 
