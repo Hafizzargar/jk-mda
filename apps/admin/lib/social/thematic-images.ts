@@ -707,11 +707,51 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     ],
   },
 
-  // 5. Diplomatic Talks / Peace Summits / Bilateral Dialogue / Treaties (100% People-Free)
+  // 5. Diplomatic Talks / Peace Summits / Bilateral Dialogue / Treaties
   {
     domain: 'talks_diplomacy',
-    keywords: /\b(talk|talks|dialogue|dialogues|summit|peace talks|bilateral talks|roundtable|negotiation|negotiations|negotiate|ceasefire talks|truce talks|treaty|accord|delegation|envoy|diplomatic|diplomat|diplomats|peace pact|mou|bilateral meeting|peace parley)\b/i,
+    keywords: /\b(talk|talks|dialogue|dialogues|summit|peace talks|bilateral talks|roundtable|negotiation|negotiations|negotiate|ceasefire talks|truce talks|treaty|accord|delegation|envoy|diplomatic|diplomat|diplomats|peace pact|mou|bilateral meeting|peace parley|peace summit|peace accord|global summit|foreign minister|foreign affairs)\b/i,
     images: [
+      {
+        url: '/images/diplomacy/diplomacy-1.jpg',
+        label: 'Bilateral Diplomatic Handshake Against International Flags',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-2.png',
+        label: 'International Summit Roundtable Delegates & World Map Concept',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-3.jpg',
+        label: 'United Nations General Assembly Podium & World Diplomatic Stage',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-4.png',
+        label: 'Global Partnership Handshake Over World Map Cartography',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-5.jpg',
+        label: 'International Multilateral Conference Round-Table Delegations',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-6.png',
+        label: 'World Leaders International Peace Summit Delegation Group',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-7.jpg',
+        label: 'Summit Negotiation Table with International Desk Flags',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-8.png',
+        label: 'Bilateral Diplomatic Accord Table with National Delegations',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-9.png',
+        label: 'Global Cooperation Flagpoles & World Map Under Open Sky',
+      },
+      {
+        url: '/images/diplomacy/diplomacy-10.jpg',
+        label: 'Peace Accord Hands Painted as World Map with Flying White Doves',
+      },
       {
         url: 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80',
         label: 'Summit Conference Chamber Microphones & Administrative Desks',
@@ -738,8 +778,88 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
   // 6. Crime / Police / Law Enforcement / Raids / Seizures (Strobe beacons, tactical barricades, evidence desks)
   {
     domain: 'crime_police',
-    keywords: /\b(crime|crimes|police|fir|arrest|arrested|raid|raids|seized|contraband|narcotics|drugs|smuggling|smuggler|smugglers|theft|thief|robbery|scam|fraud|cybercrime|extortion|bribe|bribery|investigation|investigating|detained|suspect|suspects|encounter|terrorist|terrorists|militant|militants|militancy|arms|ammunition|checkpoint|cops|dsp|sp|nia|cbi|manhunt)\b/i,
+    keywords: /\b(crime|crimes|police|fir|arrest|arrested|raid|raids|seized|contraband|narcotics|drugs|smuggling|smuggler|smugglers|theft|thief|robbery|scam|fraud|cybercrime|cyber|hacker|hacking|extortion|bribe|bribery|investigation|investigating|detained|suspect|suspects|encounter|terrorist|terrorists|militant|militants|militancy|arms|ammunition|checkpoint|cops|dsp|sp|ssp|nia|cbi|manhunt|violence|knife|stabbing|assault|women safety)\b/i,
     images: [
+      {
+        url: '/images/crime/crime-1.png',
+        label: 'Yellow Crime Scene Do Not Cross Tape Cordon on Ground',
+      },
+      {
+        url: '/images/crime/crime-2.png',
+        label: 'Handcuffed Prisoner Hands Through Prison Jail Cell Bars',
+      },
+      {
+        url: '/images/crime/crime-3.jpg',
+        label: 'Night Police Line Do Not Cross Perimeter with Strobe Lights',
+      },
+      {
+        url: '/images/crime/crime-4.png',
+        label: 'National Crime Investigation & Anti-Offense Graphic Map',
+      },
+      {
+        url: '/images/crime/crime-5.jpg',
+        label: 'Forensic Crime Scene in Rain with Chalk Body Outline & Patrol Lights',
+      },
+      {
+        url: '/images/crime/crime-6.jpg',
+        label: 'Handcuffed Suspect in Custody Hands Behind Back',
+      },
+      {
+        url: '/images/crime/crime-7.jpg',
+        label: 'Cyber Crime & Global Digital Threat Security Graphic',
+      },
+      {
+        url: '/images/crime/crime-8.png',
+        label: 'Forensic Specialist Photographing Crime Scene Evidence Markers',
+      },
+      {
+        url: '/images/crime/crime-9.png',
+        label: 'Cyber Crime Detection Matrix & Digital Security Padlock',
+      },
+      {
+        url: '/images/crime/crime-10.png',
+        label: 'Anti-Crime Prohibitory Sign Behind Prison Iron Bars',
+      },
+      {
+        url: '/images/crime/crime-11.jpg',
+        label: 'Dark Hooded Cyber Hacker with Glowing Binary Stream Over Map',
+      },
+      {
+        url: '/images/crime/crime-12.jpg',
+        label: 'Stop Violence Against Women & Harassment Awareness Illustration',
+      },
+      {
+        url: '/images/crime/crime-13.png',
+        label: 'Stop Violence Against Women Protest Placard & Red Hand Palm',
+      },
+      {
+        url: '/images/crime/crime-14.png',
+        label: 'Dark Shadow Silhouette of Armed Attacker with Knife',
+      },
+      {
+        url: '/images/crime/crime-15.jpg',
+        label: 'Dramatic Red Crime Scene Do Not Cross Tape Visual',
+      },
+      {
+        url: '/images/crime/crime-16.png',
+        label: 'Official J&K Police Insignia & Ashoka Lion Crest',
+      },
+      {
+        url: '/images/crime/crime-17.png',
+        label: 'J&K Police Official Eagle Emblem Crest',
+      },
+      {
+        url: '/images/crime/crime-18.jpg',
+        label: 'J&K Police & Security Forces Highway Naka & Vehicle Inspection',
+      },
+      {
+        url: '/images/crime/crime-19.jpg',
+        label: 'J&K Police Mobile Command Tactical Operations Vehicle',
+      },
+      {
+        url: '/images/crime/crime-20.jpg',
+        label: 'J&K Police Night Armored Vehicle Cordon & Search Operation (CASO)',
+      },
       {
         url: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1200&q=80',
         label: 'Police Vehicle Strobe Patrol Lights on Empty Road',

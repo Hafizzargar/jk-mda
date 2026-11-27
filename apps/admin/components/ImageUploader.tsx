@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useRef, DragEvent, ChangeEvent } from 'react';
+import { useState, useRef, useEffect, useMemo, DragEvent, ChangeEvent } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getThematicCatalog, ThematicCategoryInfo } from '@/lib/social/thematic-images';
 
 interface ImageUploaderProps {
   value: string;
@@ -19,13 +20,74 @@ export function ImageUploader({
     { label: 'Civic Investigation', url: 'https://images.unsplash.com/photo-1584483766114-2cea6facdf57?auto=format&fit=crop&w=1200&q=80' },
   ],
 }: ImageUploaderProps) {
-  const [activeTab, setActiveTab] = useState<'upload' | 'url'>('upload');
+  const [activeTab, setActiveTab] = useState<'upload' | 'library' | 'url'>('upload');
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Stored Library state
+  const [categories, setCategories] = useState<ThematicCategoryInfo[]>(() => getThematicCatalog());
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Fetch any dynamic database overrides on mount
+  useEffect(() => {
+    let isMounted = true;
+    fetch('/api/settings/social-images')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && data?.categories && Array.isArray(data.categories)) {
+          setCategories(data.categories);
+        }
+      })
+      .catch(() => {
+        // Fallback to static catalog already initialized
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Flattened and filtered images for the stored library tab
+  const filteredLibraryItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const items: {
+      url: string;
+      label: string;
+      categoryId: string;
+      categoryName: string;
+      emoji: string;
+    }[] = [];
+
+    const activePools =
+      selectedCategory === 'all'
+        ? categories
+        : categories.filter((c) => c.id === selectedCategory);
+
+    for (const cat of activePools) {
+      for (const img of cat.images) {
+        const matchesQuery =
+          !query ||
+          img.label.toLowerCase().includes(query) ||
+          cat.name.toLowerCase().includes(query) ||
+          cat.description.toLowerCase().includes(query);
+
+        if (matchesQuery) {
+          items.push({
+            url: img.url,
+            label: img.label,
+            categoryId: cat.id,
+            categoryName: cat.name,
+            emoji: cat.emoji,
+          });
+        }
+      }
+    }
+    return items;
+  }, [categories, selectedCategory, searchQuery]);
 
   const handleUploadFile = async (file: File) => {
     setUploadError(null);
@@ -116,7 +178,7 @@ export function ImageUploader({
       {/* Hidden input to ensure native form submission captures the image URL */}
       <input type="hidden" name="featured_image_url" value={value} />
 
-      {/* Mode Switcher: Upload from System vs Paste URL vs No Image */}
+      {/* Mode Switcher: Upload from System vs Stored Library vs Paste URL vs No Image */}
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -131,6 +193,23 @@ export function ImageUploader({
             <span>💻</span>
             <span>Upload from System</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('library')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
+              activeTab === 'library'
+                ? 'bg-cyan-600 text-white shadow-xs dark:bg-cyan-500 dark:text-slate-950 font-bold'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <span>🏛️</span>
+            <span>Stored Image Library</span>
+            <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300 border border-cyan-300/40 font-mono">
+              {filteredLibraryItems.length}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setActiveTab('url')}
@@ -143,6 +222,7 @@ export function ImageUploader({
             <span>🔗</span>
             <span>Web Image URL</span>
           </button>
+
           <button
             type="button"
             onClick={clearImage}
@@ -168,14 +248,14 @@ export function ImageUploader({
         )}
       </div>
 
-      {!value && (
+      {!value && activeTab !== 'library' && (
         <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/70 p-4 text-center space-y-1">
           <div className="flex items-center justify-center gap-2 text-slate-800 dark:text-slate-200 font-bold text-xs">
             <span>📄</span>
             <span>No Image Required (Text-Only Mode)</span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            This article will publish in broadsheet typography without photos. You can upload an image from your computer or choose a preset anytime.
+            This article will publish in broadsheet typography without photos. You can upload an image, pick from our Stored Library, or paste a URL anytime.
           </p>
         </div>
       )}
@@ -252,7 +332,122 @@ export function ImageUploader({
         </div>
       )}
 
-      {/* Tab 2: Paste Web Image URL */}
+      {/* Tab 2: Stored Image Library (Categorized & Verified Editorial Pools) */}
+      {activeTab === 'library' && (
+        <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 p-4">
+          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            {/* Search Input */}
+            <div className="relative flex-1">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search stored photos (e.g. police, crash, snow, diplomacy, hospital)..."
+                className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* Category Selector */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className={`text-xs px-2.5 py-1.5 rounded-lg whitespace-nowrap transition font-medium ${
+                  selectedCategory === 'all'
+                    ? 'bg-cyan-600 text-white font-bold'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                }`}
+              >
+                All Categories
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`text-xs px-2.5 py-1.5 rounded-lg whitespace-nowrap transition font-medium flex items-center gap-1 ${
+                    selectedCategory === cat.id
+                      ? 'bg-cyan-600 text-white font-bold'
+                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                  }`}
+                >
+                  <span>{cat.emoji}</span>
+                  <span>{cat.name}</span>
+                  <span className="text-[10px] opacity-75">({cat.images.length})</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Grid of Stored Images */}
+          <div className="max-h-[380px] overflow-y-auto pr-1 space-y-2">
+            {filteredLibraryItems.length === 0 ? (
+              <div className="text-center py-8 text-xs text-slate-500 dark:text-slate-400">
+                <span>🔍 No stored images found matching &ldquo;{searchQuery}&rdquo;.</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {filteredLibraryItems.map((item, idx) => {
+                  const isSelected = value === item.url;
+                  return (
+                    <button
+                      key={`${item.url}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        onChange(item.url);
+                        setUploadedFileName(null);
+                        setImageError(false);
+                      }}
+                      className={`group text-left rounded-xl border p-2 transition flex flex-col justify-between overflow-hidden relative ${
+                        isSelected
+                          ? 'border-cyan-500 bg-cyan-950/40 ring-2 ring-cyan-500/80 shadow-md'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/70 hover:border-cyan-500/60 hover:bg-slate-50 dark:hover:bg-slate-900/60'
+                      }`}
+                    >
+                      <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-900 mb-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.url}
+                          alt={item.label}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          loading="lazy"
+                        />
+                        {isSelected && (
+                          <div className="absolute top-1.5 right-1.5 rounded-full bg-cyan-500 text-slate-950 px-2 py-0.5 text-[10px] font-bold shadow-xs">
+                            ✓ Selected
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1 text-[10px] text-cyan-600 dark:text-cyan-400 font-semibold truncate">
+                          <span>{item.emoji}</span>
+                          <span className="truncate">{item.categoryName}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-700 dark:text-slate-300 font-medium line-clamp-2 leading-snug">
+                          {item.label}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Paste Web Image URL */}
       {activeTab === 'url' && (
         <div className="space-y-3">
           <label className="block">
@@ -297,7 +492,7 @@ export function ImageUploader({
         </div>
       )}
 
-      {/* Live Image Preview (Shows for both tabs whenever value is set) */}
+      {/* Live Image Preview (Shows whenever value is set) */}
       {value && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/80 p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">

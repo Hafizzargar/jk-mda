@@ -95,7 +95,11 @@ describe('Social Media Publishing & Distribution', () => {
       id: 'art-crime-1',
     });
     assert.ok(
+      crimePhoto.includes('/images/crime/') ||
       crimePhoto.includes('photo-1563245372') ||
+      crimePhoto.includes('photo-1573068111') ||
+      crimePhoto.includes('photo-1497633762') ||
+      crimePhoto.includes('photo-1676181739') ||
       crimePhoto.includes('photo-1579783900882') ||
       crimePhoto.includes('photo-1508614589041') ||
       crimePhoto.includes('photo-1589829545856'),

@@ -53,6 +53,18 @@ export default function SocialImagesSettingsPage() {
   // Reset confirmation state
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Close modals on Escape key
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setPreviewImage(null);
+        setEditingImage(null);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   async function handleUploadFile(file: File) {
     if (!file.type.startsWith('image/')) {
       toast.error('Please upload a valid image file (JPG, PNG, WebP, AVIF).');
@@ -886,9 +898,25 @@ export default function SocialImagesSettingsPage() {
 
       {/* Interactive 1080x1080 News Card Preview Modal */}
       {previewImage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm overflow-y-auto animate-fadeIn"
+          onClick={() => setPreviewImage(null)}
+        >
+          {/* Floating High-Visibility Close Button */}
+          <button
+            type="button"
+            onClick={() => setPreviewImage(null)}
+            className="fixed top-3 right-3 sm:top-5 sm:right-5 z-[60] w-10 h-10 bg-slate-800/95 hover:bg-slate-700 text-white rounded-full flex items-center justify-center text-lg font-bold shadow-2xl border border-slate-600 transition"
+            title="Close Preview (or press Esc)"
+          >
+            ✕
+          </button>
+
+          <div
+            className="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
               <div>
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
                   <span>📰 Live News Card Rendering</span>
@@ -904,8 +932,8 @@ export default function SocialImagesSettingsPage() {
               </button>
             </div>
 
-            {/* Simulated 1080x1080 Satori News Card */}
-            <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-cyan-500/30 shadow-2xl bg-slate-950 flex flex-col justify-between p-6 sm:p-8">
+            {/* Simulated 1080x1080 Satori News Card - Responsive to Viewport Height */}
+            <div className="relative aspect-square max-h-[55vh] w-full rounded-xl overflow-hidden border border-cyan-500/30 shadow-2xl bg-slate-950 flex flex-col justify-between p-5 sm:p-6 mx-auto">
               {/* Background Photo */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -940,28 +968,29 @@ export default function SocialImagesSettingsPage() {
               </div>
 
               {/* Card Body (Headline & Dateline) */}
-              <div className="relative z-10 space-y-3">
-                <div className="text-[11px] font-mono font-semibold tracking-wider text-cyan-300 uppercase">
+              <div className="relative z-10 space-y-2 sm:space-y-3">
+                <div className="text-[10px] sm:text-[11px] font-mono font-semibold tracking-wider text-cyan-300 uppercase">
                   SRINAGAR • {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </div>
 
-                <h3 className="text-lg sm:text-xl font-extrabold text-white leading-snug drop-shadow-md">
+                <h3 className="text-sm sm:text-base font-extrabold text-white leading-snug drop-shadow-md line-clamp-3">
                   Administrative Review Greenlights Multi-Crore Regional Development Package in High-Level Meeting
                 </h3>
 
-                <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed drop-shadow">
+                <p className="text-[11px] sm:text-xs text-slate-300 line-clamp-2 leading-relaxed drop-shadow">
                   High-level administrative committee convened today to review infrastructure benchmarks, approving priority civic works across regional corridors.
                 </p>
 
                 {/* Footer Strip */}
-                <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
+                <div className="pt-2 sm:pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
                   <span className="font-semibold text-slate-300">kjcpl.site/news</span>
                   <span className="text-cyan-400 font-mono">BROADSHEET VERIFIED</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex justify-between items-center">
+              <span className="text-[11px] text-slate-500">Press Esc or click anywhere outside to close</span>
               <Button
                 variant="secondary"
                 size="sm"
@@ -977,8 +1006,14 @@ export default function SocialImagesSettingsPage() {
 
       {/* Edit Image Description / Summary Modal */}
       {editingImage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm overflow-y-auto animate-fadeIn"
+          onClick={() => setEditingImage(null)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl relative my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
               <div>
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
