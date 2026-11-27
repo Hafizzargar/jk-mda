@@ -882,8 +882,44 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
   // 5. Healthcare / Clinical / Hospitals / Medical Treatment (Clinical corridors, stethoscope, lab research)
   {
     domain: 'healthcare',
-    keywords: /\b(health|healthcare|hospital|hospitals|doctor|doctors|medical|medicine|medicines|clinical|clinic|clinics|patient|patients|nurse|nurses|surgery|surgeon|surgeons|icu|ward|gmc|skims|paramedic|stipend|mbbs|treatment|vaccine|vaccination|disease|illness|virus|infection|food safety|ayushman)\b/i,
+    keywords: /\b(health|healthcare|hospital|hospitals|doctor|doctors|medical|medicine|medicines|clinical|clinic|clinics|patient|patients|nurse|nurses|surgery|surgeon|surgeons|icu|ward|gmc|skims|smhs|sdh|chc|phc|opd|paramedic|stipend|mbbs|treatment|vaccine|vaccination|disease|illness|virus|infection|food safety|ayushman|sonography|ultrasound)\b/i,
     images: [
+      {
+        url: '/images/healthcare/healthcare-1.png',
+        label: 'Clinical Stethoscope with Digital Medical Informatics & Health Diagnostics UI',
+      },
+      {
+        url: '/images/healthcare/healthcare-2.png',
+        label: 'Hospital Pediatric Inpatient Ward with Attending Nurse & Vital Signs Monitor',
+      },
+      {
+        url: '/images/healthcare/healthcare-3.jpg',
+        label: 'AI Digital Healthcare Cross Interface & Robotic Medical Technology',
+      },
+      {
+        url: '/images/healthcare/healthcare-4.jpg',
+        label: 'Ultrasound Sonography Diagnostic Imaging Machine & Patient Examination Bed',
+      },
+      {
+        url: '/images/healthcare/healthcare-5.jpg',
+        label: 'SKIMS Soura & Government Medical College Srinagar Campus Twilight View',
+      },
+      {
+        url: '/images/healthcare/healthcare-6.jpg',
+        label: 'Sher-i-Kashmir Institute of Medical Sciences (SKIMS) Multi-Storey Hospital Facade',
+      },
+      {
+        url: '/images/healthcare/healthcare-7.jpg',
+        label: 'Jammu & Kashmir Sub-District Hospital (SDH) & Rural Healthcare Complex',
+      },
+      {
+        url: '/images/healthcare/healthcare-8.jpg',
+        label: 'Government Medical College (GMC) Doda High-Altitude Himalayan Campus',
+      },
+      {
+        url: '/images/healthcare/healthcare-9.jpg',
+        label: 'Associated Hospital GMC / District Hospital Doda Main Entrance & Ambulances',
+      },
       {
         url: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&q=80',
         label: 'Modern Hospital Clinical Corridor & Medical Ward',

@@ -66,7 +66,10 @@ describe('Social Media Publishing & Distribution', () => {
       id: 'art-doctors-1',
     });
     assert.ok(!medicalPhoto.includes('photo-1585829365295'), 'Should not use typewriter photo');
-    assert.match(medicalPhoto, /^https:\/\/images\.unsplash\.com\//);
+    assert.ok(
+      medicalPhoto.startsWith('/images/healthcare/') || medicalPhoto.startsWith('https://images.unsplash.com/'),
+      'Medical photo must be a curated local healthcare image or Unsplash photo'
+    );
 
     const militancyPhoto = resolvePublicImageUrl(null, {
       title: '30 Reasi Individuals Exfiltrated, Trained to Revive J&K Militancy',
@@ -217,6 +220,7 @@ describe('Social Media Publishing & Distribution', () => {
       id: 'art-health-1',
     });
     assert.ok(
+      healthPhoto.includes('/images/healthcare/') ||
       healthPhoto.includes('photo-1519494026892') ||
       healthPhoto.includes('photo-1576091160399') ||
       healthPhoto.includes('photo-1538108149393') ||
@@ -233,6 +237,7 @@ describe('Social Media Publishing & Distribution', () => {
       id: 'art-talks-1',
     });
     assert.ok(
+      talksPhoto.includes('/images/diplomacy/') ||
       talksPhoto.includes('photo-1517048676732') ||
       talksPhoto.includes('photo-1497366216548') ||
       talksPhoto.includes('photo-1555848962') ||
