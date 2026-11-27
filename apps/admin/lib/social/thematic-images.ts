@@ -942,8 +942,68 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
   // 6. Environmental / Waste / Dump / Ecological Conservation / Wetlands (Pristine rivers, forest canopy, wetlands)
   {
     domain: 'environment_waste_tribunal',
-    keywords: /\b(dump|dumping|waste|garbage|tribunal|ngt|pollution|polluted|environment|environmental|forest|forests|greenery|wetland|wetlands|river basin|waterway|waterways|inspection|swachh|sanitation|ecology|ecological|conservation|wildlife|afforestation|deforestation)\b/i,
+    keywords: /\b(dump|dumping|waste|garbage|tribunal|ngt|pollution|polluted|environment|environmental|forest|forests|greenery|wetland|wetlands|river basin|waterway|waterways|inspection|swachh|sanitation|ecology|ecological|conservation|wildlife|afforestation|deforestation|tree|sapling|plantation|biodiversity|climate|climate change|timber|logging|mining|quarry|landfill|solid waste|plastic waste)\b/i,
     images: [
+      {
+        url: '/images/environment/environment-1.jpg',
+        label: 'Official J&K Forest Department Emblem Crest & Mountain Wildlife Logo',
+      },
+      {
+        url: '/images/environment/environment-2.png',
+        label: 'Hands Holding Green Plant Sapling for Afforestation & Tree Plantation Drive',
+      },
+      {
+        url: '/images/environment/environment-3.jpg',
+        label: 'Satellite View of Earth Atmosphere, Clouds & Planetary Climate Science',
+      },
+      {
+        url: '/images/environment/environment-4.jpg',
+        label: 'Community Hands Holding Soil & Green Saplings in Forest Conservation',
+      },
+      {
+        url: '/images/environment/environment-5.jpg',
+        label: '3D Eco-Friendly Planet Model with Renewable Energy & Sustainable City',
+      },
+      {
+        url: '/images/environment/environment-6.jpg',
+        label: 'Natural Wildlife Sanctuary Watering Hole with Elephants, Zebras & Storks',
+      },
+      {
+        url: '/images/environment/environment-7.jpg',
+        label: 'Global Biodiversity Conservation & Flora-Fauna Ecological Equilibrium',
+      },
+      {
+        url: '/images/environment/environment-8.jpg',
+        label: 'Highland Forest Timber Logging, Pine Stumps & Mountain Deforestation',
+      },
+      {
+        url: '/images/environment/environment-9.jpg',
+        label: 'Illegal Mining, Soil Degradation & Riverbed Quarry Excavation Pits',
+      },
+      {
+        url: '/images/environment/environment-10.jpg',
+        label: 'Lone Surviving Forest Tree Standing Amidst Barren Clear-Cut Stumps',
+      },
+      {
+        url: '/images/environment/environment-11.jpg',
+        label: 'Charred Wildfire Timber & Blackened Slash-and-Burn Forest Clearing',
+      },
+      {
+        url: '/images/environment/environment-12.jpg',
+        label: 'Overflowing Municipal Plastic Garbage Bin in Open Meadow Landfill',
+      },
+      {
+        url: '/images/environment/environment-13.jpg',
+        label: 'Massive Solid Waste Municipal Garbage Mountain & Landfill Dump',
+      },
+      {
+        url: '/images/environment/environment-14.jpg',
+        label: 'Urban Municipal Solid Waste Landfill with Residential High-Rise Skyline',
+      },
+      {
+        url: '/images/environment/environment-15.jpg',
+        label: 'Roadside Municipal Solid Waste Plastic Dump & Urban Sanitation Waste',
+      },
       {
         url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
         label: 'Natural Mountain River Basin & Ecological Waterways',

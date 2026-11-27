@@ -205,6 +205,7 @@ describe('Social Media Publishing & Distribution', () => {
       id: 'art-env-1',
     });
     assert.ok(
+      envPhoto.includes('/images/environment/') ||
       envPhoto.includes('photo-1506744038136') ||
       envPhoto.includes('photo-1473448912268') ||
       envPhoto.includes('photo-1598091383021') ||
