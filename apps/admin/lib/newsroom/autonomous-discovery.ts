@@ -2634,7 +2634,7 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
         author_display_name: 'KJCPL AI Discovery',
         source_name: sourceName,
         source_url: sourceUrl,
-        featured_image_url: finalFeaturedImage,
+        featured_image_url: null, // Text-only website articles: images are reserved for FB/IG social broadcasts
       })
       .select('id, title, slug, status, category')
       .single();

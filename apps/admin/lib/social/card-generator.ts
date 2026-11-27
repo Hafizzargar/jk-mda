@@ -431,7 +431,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     content: options.content,
   });
   const districtLabel = editorial.cardDistrict;
-  const bgImage = resolvePublicImageUrl(imageUrl, {
+  let bgImage = resolvePublicImageUrl(imageUrl, {
     title: cleanTitle,
     category,
     district: districtLabel || district,
@@ -439,6 +439,10 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     content: options.content,
     excerpt: options.excerpt,
   });
+  if (bgImage && bgImage.startsWith('/')) {
+    const siteUrl = getOfficialSiteUrl();
+    bgImage = `${siteUrl}${bgImage}`;
+  }
 
   const dateline = formatDateline(date);
   const categoryLabel = (category || (editorial.scope === 'International' ? 'International' : editorial.scope === 'National' ? 'National' : 'Special Report')).trim().toUpperCase();
@@ -555,26 +559,51 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
   }
 
   // 5. Masthead Top Bar with Official Logo & Verified Brand
+  const hasCustomLogo = Boolean(logoUrl && !logoUrl.includes('kjcpl-emblem.png'));
   const mastheadLeft = React.createElement(
     'div',
     { style: { display: 'flex', alignItems: 'center', gap: '16px' } },
-    React.createElement('img', {
-      key: 'logo-img',
-      src: activeLogo,
-      width: 58,
-      height: 58,
-      alt: 'KJCPL Emblem',
-      style: {
-        width: '58px',
-        height: '58px',
-        borderRadius: '16px',
-        objectFit: 'contain',
-        backgroundColor: 'rgba(255, 255, 255, 0.12)',
-        padding: '4px',
-        border: `1.5px solid ${theme.bannerBorderColor}`,
-        boxShadow: `0 8px 24px ${theme.bannerBorderColor}`,
-      },
-    }),
+    hasCustomLogo
+      ? React.createElement('img', {
+          key: 'logo-img',
+          src: activeLogo,
+          width: 58,
+          height: 58,
+          alt: 'KJCPL Emblem',
+          style: {
+            width: '58px',
+            height: '58px',
+            borderRadius: '16px',
+            objectFit: 'contain',
+            backgroundColor: 'rgba(255, 255, 255, 0.12)',
+            padding: '4px',
+            border: `1.5px solid ${theme.bannerBorderColor}`,
+            boxShadow: `0 8px 24px ${theme.bannerBorderColor}`,
+          },
+        })
+      : React.createElement(
+          'div',
+          {
+            key: 'logo-img',
+            className: 'kjcpl-emblem',
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '58px',
+              height: '58px',
+              borderRadius: '16px',
+              background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+              color: '#ffffff',
+              fontWeight: 900,
+              fontSize: '32px',
+              fontFamily: 'sans-serif',
+              border: `1.5px solid ${theme.bannerBorderColor}`,
+              boxShadow: `0 8px 24px ${theme.bannerBorderColor}`,
+            },
+          },
+          'K'
+        ),
     React.createElement(
       'div',
       { style: { display: 'flex', flexDirection: 'column' } },
@@ -595,14 +624,18 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
           'KJCPL NEWS'
         ),
         React.createElement(
-          'span',
+          'svg',
           {
-            style: {
-              fontSize: '14px',
-              color: '#38bdf8',
-            },
+            width: '16',
+            height: '16',
+            viewBox: '0 0 24 24',
+            fill: 'none',
+            stroke: '#38bdf8',
+            strokeWidth: '3.5',
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
           },
-          '✓'
+          React.createElement('polyline', { points: '20 6 9 17 4 12' })
         )
       ),
       React.createElement(
@@ -822,7 +855,26 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
           boxShadow: `0 4px 20px ${theme.bannerBorderColor}`,
         },
       },
-      React.createElement('span', null, 'READ FULL STORY ➔'),
+      React.createElement(
+        'span',
+        { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+        'READ FULL STORY',
+        React.createElement(
+          'svg',
+          {
+            width: '16',
+            height: '16',
+            viewBox: '0 0 24 24',
+            fill: 'none',
+            stroke: 'currentColor',
+            strokeWidth: '2.5',
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+          },
+          React.createElement('line', { x1: '5', y1: '12', x2: '19', y2: '12' }),
+          React.createElement('polyline', { points: '12 5 19 12 12 19' })
+        )
+      ),
       React.createElement('span', { style: { color: theme.accentColor } }, cleanDomain)
     )
   );

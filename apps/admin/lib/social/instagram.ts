@@ -37,29 +37,26 @@ export function resolvePublicImageUrl(
     excerpt?: string | null;
   }
 ): string {
-  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
-    return selectThematicSocialImage(context);
-  }
+  let url = rawUrl && typeof rawUrl === 'string' && rawUrl.trim() ? rawUrl.trim() : '';
 
   // Strictly enforce 100% PEOPLE-FREE / NO HUMAN / NO STOCK MISMATCH policy.
   // If it contains any known human faces, hands, politicians (e.g. Obama), or mismatched photos:
   const isBannedStockPhoto =
-    rawUrl.includes('photo-1585829365295') || // vintage typewriter
-    rawUrl.includes('photo-1529107386315') || // Obama on telephone with people behind him
-    rawUrl.includes('photo-1579783900882') || // vase of flowers painting
-    rawUrl.includes('photo-1508614589041') || // toy drone
-    rawUrl.includes('photo-1469854523086') || // yellow VW camper van in Utah
-    rawUrl.includes('photo-1519003722824') || // blue BMW sports coupe
-    rawUrl.includes('photo-1523240795612') || // college students / human faces
-    rawUrl.includes('photo-1540910419892') || // human hand inserting ballot
-    rawUrl.includes('photo-1532187863486') || // human lab scientists
-    rawUrl.includes('photo-1589829545856') || // Lady Justice statue
-    rawUrl.includes('photo-1464226184884');   // human hand picking strawberries
+    url.includes('photo-1585829365295') || // vintage typewriter
+    url.includes('photo-1529107386315') || // Obama on telephone with people behind him
+    url.includes('photo-1579783900882') || // vase of flowers painting
+    url.includes('photo-1508614589041') || // toy drone
+    url.includes('photo-1469854523086') || // yellow VW camper van in Utah
+    url.includes('photo-1519003722824') || // blue BMW sports coupe
+    url.includes('photo-1523240795612') || // college students / human faces
+    url.includes('photo-1540910419892') || // human hand inserting ballot
+    url.includes('photo-1532187863486') || // human lab scientists
+    url.includes('photo-1589829545856') || // Lady Justice statue
+    url.includes('photo-1464226184884');   // human hand picking strawberries
 
-  if (isBannedStockPhoto) {
-    return selectThematicSocialImage(context);
+  if (!url || isBannedStockPhoto) {
+    url = selectThematicSocialImage(context);
   }
-  let url = rawUrl.trim();
 
   // Relative path -> prefix with public site domain
   if (url.startsWith('/')) {
@@ -75,6 +72,9 @@ export function resolvePublicImageUrl(
       url = `${siteUrl}${parsed.pathname}${parsed.search}`;
     } catch {
       url = selectThematicSocialImage(context);
+      if (url.startsWith('/')) {
+        url = `${siteUrl}${url}`;
+      }
     }
   }
 
@@ -85,6 +85,8 @@ export function resolvePublicImageUrl(
 
   return url;
 }
+
+
 
 export async function getInstagramSettings(supabase: SupabaseClient): Promise<InstagramSettings> {
   let settings: InstagramSettings = {

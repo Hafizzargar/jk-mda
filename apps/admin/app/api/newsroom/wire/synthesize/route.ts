@@ -99,7 +99,7 @@ export async function POST(request: Request) {
         district: draft.district || null,
         author_id: user.id,
         author_display_name: authorDisplayName,
-        featured_image_url: draft.featured_image_url || null,
+        featured_image_url: null, // Text-only website articles: images are reserved for FB/IG social broadcasts
         source_name,
         source_url: source_url || null,
         status,

@@ -479,16 +479,16 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         gemini_error: geminiErrorMessage,
         is_duplicate: isDuplicate,
         duplicate_matched_title: matchedDuplicateTitle,
-        has_image: Boolean(recImg?.featuredImage),
-        featured_image_url: recImg?.featuredImage || null,
+        has_image: false,
+        featured_image_url: null,
         ai_evaluation: aiEvaluation,
         original_claims: convertedClaims,
         excerpt: convertedExcerpt,
         converted_at: new Date().toISOString(),
       };
 
-      // In Auto-Approve: if no duplicate and image is OK, passed AI checks -> publish immediately to Approved!
-      if (autoApproveOn && !isDuplicate && recImg?.featuredImage && aiEvaluation.passed) {
+      // In Auto-Approve: if no duplicate and passed AI checks -> publish immediately to Approved!
+      if (autoApproveOn && !isDuplicate && aiEvaluation.passed) {
         const canonicalCat = getCanonicalCategory(convertedCategory);
         const { data: catRecord } = await service
           .from('categories')
@@ -514,7 +514,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             published_by: user.id,
             author_id: profile.id,
             author_display_name: reviewerName || 'KJCPL Ground Bureau',
-            featured_image_url: recImg?.featuredImage || null,
+            featured_image_url: null,
           })
           .select()
           .maybeSingle();
@@ -1064,14 +1064,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           gemini_working: geminiWorking,
           is_duplicate: isDuplicate,
           duplicate_matched_title: matchedDup,
-          has_image: Boolean(thematicImg),
-          featured_image_url: thematicImg || null,
+          has_image: false,
+          featured_image_url: null,
           ai_evaluation: aiEvaluation,
           excerpt: originalSummary.slice(0, 200).trim(),
           converted_at: new Date().toISOString(),
         };
 
-        if (autoApproveOn && !isDuplicate && thematicImg && aiEvaluation.passed) {
+        if (autoApproveOn && !isDuplicate && aiEvaluation.passed) {
           const canonicalCat = getCanonicalCategory(geoResult.category);
           const { data: catRecord } = await service
             .from('categories')
@@ -1089,7 +1089,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             content: originalSummary,
             category_id: catRecord?.id || null,
             primary_district: geoResult.district || null,
-            featured_image_url: thematicImg,
+            featured_image_url: null,
             status: 'published',
             author_id: user.id,
             published_at: nowIso,
@@ -1135,7 +1135,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           title: originalHeadline,
           category: geoResult.category,
           district: geoResult.district,
-          featured_image_url: thematicImg,
+          featured_image_url: null,
           isApproved: autoApproveOn && !isDuplicate,
         });
       }

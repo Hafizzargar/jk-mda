@@ -301,6 +301,8 @@ export async function postArticleToFacebook(
           errMsg = 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Page Access Token in Settings ➔ Facebook.';
         } else if (errMsg.toLowerCase().includes('request limit') || errMsg.toLowerCase().includes('rate limit')) {
           errMsg = 'Facebook Page API rate limit reached. Meta temporarily throttles when many requests are made in an hour. Please wait a few minutes before broadcasting again.';
+        } else if (errMsg.toLowerCase().includes('pages_read_engagement') || errMsg.toLowerCase().includes('pages_manage_metadata') || errMsg.toLowerCase().includes('impersonating a user') || errMsg.toLowerCase().includes('permission(s) must be granted')) {
+          errMsg = 'Meta Page Permissions Missing: The token configured is a personal User token without Page rights. Please generate a Page Access Token with "pages_manage_posts" and "pages_read_engagement" permissions for your Page in Meta Developer tools (Settings ➔ Facebook Broadcast).';
         }
         console.error('[Facebook Publisher] Post error:', errMsg);
         return { success: false, error: errMsg };

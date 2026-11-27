@@ -992,7 +992,7 @@ export async function processDueAiDrafts(
             category: canonicalCat.name,
             category_id: catRecord?.id || null,
             district: d.district ? String(d.district).toLowerCase() : null,
-            featured_image_url: featuredImageUrl,
+            featured_image_url: null, // Text-only website articles: images are reserved for FB/IG social broadcasts
             status: 'draft',
             author_id: defaultAuthorId,
             author_display_name: defaultAuthorName,

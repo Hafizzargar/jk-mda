@@ -67,7 +67,7 @@ describe('Social Media Publishing & Distribution', () => {
     });
     assert.ok(!medicalPhoto.includes('photo-1585829365295'), 'Should not use typewriter photo');
     assert.ok(
-      medicalPhoto.startsWith('/images/healthcare/') || medicalPhoto.startsWith('https://images.unsplash.com/'),
+      medicalPhoto.includes('/images/healthcare/') || medicalPhoto.startsWith('https://images.unsplash.com/'),
       'Medical photo must be a curated local healthcare image or Unsplash photo'
     );
 
