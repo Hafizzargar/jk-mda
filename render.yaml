@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: kjcpl-news-web
+    env: node
+    plan: free
+    # Run from the root of the monorepo to properly link workspace packages
+    buildCommand: npm install -g pnpm && pnpm install && pnpm --filter @kjin/web build
+    startCommand: pnpm --filter @kjin/web start
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      # Provide placeholders for your Supabase keys so Render prompts you for them
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
