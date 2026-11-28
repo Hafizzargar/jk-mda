@@ -3,8 +3,9 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre GL is lazy‑loaded on the client to keep edge bundles small.
+// The library is imported dynamically inside a useEffect; no static import here.
+
 import {
   JK_DISTRICTS_DATA,
   getJKDistrictsGeoJSON,
@@ -46,8 +47,8 @@ export function JKMapOverview({
   brand,
 }: JKMapOverviewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const mapRef = useRef<any>(null);
+  const markersRef = useRef<any[]>([]);
 
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>(initialDistrictId);
   const [mounted, setMounted] = useState(false);
@@ -102,21 +103,28 @@ export function JKMapOverview({
     );
   }, [searchQuery]);
 
-  // Initialize MapLibre GL Map with OpenFreeMap Positron (Clean Light Editorial Style)
+  // Initialize MapLibre GL Map - lazy-loaded to keep edge bundle small
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-    // Explicitly configure local worker to avoid cross-origin / bundler worker resolution failures
-    if (typeof window !== 'undefined') {
-      try {
-        (maplibregl as any).config.WORKER_URL = '/maplibre-gl-worker.mjs';
-      } catch (err) {
-        console.warn('MapLibre worker config warning:', err);
-      }
-    }
+    let cancelled = false;
+    (async () => {
+      const maplibregl = await import('maplibre-gl');
+      // @ts-ignore - CSS import for maplibre styles
+      await import('maplibre-gl/dist/maplibre-gl.css');
+      maplibreRef.current = maplibregl;
+      if (cancelled || !mapContainerRef.current) return;
 
-    // ESRI World Light Gray Canvas: Clean light editorial cartography strictly locked to Indian J&K and Ladakh (Zero watermark, 100% free)
-    const map = new maplibregl.Map({
+      // Explicitly configure local worker to avoid cross-origin / bundler worker resolution failures
+      if (typeof window !== 'undefined') {
+        try {
+          (maplibregl as any).config.WORKER_URL = '/maplibre-gl-worker.mjs';
+        } catch (err) {
+          console.warn('MapLibre worker config warning:', err);
+        }
+      }
+
+      const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: {
         version: 8,
@@ -521,7 +529,7 @@ export function JKMapOverview({
       map.on('mouseleave', 'hazard-dots', () => {
         map.getCanvas().style.cursor = '';
       });
-      map.on('click', 'hazard-dots', (e: maplibregl.MapLayerMouseEvent) => {
+      map.on('click', 'hazard-dots', (e: any) => {
         if (!e.features || e.features.length === 0) return;
         const f = e.features[0];
         const hId = f.properties?.id;
@@ -549,7 +557,7 @@ export function JKMapOverview({
         map.getCanvas().style.cursor = '';
       });
 
-      map.on('click', 'highway-lines', (e: maplibregl.MapLayerMouseEvent) => {
+      map.on('click', 'highway-lines', (e: any) => {
         if (!e.features || e.features.length === 0) return;
         const props = e.features[0].properties;
         if (props) {
@@ -564,7 +572,7 @@ export function JKMapOverview({
       });
 
       // District Click Handler
-      map.on('click', 'district-fills', (e: maplibregl.MapLayerMouseEvent) => {
+      map.on('click', 'district-fills', (e: any) => {
         if (!e.features || e.features.length === 0) return;
         const feature = e.features[0];
         const distId = feature.properties?.id;
@@ -575,12 +583,14 @@ export function JKMapOverview({
     });
 
     mapRef.current = map;
+    })(); // end async IIFE
 
     return () => {
-      clearTimeout(fallbackTimer);
-      window.removeEventListener('resize', handleWindowResize);
-      map.remove();
-      mapRef.current = null;
+      cancelled = true;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted]);
@@ -589,7 +599,7 @@ export function JKMapOverview({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
-    const src = map.getSource('hazard-alerts') as maplibregl.GeoJSONSource;
+    const src = map.getSource('hazard-alerts') as any;
     if (src) {
       src.setData(getLiveHazardsGeoJSON(liveHazards) as any);
     }
@@ -632,7 +642,7 @@ export function JKMapOverview({
         map.flyTo({ center: h.coordinates, zoom: 9.5, speed: 1.2 });
       };
 
-      const marker = new maplibregl.Marker({ element: el })
+      const mlib = maplibreRef.current; if (!mlib) return; const marker = new mlib.Marker({ element: el })
         .setLngLat(h.coordinates)
         .addTo(map);
 

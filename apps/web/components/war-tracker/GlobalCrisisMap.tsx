@@ -2,8 +2,8 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre GL is lazy-loaded on the client to keep edge bundles small.
+// The library is imported dynamically inside a useEffect; no static import here.
 import {
   GLOBAL_CRISIS_EVENTS,
   THEATER_PRESETS,
@@ -285,8 +285,8 @@ export function GlobalCrisisMap({
 }: GlobalCrisisMapProps) {
   // Map Container & Instance References
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const mapRef = useRef<any>(null);
+  const markersRef = useRef<any[]>([]);
   const [mapLoaded, setMapLoaded] = useState<boolean>(false);
   const [mapStyle, setMapStyle] = useState<'positron' | 'liberty' | 'bright'>('positron');
 
@@ -347,9 +347,9 @@ export function GlobalCrisisMap({
   // Trajectory Animation Refs
   const trajectoryMarkersRef = useRef<
     {
-      projectileMarker: maplibregl.Marker;
-      impactMarker: maplibregl.Marker;
-      launchMarker: maplibregl.Marker;
+      projectileMarker: any;
+      impactMarker: any;
+      launchMarker: any;
       points: [number, number][];
       duration: number;
       traj: StrikeTrajectory;
@@ -534,19 +534,29 @@ export function GlobalCrisisMap({
     return eventsList.find((e) => e.id === selectedEventId) || null;
   }, [eventsList, selectedEventId]);
 
-  // Initialize MapLibre GL Map
+  const maplibreRef = useRef<any>(null);
+
+  // Initialize MapLibre GL Map - lazy-loaded to keep edge bundle small
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-    if (typeof window !== 'undefined') {
-      try {
-        (maplibregl as any).config.WORKER_URL = '/maplibre-gl-worker.mjs';
-      } catch (err) {
-        console.warn('MapLibre worker config notice:', err);
-      }
-    }
+    let cancelled = false;
+    (async () => {
+      const maplibregl = await import('maplibre-gl');
+      // @ts-ignore - CSS import for maplibre styles
+      await import('maplibre-gl/dist/maplibre-gl.css');
+      maplibreRef.current = maplibregl;
+      if (cancelled || !mapContainerRef.current) return;
 
-    const getBasemapStyle = (sty: 'positron' | 'liberty' | 'bright'): maplibregl.StyleSpecification => {
+      if (typeof window !== 'undefined') {
+        try {
+          (maplibregl as any).config.WORKER_URL = '/maplibre-gl-worker.mjs';
+        } catch (err) {
+          console.warn('MapLibre worker config notice:', err);
+        }
+      }
+
+    const getBasemapStyle = (sty: 'positron' | 'liberty' | 'bright'): any => {
       if (sty === 'liberty') {
         return {
           version: 8,
@@ -935,8 +945,10 @@ export function GlobalCrisisMap({
     window.addEventListener('resize', handleResize);
 
     mapRef.current = map;
+    })(); // end async IIFE
 
     return () => {
+      cancelled = true;
       window.removeEventListener('resize', handleResize);
       map.remove();
       mapRef.current = null;
@@ -994,7 +1006,7 @@ export function GlobalCrisisMap({
         });
       });
 
-      const marker = new maplibregl.Marker({ element: el })
+      const mlib = maplibreRef.current; if (!mlib) return; const marker = new mlib.Marker({ element: el })
         .setLngLat(ev.coordinates)
         .addTo(map);
 
@@ -1073,7 +1085,7 @@ export function GlobalCrisisMap({
           <div style="width: 6px; height: 6px; border-radius: 9999px; background: ${traj.color}; box-shadow: 0 0 8px ${traj.color}; margin-top: 2px;"></div>
         </div>
       `;
-      const launchMarker = new maplibregl.Marker({ element: launchEl })
+      const mlib = maplibreRef.current; if (!mlib) return; const launchMarker = new mlib.Marker({ element: launchEl })
         .setLngLat(traj.originCoords)
         .addTo(map);
 
@@ -1082,7 +1094,7 @@ export function GlobalCrisisMap({
       projEl.className = 'select-none pointer-events-none transition-opacity duration-200';
       projEl.style.transform = 'translate(-50%, -50%)';
       projEl.style.display = 'none';
-      const projectileMarker = new maplibregl.Marker({ element: projEl })
+      const projectileMarker = new mlib.Marker({ element: projEl })
         .setLngLat(traj.originCoords)
         .addTo(map);
 
@@ -1091,7 +1103,7 @@ export function GlobalCrisisMap({
       impactEl.className = 'select-none pointer-events-none transition-opacity duration-200';
       impactEl.style.transform = 'translate(-50%, -50%)';
       impactEl.style.display = 'none';
-      const impactMarker = new maplibregl.Marker({ element: impactEl })
+      const impactMarker = new mlib.Marker({ element: impactEl })
         .setLngLat(traj.targetCoords)
         .addTo(map);
 
