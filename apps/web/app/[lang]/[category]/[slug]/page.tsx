@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { createServerAnonClient, createServerServiceClient } from '@/lib/supabase-server';

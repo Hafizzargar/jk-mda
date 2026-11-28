@@ -1,4 +1,4 @@
-export const dynamic = 'force-static';
+export const runtime = 'edge';
 
 import { Metadata } from 'next';
 import Link from 'next/link';

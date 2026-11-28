@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { Metadata } from 'next';
 import { createServerAnonClient } from '@/lib/supabase-server';
 import { getBrandSettings } from '@/lib/brand';
