@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -112,6 +112,7 @@ export default function AIDraftsApprovalPage() {
     inCooldown?: boolean;
     cooldownUntil?: string | null;
     remainingMinutes?: number;
+    cooldownMinutes?: number;
     failureReason?: string | null;
     engineName?: string;
     message?: string;
@@ -140,6 +141,9 @@ export default function AIDraftsApprovalPage() {
   const [isIngestingRural, setIsIngestingRural] = useState(false);
   const [autoApprovalEnabled, setAutoApprovalEnabled] = useState(false);
   const [isTogglingAutoApproval, setIsTogglingAutoApproval] = useState(false);
+  const [autoFbEnabled, setAutoFbEnabled] = useState(false);
+  const [isTogglingAutoFb, setIsTogglingAutoFb] = useState(false);
+  const [geminiCooldownMinutes, setGeminiCooldownMinutes] = useState<number>(20);
 
   // State per draft: verification checkbox & edit state
   const [checkedClaims, setCheckedClaims] = useState<Record<string, boolean>>({});
@@ -170,17 +174,135 @@ export default function AIDraftsApprovalPage() {
     return () => clearInterval(interval);
   }, [autoFetchInterval]);
 
+  const autoBatchRunningRef = useRef(false);
+
+  // Autonomous Queue Drainer: when Auto-approve is ON and drafts are waiting, process 5 stories every 30s
+  useEffect(() => {
+    if (!autoApprovalEnabled) return;
+    if (counts.pending === 0 && counts.ready === 0) return;
+
+    let cancelled = false;
+    async function runBatchTick() {
+      if (cancelled || autoBatchRunningRef.current) return;
+      autoBatchRunningRef.current = true;
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData.session) return;
+        const res = await fetch('/api/newsroom/ai-drafts', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionData.session.access_token}`,
+          },
+          body: JSON.stringify({ action: 'run_auto_approve_batch', limit: 5 }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!cancelled && res.ok && (json.publishedCount > 0 || json.skippedCount > 0)) {
+          if (json.publishedCount > 0) {
+            toast.success(json.message || `⚡ AI generated & published ${json.publishedCount} stories live!`);
+          }
+          invalidateDraftCache();
+          await loadDrafts(true);
+        }
+      } catch {
+        // non-fatal
+      } finally {
+        autoBatchRunningRef.current = false;
+      }
+    }
+
+    runBatchTick();
+    const timer = setInterval(runBatchTick, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [autoApprovalEnabled, counts.pending, counts.ready]);
+
+  const draftsCacheRef = useRef<
+    Record<
+      string,
+      {
+        drafts: AIDraft[];
+        total: number;
+        totalPages: number;
+        counts: typeof counts;
+        autoApprovalEnabled?: boolean;
+        autoFbEnabled?: boolean;
+        geminiStatus?: any;
+        fetchedAt: number;
+      }
+    >
+  >({});
+
+  const CACHE_TTL_MS = 90_000;
+
+  function invalidateDraftCache(tabOnly?: string) {
+    if (tabOnly) {
+      for (const k of Object.keys(draftsCacheRef.current)) {
+        if (k.startsWith(`${tabOnly}:`)) delete draftsCacheRef.current[k];
+      }
+    } else {
+      draftsCacheRef.current = {};
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem('kjcpl_ai_drafts_cache');
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   useEffect(() => {
     setPage(1);
   }, [activeTab, searchQuery]);
 
   useEffect(() => {
-    loadDrafts();
+    loadDrafts(false);
   }, [activeTab, page, pageSize]);
 
-  async function loadDrafts() {
+  async function loadDrafts(forceRefresh = false) {
+    const cacheKey = `${activeTab}:${page}:${pageSize}:${searchQuery.trim()}`;
+    const now = Date.now();
+
+    // Hydrate in-memory cache from sessionStorage on first mount if available
+    if (Object.keys(draftsCacheRef.current).length === 0 && typeof window !== 'undefined') {
+      try {
+        const raw = sessionStorage.getItem('kjcpl_ai_drafts_cache');
+        if (raw) {
+          draftsCacheRef.current = JSON.parse(raw);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const cached = draftsCacheRef.current[cacheKey];
+    if (!forceRefresh && cached && now - cached.fetchedAt < CACHE_TTL_MS) {
+      setTableReady(true);
+      setDrafts(cached.drafts);
+      setTotalCount(cached.total);
+      setTotalPages(cached.totalPages);
+      setCounts(cached.counts);
+      if (cached.autoApprovalEnabled !== undefined) {
+        setAutoApprovalEnabled(cached.autoApprovalEnabled);
+      }
+      if (cached.autoFbEnabled !== undefined) {
+        setAutoFbEnabled(cached.autoFbEnabled);
+      }
+      if (cached.geminiStatus !== undefined) {
+        setGeminiStatus(cached.geminiStatus);
+        if (typeof cached.geminiStatus?.cooldownMinutes === 'number') {
+          setGeminiCooldownMinutes(cached.geminiStatus.cooldownMinutes);
+        }
+      }
+      setLoading(false);
+      return;
+    }
+
     try {
-      setLoading(true);
+      if (!cached) setLoading(true);
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) {
         router.push('/login');
@@ -205,22 +327,47 @@ export default function AIDraftsApprovalPage() {
         return;
       }
 
+      const nextDrafts = data.drafts || [];
+      const nextTotal = typeof data.total === 'number' ? data.total : nextDrafts.length;
+      const nextTotalPages = typeof data.totalPages === 'number' ? data.totalPages : 1;
+      const nextCounts = data.counts || counts;
+
       setTableReady(true);
-      setDrafts(data.drafts || []);
-      if (typeof data.total === 'number') {
-        setTotalCount(data.total);
-      }
-      if (typeof data.totalPages === 'number') {
-        setTotalPages(data.totalPages);
-      }
+      setDrafts(nextDrafts);
+      setTotalCount(nextTotal);
+      setTotalPages(nextTotalPages);
       if (data.counts) {
         setCounts(data.counts);
       }
       if (data.autoApprovalEnabled !== undefined) {
         setAutoApprovalEnabled(Boolean(data.autoApprovalEnabled));
       }
+      if (data.autoFbEnabled !== undefined) {
+        setAutoFbEnabled(Boolean(data.autoFbEnabled));
+      }
       if (data.geminiStatus !== undefined) {
         setGeminiStatus(data.geminiStatus);
+        if (typeof data.geminiStatus?.cooldownMinutes === 'number') {
+          setGeminiCooldownMinutes(data.geminiStatus.cooldownMinutes);
+        }
+      }
+
+      draftsCacheRef.current[cacheKey] = {
+        drafts: nextDrafts,
+        total: nextTotal,
+        totalPages: nextTotalPages,
+        counts: nextCounts,
+        autoApprovalEnabled: data.autoApprovalEnabled,
+        autoFbEnabled: data.autoFbEnabled,
+        geminiStatus: data.geminiStatus,
+        fetchedAt: Date.now(),
+      };
+      if (typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem('kjcpl_ai_drafts_cache', JSON.stringify(draftsCacheRef.current));
+        } catch {
+          // ignore quota errors
+        }
       }
     } catch (err) {
       console.error('Error loading AI drafts:', err);
@@ -232,6 +379,8 @@ export default function AIDraftsApprovalPage() {
 
   async function handleConvertWithGemini(draftId: string) {
     try {
+      setSelectedDraftId(draftId);
+      setIsDrawerOpen(true);
       setActionLoading((prev) => ({ ...prev, [draftId]: 'convert_with_gemini' }));
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) return;
@@ -529,9 +678,15 @@ export default function AIDraftsApprovalPage() {
       if (!res.ok) {
         toast.error(json.error || 'Failed to reject draft.');
       } else {
-        toast.info('Draft has been rejected.');
+        toast.info('Story removed from queue.');
         setDrafts((prev) => prev.filter((d) => d.id !== draftId));
-        setCounts((c) => ({ ...c, pending: Math.max(0, c.pending - 1), rejected: c.rejected + 1 }));
+        setCounts((c) => ({
+          ...c,
+          pending: activeTab === 'pending' ? Math.max(0, c.pending - 1) : c.pending,
+          ready: activeTab === 'ready' ? Math.max(0, c.ready - 1) : c.ready,
+          rejected: c.rejected + 1,
+        }));
+        invalidateDraftCache();
       }
     } catch (err) {
       toast.error('Reject request failed.');
@@ -782,14 +937,72 @@ export default function AIDraftsApprovalPage() {
 
       setAutoApprovalEnabled(Boolean(json.enabled));
       if (json.enabled) {
-        toast.success('⚡ Autonomous Auto-Approval ENABLED: News will automatically verify and publish live when you are away!');
+        toast.info('⚡ Auto-Approve ON — processing queued drafts now...');
+        const batchRes = await fetch('/api/newsroom/ai-drafts', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionData.session.access_token}`,
+          },
+          body: JSON.stringify({ action: 'run_auto_approve_batch', limit: 10 }),
+        });
+        const batchJson = await batchRes.json().catch(() => ({}));
+        if (batchRes.ok && batchJson.publishedCount > 0) {
+          toast.success(batchJson.message || `⚡ Auto-approved ${batchJson.publishedCount} stories live!`);
+        } else {
+          toast.success('⚡ Auto-Approval ENABLED and queue checked.');
+        }
+        invalidateDraftCache();
+        await loadDrafts(true);
       } else {
+        invalidateDraftCache();
         toast.info('✋ Manual Review Mode ENABLED: Stories wait in queue for your review.');
       }
     } catch (err) {
       toast.error('Failed to change auto-approval mode.');
     } finally {
       setIsTogglingAutoApproval(false);
+    }
+  }
+
+  async function handleToggleAutoFb(nextState: boolean) {
+    try {
+      setIsTogglingAutoFb(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        router.push('/login');
+        return;
+      }
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'toggle_auto_fb',
+          enabled: nextState,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to update Auto-FB mode.');
+        return;
+      }
+
+      setAutoFbEnabled(Boolean(json.enabled));
+      invalidateDraftCache();
+      if (json.enabled) {
+        toast.success('📘 Auto-FB ENABLED: AI-published stories will post to Facebook automatically.');
+      } else {
+        toast.info('📘 Auto-FB PAUSED: Stories will not auto-post to Facebook.');
+      }
+    } catch {
+      toast.error('Failed to change Auto-FB mode.');
+    } finally {
+      setIsTogglingAutoFb(false);
     }
   }
 
@@ -800,7 +1013,7 @@ export default function AIDraftsApprovalPage() {
     }
 
     const ok = window.confirm(
-      `⚡ Auto-Approve all ${counts.pending} pending stories?\n\nThey will be scheduled to display live on the website in 5 minutes with a live countdown timer.\nImmediate email notifications will be sent to hafezzargar987@gmail.com.`
+      `⚡ Auto-Approve all ${counts.pending} pending stories?\n\nThey will be scheduled to display live on the website in 3 minutes with a live countdown timer.\nImmediate email notifications will be sent to hafezzargar987@gmail.com.`
     );
     if (!ok) return;
 
@@ -822,7 +1035,7 @@ export default function AIDraftsApprovalPage() {
       if (!res.ok) {
         toast.error(json.error || 'Failed to auto-approve stories.');
       } else {
-        toast.success(json.message || `⚡ Auto-approved ${json.count} stories! They will go live in 5 minutes.`);
+        toast.success(json.message || `⚡ Auto-approved ${json.count} stories! They will go live in 3 minutes.`);
         await loadDrafts();
       }
     } catch (err) {
@@ -862,36 +1075,22 @@ export default function AIDraftsApprovalPage() {
   const activeDraft = drafts.find((d) => d.id === selectedDraftId) || filteredDrafts[0] || null;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      {/* 1. Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-6">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-black tracking-tight text-white">
-              AI editorial dispatches
-            </h1>
-            <span className="rounded-full bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-0.5 text-xs font-semibold">
-              Radar feed
-            </span>
-          </div>
-          <p className="mt-1 text-xs sm:text-sm text-slate-400">
-            Autonomous surveillance from rural ground wires, official gazettes, and RSS feeds awaiting editorial workflow.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 self-start sm:self-center">
+    <div className="mx-auto max-w-7xl px-2 py-2 sm:px-3 sm:py-3 space-y-4">
+      {/* 1. Compact Single-Row AI Action Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800/80 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Instant News Button (Zero API Cost, Guaranteed Broadsheet Synthesizer) */}
           <button
             type="button"
             onClick={() => setShowInstantNewsModal(true)}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer shadow-md border ${
+            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-xs border whitespace-nowrap ${
               geminiStatus?.isWorking === false
-                ? 'bg-amber-950/80 border-amber-500/60 text-amber-300 hover:bg-amber-900 shadow-amber-950/50'
-                : 'bg-gradient-to-r from-cyan-950/90 via-slate-900 to-emerald-950/90 border-cyan-500/50 text-cyan-200 hover:border-cyan-400 shadow-cyan-950/50'
+                ? 'bg-amber-100 dark:bg-amber-950/80 border-amber-300 dark:border-amber-500/60 text-amber-900 dark:text-amber-300 hover:bg-amber-200'
+                : 'bg-gradient-to-r from-cyan-50 via-white to-emerald-50 dark:from-cyan-950/90 dark:via-slate-900 dark:to-emerald-950/90 border-cyan-400 dark:border-cyan-500/50 hover:border-cyan-500'
             }`}
             title="Instant News: Synthesize verified broadsheet news with live step-by-step AI activity visualizer"
           >
-            <span className="relative flex h-2 w-2">
+            <span className="relative flex h-2 w-2 shrink-0">
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
                 geminiStatus?.isWorking === false ? 'bg-amber-400' : 'bg-cyan-400'
               }`}></span>
@@ -899,26 +1098,24 @@ export default function AIDraftsApprovalPage() {
                 geminiStatus?.isWorking === false ? 'bg-amber-500' : 'bg-cyan-400'
               }`}></span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <span>⚡ Instant News</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono uppercase font-bold ${
-                geminiStatus?.isWorking === false ? 'bg-amber-900/80 text-amber-300 border border-amber-700/60' : 'bg-cyan-900/60 text-cyan-300 border border-cyan-700/60'
-              }`}>
-                {geminiStatus?.isWorking === false ? 'In-House Engine' : '0% API'}
-              </span>
+            <span className="font-extrabold text-slate-950 dark:text-cyan-200">⚡ Instant News</span>
+            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono uppercase font-black ${
+              geminiStatus?.isWorking === false ? 'bg-amber-200/80 dark:bg-amber-900/80 text-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60' : 'bg-cyan-100 dark:bg-cyan-900/60 text-cyan-950 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-700/60'
+            }`}>
+              {geminiStatus?.isWorking === false ? 'In-House' : '0% API'}
             </span>
           </button>
 
           {/* Manual / Auto-Approve Switch */}
-          <div className="flex items-center rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs">
+          <div className="flex items-center rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5 text-[11px] whitespace-nowrap">
             <button
               type="button"
               onClick={() => handleToggleAutoApproval(false)}
               disabled={isTogglingAutoApproval}
-              className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer disabled:opacity-50 ${
+              className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer disabled:opacity-50 ${
                 !autoApprovalEnabled
-                  ? 'bg-slate-800 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
               title="Manual mode: All stories wait in queue for your editorial review"
             >
@@ -928,59 +1125,81 @@ export default function AIDraftsApprovalPage() {
               type="button"
               onClick={() => handleToggleAutoApproval(true)}
               disabled={isTogglingAutoApproval}
-              className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${
+              className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer disabled:opacity-50 flex items-center gap-1 ${
                 autoApprovalEnabled
                   ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-slate-200'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
-              title="Auto-approve: Converted stories with no duplicates and verified image skip straight to Approved"
+              title="Auto-approve: Automatically verifies and publishes ready/pending stories"
             >
-              <span>⚡</span>
-              <span>Auto-approve</span>
+              {isTogglingAutoApproval ? (
+                <svg className="w-3 h-3 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+              ) : (
+                <span>⚡</span>
+              )}
+              <span>{isTogglingAutoApproval ? 'Saving...' : 'Auto-approve'}</span>
             </button>
           </div>
+
+          {/* Auto-Post to Facebook Toggle */}
+          <button
+            type="button"
+            onClick={() => handleToggleAutoFb(!autoFbEnabled)}
+            disabled={isTogglingAutoFb}
+            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer border disabled:opacity-50 whitespace-nowrap ${
+              autoFbEnabled
+                ? 'bg-blue-600 border-blue-500 text-white shadow-xs hover:bg-blue-500'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs'
+            }`}
+            title="Toggle automatic Facebook posting whenever AI publishes a story"
+          >
+            <span>📘</span>
+            <span>{isTogglingAutoFb ? 'Saving...' : autoFbEnabled ? 'Auto-FB: ON' : 'Auto-FB: OFF'}</span>
+          </button>
 
           {/* Rewrite & Expand All (Zero Copied Content) */}
           <button
             type="button"
             onClick={handleRewriteAllPending}
             disabled={syncing || counts.pending === 0}
-            className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 px-3 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-900/50 hover:border-cyan-400 transition cursor-pointer shadow-sm shadow-cyan-950/50 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-lg border border-cyan-300 dark:border-cyan-500/40 bg-cyan-50 dark:bg-cyan-950/40 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-800 dark:text-cyan-300 hover:bg-cyan-100 dark:hover:bg-cyan-900/50 hover:border-cyan-400 transition cursor-pointer disabled:opacity-40 whitespace-nowrap shadow-2xs"
             title="Rewrite all wire headlines into original broadsheet headlines and expand 1-line wire stubs into complete 4-paragraph news stories."
           >
             <span>✨</span>
-            <span className="hidden sm:inline">Rewrite All (0% Copy)</span>
-            <span className="sm:hidden">Rewrite</span>
+            <span>Rewrite All</span>
           </button>
 
           {/* Inside the Machine Pipeline Inspector Trigger */}
           <button
             type="button"
             onClick={() => setShowMachineInspector(true)}
-            className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-900/40 hover:border-emerald-500/60 transition cursor-pointer shadow-sm shadow-emerald-950/50"
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 hover:border-emerald-400 transition cursor-pointer whitespace-nowrap shadow-2xs"
             title="Inspect what is happening inside the machine (visual graph, live activity, and backend telemetry)"
           >
-            <span className="relative flex h-2 w-2">
+            <span className="relative flex h-2 w-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            <span className="hidden sm:inline">Inside the Machine</span>
-            <span className="sm:hidden">Engine</span>
+            <span>Inside Machine</span>
           </button>
+        </div>
 
-          {/* More Actions Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowMoreMenu((prev) => !prev)}
-              className="rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 px-3 py-2 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
-            >
-              <span>••• More</span>
-            </button>
+        {/* More Actions Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowMoreMenu((prev) => !prev)}
+            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-2xs"
+          >
+            <span>••• More</span>
+          </button>
 
             {showMoreMenu && (
               <div
-                className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-slate-900/95 backdrop-blur-md shadow-2xl py-1 z-30 text-xs"
+                className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 backdrop-blur-md shadow-2xl py-1 z-30 text-xs"
                 onMouseLeave={() => setShowMoreMenu(false)}
               >
                 <button
@@ -989,7 +1208,7 @@ export default function AIDraftsApprovalPage() {
                     setShowMoreMenu(false);
                     setShowMachineInspector(true);
                   }}
-                  className="w-full text-left px-3.5 py-2 text-emerald-400 hover:bg-emerald-950/40 hover:text-emerald-300 flex items-center gap-2 cursor-pointer font-medium"
+                  className="w-full text-left px-3.5 py-2 text-emerald-600 dark:text-emerald-400 hover:bg-slate-100 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center gap-2 cursor-pointer font-medium"
                 >
                   <span>⚙️</span> Inside the Machine (Graph & Logs)
                 </button>
@@ -999,7 +1218,7 @@ export default function AIDraftsApprovalPage() {
                     setShowMoreMenu(false);
                     setShowRuralIngest(true);
                   }}
-                  className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center gap-2 cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white flex items-center gap-2 cursor-pointer"
                 >
                   <span>📱</span> Ingest Facebook / Rural Wire
                 </button>
@@ -1010,7 +1229,7 @@ export default function AIDraftsApprovalPage() {
                     handleSync(false);
                   }}
                   disabled={syncing}
-                  className="w-full text-left px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-white flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full text-left px-3.5 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <span>📡</span> {syncing ? 'Scanning...' : 'Scan Live Wires Now'}
                 </button>
@@ -1021,7 +1240,7 @@ export default function AIDraftsApprovalPage() {
                     handleRewriteAllPending();
                   }}
                   disabled={syncing}
-                  className="w-full text-left px-3.5 py-2 text-cyan-300 hover:bg-slate-800/80 hover:text-cyan-200 flex items-center gap-2 cursor-pointer disabled:opacity-50 font-medium"
+                  className="w-full text-left px-3.5 py-2 text-cyan-600 dark:text-cyan-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-cyan-700 dark:hover:text-cyan-200 flex items-center gap-2 cursor-pointer disabled:opacity-50 font-medium"
                 >
                   <span>✨</span> Rewrite All to Original (0% Copied)
                 </button>
@@ -1053,7 +1272,7 @@ export default function AIDraftsApprovalPage() {
                       } catch (err) {}
                       toast.info(val === 0 ? 'Auto-Fetch turned Off (Manual wire sync only).' : `Auto-Fetch set to every ${val >= 60 ? `${val / 60} hour(s)` : `${val} minutes`}.`);
                     }}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer font-medium"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer font-medium shadow-2xs"
                   >
                     <option value={5}>Every 5 minutes (Default / Fast)</option>
                     <option value={15}>Every 15 minutes</option>
@@ -1071,7 +1290,7 @@ export default function AIDraftsApprovalPage() {
                       setShowMoreMenu(false);
                       handleAutoApproveAllNow();
                     }}
-                    className="w-full text-left px-3.5 py-2 text-emerald-400 hover:bg-emerald-950/40 flex items-center gap-2 cursor-pointer border-t border-slate-800/80"
+                    className="w-full text-left px-3.5 py-2 text-emerald-600 dark:text-emerald-400 hover:bg-slate-100 dark:hover:bg-emerald-950/40 flex items-center gap-2 cursor-pointer border-t border-slate-200 dark:border-slate-800/80 font-medium"
                   >
                     <span>⚡</span> Auto-Approve All Pending
                   </button>
@@ -1080,33 +1299,83 @@ export default function AIDraftsApprovalPage() {
             )}
           </div>
         </div>
-      </div>
 
       {/* 1.1 Gemini Status Alert Banner (Shown when Gemini is in cooldown or quota limited) */}
       {geminiStatus && !geminiStatus.isWorking && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-4 text-xs text-amber-200 flex items-start gap-3.5 shadow-lg">
-          <span className="text-xl">⚠️</span>
-          <div className="flex-1">
-            <p className="font-bold text-amber-300 text-sm flex items-center gap-2">
-              <span>Google Gemini AI is currently resting</span>
-              {geminiStatus.remainingMinutes ? (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-900/80 border border-amber-700/60 font-mono text-amber-200">
-                  {geminiStatus.remainingMinutes}m cooldown remaining
-                </span>
-              ) : null}
-            </p>
-            <p className="mt-1 text-amber-200/90 text-xs leading-relaxed">
-              <strong>Instant News is fully operational.</strong> All stories continue to synthesize into complete 4-paragraph broadsheet journalism with authentic district photography and 0 duplicate copies using our in-house engine ($0 API cost, zero downtime).
-            </p>
+        <div className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center gap-3.5 shadow-sm">
+          <div className="flex items-start gap-3 flex-1">
+            <span className="text-xl">⚠️</span>
+            <div className="flex-1">
+              <p className="font-bold text-amber-900 dark:text-amber-300 text-sm flex items-center gap-2 flex-wrap">
+                <span>Google Gemini AI is currently resting</span>
+                {geminiStatus.remainingMinutes ? (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/80 border border-amber-300 dark:border-amber-700/60 font-mono text-amber-900 dark:text-amber-200 font-bold">
+                    {geminiStatus.remainingMinutes >= 60
+                      ? `${Math.floor(geminiStatus.remainingMinutes / 60)}h ${geminiStatus.remainingMinutes % 60}m`
+                      : `${geminiStatus.remainingMinutes}m`}{' '}
+                    cooldown remaining
+                  </span>
+                ) : null}
+              </p>
+              <p className="mt-1 text-amber-800 dark:text-amber-200/90 text-xs leading-relaxed">
+                <strong>Instant News is fully operational.</strong> All stories continue to synthesize into complete 4-paragraph broadsheet journalism with authentic district photography and 0 duplicate copies using our in-house engine ($0 API cost, zero downtime).
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowInstantNewsModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition text-xs cursor-pointer shrink-0 shadow-md flex items-center gap-1.5"
-          >
-            <span>See What AI Is Doing</span>
-            <span>➔</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <select
+              aria-label="Set Gemini cooldown duration"
+              value={geminiCooldownMinutes}
+              onChange={async (e) => {
+                const mins = Number(e.target.value);
+                if (!mins) return;
+                setGeminiCooldownMinutes(mins);
+                try {
+                  const { data: sessionData } = await supabase.auth.getSession();
+                  if (!sessionData.session) return;
+                  const res = await fetch('/api/newsroom/youtube/settings', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${sessionData.session.access_token}`,
+                    },
+                    body: JSON.stringify({ gemini_cooldown_minutes: mins }),
+                  });
+                  const json = await res.json();
+                  if (res.ok) {
+                    toast.success(`Cooldown updated to ${mins >= 60 ? `${mins / 60}h` : `${mins}m`}.`);
+                    invalidateDraftCache();
+                    await loadDrafts(true);
+                  } else {
+                    toast.error(json.error || 'Failed to update cooldown.');
+                  }
+                } catch {
+                  toast.error('Failed to update cooldown.');
+                }
+              }}
+              className="rounded-xl border border-amber-300 dark:border-amber-600/50 bg-white dark:bg-slate-950 text-amber-900 dark:text-amber-200 font-semibold text-xs px-2.5 py-2 outline-none cursor-pointer shadow-2xs"
+            >
+              <option value={2}>2 min</option>
+              <option value={5}>5 min</option>
+              <option value={10}>10 min</option>
+              <option value={20}>20 min</option>
+              <option value={30}>30 min</option>
+              <option value={60}>1 hour</option>
+              <option value={120}>2 hours</option>
+              <option value={240}>4 hours</option>
+              <option value={300}>5 hours</option>
+              <option value={720}>12 hours</option>
+              <option value={1500}>25 hours</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowInstantNewsModal(true)}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition text-xs cursor-pointer shrink-0 shadow-md flex items-center gap-1.5"
+            >
+              <span>See What AI Is Doing</span>
+              <span>➔</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -1131,104 +1400,87 @@ export default function AIDraftsApprovalPage() {
         </div>
       )}
 
-      {/* 2. Tabs in Work Order */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      {/* 2. Tabs in Autonomous Work Order */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {/* Tab 1: Pending AI drafts */}
         <button
           type="button"
           onClick={() => setActiveTab('pending')}
-          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
+          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
             activeTab === 'pending'
-              ? 'bg-slate-900 border-slate-700 text-white shadow-sm ring-1 ring-slate-600'
-              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+              ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-400/30'
+              : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
           }`}
         >
-          <span className="text-xs sm:text-sm font-semibold truncate">Pending drafts</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
+          <span className="text-xs sm:text-sm font-semibold truncate">Pending AI Queue</span>
+          <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0">
             {counts.pending}
           </span>
         </button>
 
-        {/* Tab 2: Auto-approving (5m countdown) */}
+        {/* Tab 2: Auto-approving (3m countdown) */}
         <button
           type="button"
           onClick={() => setActiveTab('auto_approving')}
-          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
+          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
             activeTab === 'auto_approving'
-              ? 'bg-slate-900 border-amber-500/50 text-white shadow-sm ring-1 ring-amber-500/50'
-              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+              ? 'bg-white dark:bg-slate-800 border-amber-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-amber-500/50'
+              : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
           }`}
         >
-          <div className="flex items-center gap-1.5 truncate">
-            <span className="text-amber-400">⏱️</span>
-            <span className="text-xs sm:text-sm font-semibold truncate">Auto-approving (5m)</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-amber-500 shrink-0">⏱️</span>
+            <span className="text-xs sm:text-sm font-semibold truncate">Auto-approving (3m)</span>
           </div>
           <span className={`rounded-lg px-2 py-0.5 font-mono text-xs font-bold border shrink-0 ${
             (counts.auto_approving || 0) > 0
-              ? 'bg-amber-950/80 text-amber-300 border-amber-700/60 animate-pulse'
-              : 'bg-slate-800 text-slate-300 border-slate-700'
+              ? 'bg-amber-50 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700/60 animate-pulse'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
           }`}>
             {counts.auto_approving || 0}
           </span>
         </button>
 
-        {/* Tab 3: Ready for approval */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('ready')}
-          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
-            activeTab === 'ready'
-              ? 'bg-slate-900 border-cyan-500/50 text-white shadow-sm ring-1 ring-cyan-500/50'
-              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
-          }`}
-        >
-          <span className="text-xs sm:text-sm font-semibold truncate">Ready for approval</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
-            {counts.ready}
-          </span>
-        </button>
-
-        {/* Tab 4: Approved */}
+        {/* Tab 3: AI History (Approved & Published) */}
         <button
           type="button"
           onClick={() => setActiveTab('approved')}
-          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer ${
+          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
             activeTab === 'approved'
-              ? 'bg-slate-900 border-emerald-500/50 text-white shadow-sm ring-1 ring-emerald-500/50'
-              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+              ? 'bg-white dark:bg-slate-800 border-emerald-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-emerald-500/50'
+              : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
           }`}
         >
-          <span className="text-xs sm:text-sm font-semibold truncate">Approved</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
+          <span className="text-xs sm:text-sm font-semibold truncate">AI History</span>
+          <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0">
             {counts.approved}
           </span>
         </button>
 
-        {/* Tab 5: Rejected */}
+        {/* Tab 4: Rejected */}
         <button
           type="button"
           onClick={() => setActiveTab('rejected')}
-          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition border cursor-pointer col-span-2 sm:col-span-1 ${
+          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
             activeTab === 'rejected'
-              ? 'bg-slate-900 border-rose-500/50 text-white shadow-sm ring-1 ring-rose-500/50'
-              : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
+              ? 'bg-white dark:bg-slate-800 border-rose-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-rose-500/50'
+              : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
           }`}
         >
           <span className="text-xs sm:text-sm font-semibold truncate">Rejected</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-200 border border-slate-700 shrink-0">
+          <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0">
             {counts.rejected}
           </span>
         </button>
       </div>
 
       {/* 3. Subtext below tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-400">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
         <p className="italic">
-          {activeTab === 'pending' && 'Free source. Gemini has not touched these yet.'}
-          {activeTab === 'auto_approving' && 'Stories scheduled to publish automatically in 5 minutes. You can cancel or inspect anytime.'}
-          {activeTab === 'ready' && 'Converted by Gemini. Ready for your editorial review or approval.'}
-          {activeTab === 'approved' && 'Published stories live on website.'}
-          {activeTab === 'rejected' && 'Dismissed stories. Can be restored to Ready if needed.'}
+          {activeTab === 'pending' && 'Incoming source dispatches awaiting AI Check → AI Magic Rewrite (0% Copy) → Auto-Publish.'}
+          {activeTab === 'auto_approving' && 'Stories checked & rewritten by AI, scheduled to publish live in 3 minutes.'}
+          {activeTab === 'approved' && 'AI History: Stories checked, rewritten (0% copy), and published live by AI.'}
+          {activeTab === 'rejected' && 'Dismissed or skipped stories.'}
         </p>
 
         <div className="relative w-full sm:w-72">
@@ -1237,14 +1489,14 @@ export default function AIDraftsApprovalPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search headline, source, city..."
-            className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 pl-8 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none shadow-2xs"
           />
-          <span className="absolute left-2.5 top-2 text-slate-500">🔍</span>
+          <span className="absolute left-2.5 top-2 text-slate-400 dark:text-slate-500">🔍</span>
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1.5 text-slate-500 hover:text-slate-300"
+              className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
             >
               ✕
             </button>
@@ -1252,53 +1504,25 @@ export default function AIDraftsApprovalPage() {
         </div>
       </div>
 
-      {/* 1.1 Gemini Status Alert Banner (Shown when Gemini is in cooldown or quota limited) */}
-      {geminiStatus && !geminiStatus.isWorking && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-4 text-xs text-amber-200 flex items-start gap-3.5 shadow-lg">
-          <span className="text-xl">⚠️</span>
-          <div className="flex-1">
-            <p className="font-bold text-amber-300 text-sm flex items-center gap-2">
-              <span>Google Gemini AI is currently resting</span>
-              {geminiStatus.remainingMinutes ? (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-900/80 border border-amber-700/60 font-mono text-amber-200">
-                  {geminiStatus.remainingMinutes}m cooldown remaining
-                </span>
-              ) : null}
-            </p>
-            <p className="mt-1 text-amber-200/90 text-xs leading-relaxed">
-              <strong>Instant News is fully operational.</strong> All stories continue to synthesize into complete 4-paragraph broadsheet journalism with authentic district photography and 0 duplicate copies using our in-house engine ($0 API cost, zero downtime).
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowInstantNewsModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition text-xs cursor-pointer shrink-0 shadow-md flex items-center gap-1.5"
-          >
-            <span>See What AI Is Doing</span>
-            <span>➔</span>
-          </button>
-        </div>
-      )}
-
       {/* 4. Story Cards List */}
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-32 rounded-2xl bg-slate-900/50 border border-slate-800 animate-pulse" />
+            <div key={i} className="h-32 rounded-2xl bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 animate-pulse" />
           ))}
         </div>
       ) : filteredDrafts.length === 0 ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-12 text-center text-slate-400 space-y-2">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-12 text-center text-slate-500 dark:text-slate-400 space-y-2">
           <p className="text-2xl">📭</p>
           <p className="text-sm font-semibold text-slate-300">
-            No stories in {activeTab === 'pending' ? 'Pending drafts' : activeTab === 'auto_approving' ? 'Auto-approving queue (5m)' : activeTab === 'ready' ? 'Ready for approval' : activeTab}
+            No stories in {activeTab === 'pending' ? 'Pending AI Queue' : activeTab === 'auto_approving' ? 'Auto-approving queue (3m)' : activeTab === 'approved' ? 'AI History' : 'Rejected'}
           </p>
           <p className="text-xs text-slate-500">
             {activeTab === 'pending'
               ? 'New wire stories will arrive automatically or click ••• More to scan wires.'
               : activeTab === 'auto_approving'
-              ? 'When stories are scheduled for automatic approval, they count down here for 5 minutes before going live.'
-              : 'Converted stories will appear here for review.'}
+              ? 'When stories are scheduled for automatic approval, they count down here for 3 minutes before going live.'
+              : 'AI-processed stories will appear here.'}
           </p>
         </div>
       ) : (
@@ -1319,52 +1543,52 @@ export default function AIDraftsApprovalPage() {
                   setSelectedDraftId(draft.id);
                   setIsDrawerOpen(true);
                 }}
-                className="group relative rounded-2xl border border-slate-800 bg-slate-900/60 p-5 hover:border-slate-700 hover:bg-slate-900/90 transition cursor-pointer space-y-3 shadow-sm"
+                className="group relative rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-5 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs transition cursor-pointer space-y-3"
               >
                 {/* Top Row: Pills & Date */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                     {aiEval?.editorialPriority === 'P1_JAMMU_KASHMIR' && (
-                      <span className="rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 px-2 py-0.5 font-bold font-mono">
+                      <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 font-bold font-mono">
                         🏔️ P1: J&K Regional
                       </span>
                     )}
                     {aiEval?.editorialPriority === 'P2_NATIONAL_ACCIDENTS' && (
-                      <span className="rounded-md bg-amber-950/80 text-amber-300 border border-amber-800/60 px-2 py-0.5 font-bold font-mono">
+                      <span className="rounded-md bg-amber-50 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 font-bold font-mono">
                         🚨 P2: National Accident/Safety
                       </span>
                     )}
                     {aiEval?.editorialPriority === 'P3_STRATEGIC_INDIA_CHINA' && (
-                      <span className="rounded-md bg-rose-950/80 text-rose-300 border border-rose-800/60 px-2 py-0.5 font-bold font-mono">
+                      <span className="rounded-md bg-rose-50 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 px-2 py-0.5 font-bold font-mono">
                         🛡️ P3: India-China &amp; Border
                       </span>
                     )}
                     {aiEval?.editorialPriority === 'P4_INTERNATIONAL' && (
-                      <span className="rounded-md bg-blue-950/80 text-blue-300 border border-blue-800/60 px-2 py-0.5 font-bold font-mono">
+                      <span className="rounded-md bg-blue-50 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 px-2 py-0.5 font-bold font-mono">
                         🌐 P4: International Wire
                       </span>
                     )}
-                    <span className="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300 border border-slate-700">
+                    <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                       {draft.source_name || 'KJCPL Wire'}
                     </span>
                     {draft.district && (
-                      <span className="rounded-md bg-cyan-950/80 text-cyan-300 border border-cyan-800/60 px-2 py-0.5 font-medium capitalize">
+                      <span className="rounded-md bg-cyan-50 dark:bg-cyan-950/80 text-cyan-800 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/60 px-2 py-0.5 font-medium capitalize">
                         📍 {draft.district}
                       </span>
                     )}
                     <span className={`rounded-md px-2 py-0.5 font-medium border ${
                       draft.category?.toLowerCase().includes('international')
-                        ? 'bg-blue-950/80 text-blue-300 border-blue-800/60'
+                        ? 'bg-blue-50 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60'
                         : draft.category?.toLowerCase().includes('national')
-                        ? 'bg-amber-950/80 text-amber-300 border-amber-800/60'
-                        : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/40'
+                        ? 'bg-amber-50 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
+                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40'
                     }`}>
                       {draft.category || 'General'}
                     </span>
                   </div>
 
                   {draft.published_at && (
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       {new Date(draft.published_at).toLocaleString('en-IN', {
                         month: 'short',
                         day: 'numeric',
@@ -1376,44 +1600,44 @@ export default function AIDraftsApprovalPage() {
                 </div>
 
                 {/* Headline */}
-                <h3 className="text-base sm:text-lg font-bold text-slate-100 group-hover:text-cyan-400 transition leading-snug">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition leading-snug">
                   {draft.source_title}
                 </h3>
 
                 {/* Excerpt / Summary */}
                 {draft.summary && (
-                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
                     {draft.summary}
                   </p>
                 )}
 
                 {/* Bottom Row: Badges & Tab Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/60">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/60">
                   {/* Badges: Languages, Duplicate, Image, Quality */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {/* Language Badge */}
-                    <span className="rounded-md bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                    <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold">
                       EN{draft.summary_hi ? ' • HI' : ''}{draft.summary_ur ? ' • UR' : ''}
                     </span>
 
                     {/* Duplicate Badge */}
                     {hasDuplicate ? (
-                      <span className="rounded-md bg-amber-950/70 text-amber-300 border border-amber-800/60 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                      <span className="rounded-md bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
                         ⚠️ Possible duplicate
                       </span>
                     ) : (
-                      <span className="rounded-md bg-emerald-950/60 text-emerald-300 border border-emerald-800/50 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                      <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
                         ✓ No duplicate
                       </span>
                     )}
 
                     {/* Image Badge */}
                     {hasImage ? (
-                      <span className="rounded-md bg-sky-950/70 text-sky-300 border border-sky-800/60 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                      <span className="rounded-md bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
                         ✓ Image ok
                       </span>
                     ) : (
-                      <span className="rounded-md bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
+                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1">
                         📷 Need image
                       </span>
                     )}
@@ -1423,8 +1647,8 @@ export default function AIDraftsApprovalPage() {
                       <span
                         className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border ${
                           aiEval.passed
-                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
-                            : 'bg-rose-950/70 text-rose-300 border-rose-800/60'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50'
+                            : 'bg-rose-50 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60'
                         }`}
                       >
                         {aiEval.passed ? '🛡️ Quality ✓' : '🛡️ Needs review'}
@@ -1435,15 +1659,26 @@ export default function AIDraftsApprovalPage() {
                   {/* Actions (One Primary per Tab) */}
                   <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                     {activeTab === 'pending' && (
-                      <button
-                        type="button"
-                        disabled={isConverting}
-                        onClick={() => handleConvertWithGemini(draft.id)}
-                        className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold px-3.5 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
-                      >
+                      <>
+                        <button
+                          type="button"
+                          disabled={isRejecting || isConverting}
+                          onClick={() => handleReject(draft.id)}
+                          className="rounded-xl border border-rose-800/70 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 font-semibold px-3 py-1.5 text-xs transition cursor-pointer disabled:opacity-50"
+                          title="Remove unwanted story from pending queue"
+                        >
+                          {isRejecting ? 'Removing...' : '✕ Remove'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isConverting}
+                          onClick={() => handleConvertWithGemini(draft.id)}
+                          className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold px-3.5 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                        >
                         <span>✨</span>
                         <span>{isConverting ? 'Converting with Gemini...' : 'Convert with Gemini'}</span>
                       </button>
+                      </>
                     )}
 
                     {activeTab === 'auto_approving' && (() => {
@@ -1490,9 +1725,32 @@ export default function AIDraftsApprovalPage() {
                     )}
 
                     {activeTab === 'approved' && (
-                      <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                        <span>✓</span> Published live
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700/60 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 font-bold shadow-2xs">
+                          ✓ Auto-Published
+                        </span>
+                        <span className="rounded-full bg-cyan-100 dark:bg-cyan-950/80 border border-cyan-300 dark:border-cyan-700/60 text-cyan-800 dark:text-cyan-300 px-2.5 py-0.5 font-bold shadow-2xs">
+                          ✓ 0% Copy Verified
+                        </span>
+                        {draft.reviewed_by && (
+                          <span className="rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 px-2.5 py-0.5 font-semibold shadow-2xs">
+                            🤖 {draft.reviewed_by}
+                          </span>
+                        )}
+                        {draft.source_url && (
+                          <a
+                            href={draft.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-cyan-800 dark:text-cyan-300 hover:text-cyan-900 dark:hover:text-cyan-200 px-2.5 py-0.5 font-bold transition inline-flex items-center gap-1 shadow-2xs"
+                            title={draft.source_url}
+                          >
+                            <span>🔗</span>
+                            <span>Source</span>
+                          </a>
+                        )}
+                      </div>
                     )}
 
                     {activeTab === 'rejected' && (
@@ -1516,7 +1774,7 @@ export default function AIDraftsApprovalPage() {
 
       {/* 5. Pagination Footer (Matching Articles & Stories Pattern) */}
       {!loading && filteredDrafts.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-800 text-xs text-slate-400">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Show</span>
             <select
@@ -1525,7 +1783,7 @@ export default function AIDraftsApprovalPage() {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none cursor-pointer"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none cursor-pointer shadow-2xs"
             >
               {[10, 20, 30, 50].map((size) => (
                 <option key={size} value={size}>
@@ -1534,7 +1792,7 @@ export default function AIDraftsApprovalPage() {
               ))}
             </select>
             <span>stories per page</span>
-            <span className="text-slate-500 ml-2">
+            <span className="text-slate-400 dark:text-slate-500 ml-2">
               (Showing {Math.min((page - 1) * pageSize + 1, totalCount || filteredDrafts.length)}–
               {Math.min(page * pageSize, totalCount || filteredDrafts.length)} of {totalCount || filteredDrafts.length})
             </span>
@@ -1545,7 +1803,7 @@ export default function AIDraftsApprovalPage() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shadow-2xs"
             >
               Previous
             </button>
@@ -1571,8 +1829,8 @@ export default function AIDraftsApprovalPage() {
                     onClick={() => setPage(pageNum)}
                     className={`min-w-[32px] h-8 rounded-lg text-xs font-semibold transition cursor-pointer ${
                       isCurrent
-                        ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
-                        : 'border border-slate-800 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                        ? 'bg-cyan-500 text-slate-950 font-bold shadow-xs'
+                        : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 shadow-2xs'
                     }`}
                   >
                     {pageNum}
@@ -1585,7 +1843,7 @@ export default function AIDraftsApprovalPage() {
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shadow-2xs"
             >
               Next
             </button>
@@ -1598,27 +1856,27 @@ export default function AIDraftsApprovalPage() {
         <div className="fixed inset-0 z-50 flex justify-end">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
             onClick={() => setIsDrawerOpen(false)}
           />
 
           {/* Drawer Pane */}
-          <div className="relative w-full max-w-2xl bg-slate-900 border-l border-slate-800 h-full overflow-y-auto p-6 space-y-6 shadow-2xl flex flex-col justify-between">
+          <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 h-full overflow-y-auto p-6 space-y-6 shadow-2xl flex flex-col justify-between">
             <div className="space-y-6">
               {/* Drawer Header */}
-              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-2">
                   <span className="text-xs uppercase tracking-wider text-slate-500 font-mono">
                     Story Inspector
                   </span>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                     activeDraft.status === 'pending'
-                      ? 'bg-amber-900/60 text-amber-300'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300'
                       : activeDraft.status === 'ready'
-                      ? 'bg-cyan-900/60 text-cyan-300'
+                      ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300'
                       : activeDraft.status === 'approved'
-                      ? 'bg-emerald-900/60 text-emerald-300'
-                      : 'bg-rose-900/60 text-rose-300'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'
+                      : 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300'
                   }`}>
                     {activeDraft.status}
                   </span>
@@ -1645,7 +1903,7 @@ export default function AIDraftsApprovalPage() {
                   <button
                     type="button"
                     onClick={() => setIsDrawerOpen(false)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                    className="rounded-lg p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                   >
                     ✕
                   </button>
@@ -1654,24 +1912,24 @@ export default function AIDraftsApprovalPage() {
 
               {/* Visible AI Writing Loader Banner inside Story Inspector */}
               {actionLoading[activeDraft.id] === 'convert_with_gemini' && (
-                <div className="rounded-xl border border-purple-500/40 bg-purple-950/50 px-4 py-3 flex items-center gap-3 animate-pulse">
-                  <svg className="w-5 h-5 animate-spin text-purple-400 shrink-0" fill="none" viewBox="0 0 24 24">
+                <div className="rounded-xl border border-purple-500/40 bg-purple-50 dark:bg-purple-950/50 px-4 py-3 flex items-center gap-3 animate-pulse">
+                  <svg className="w-5 h-5 animate-spin text-purple-600 dark:text-purple-400 shrink-0" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                   </svg>
                   <div className="text-xs">
-                    <p className="font-bold text-purple-200">AI is rewriting Headline, Lead Summary & Full Article Body...</p>
-                    <p className="text-purple-300/80">Polishing vocabulary, stripping source clutter, and translating to Hindi & Urdu.</p>
+                    <p className="font-bold text-purple-900 dark:text-purple-200">AI is rewriting Headline, Lead Summary & Full Article Body...</p>
+                    <p className="text-purple-700 dark:text-purple-300/80">Polishing vocabulary, stripping source clutter, and translating to Hindi & Urdu.</p>
                   </div>
                 </div>
               )}
 
               {/* Source & Original URL */}
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-slate-200">{activeDraft.source_name}</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-200">{activeDraft.source_name}</span>
                   {activeDraft.district && (
-                    <span className="capitalize text-cyan-400">📍 {activeDraft.district}</span>
+                    <span className="capitalize text-cyan-600 dark:text-cyan-400 font-medium">📍 {activeDraft.district}</span>
                   )}
                 </div>
                 {activeDraft.source_url && (
@@ -1679,7 +1937,7 @@ export default function AIDraftsApprovalPage() {
                     href={activeDraft.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-cyan-400 hover:underline flex items-center gap-1"
+                    className="text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 font-medium"
                   >
                     <span>Original Source</span>
                     <span>↗</span>
@@ -1689,7 +1947,7 @@ export default function AIDraftsApprovalPage() {
 
               {/* Editable Headline */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Headline
                 </label>
                 <input
@@ -1703,17 +1961,17 @@ export default function AIDraftsApprovalPage() {
                     setEditingDraftId(activeDraft.id);
                     setEditedTitles((p) => ({ ...p, [activeDraft.id]: e.target.value }));
                   }}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-bold text-white focus:border-cyan-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-bold text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none shadow-2xs"
                 />
               </div>
 
               {/* Category Dropdown */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Category
                   </label>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
                     International • National • Local News
                   </span>
                 </div>
@@ -1723,7 +1981,7 @@ export default function AIDraftsApprovalPage() {
                     setEditingDraftId(activeDraft.id);
                     setEditedCategories((p) => ({ ...p, [activeDraft.id]: e.target.value }));
                   }}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-bold text-white focus:border-cyan-500 focus:outline-none cursor-pointer"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none cursor-pointer shadow-2xs"
                 >
                   <option value="International">🌍 International (World, Foreign & Global News)</option>
                   <option value="National">🇮🇳 National (India, Union Affairs & National News)</option>
@@ -1739,7 +1997,7 @@ export default function AIDraftsApprovalPage() {
 
               {/* Lead Summary / Excerpt */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Lead Summary / Excerpt
                 </label>
                 <textarea
@@ -1753,7 +2011,7 @@ export default function AIDraftsApprovalPage() {
                     setEditingDraftId(activeDraft.id);
                   }}
                   readOnly
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs leading-relaxed text-slate-300 font-sans"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 p-3 text-xs leading-relaxed text-slate-700 dark:text-slate-300 font-sans"
                   placeholder="Lead summary preview..."
                 />
               </div>
@@ -1762,19 +2020,19 @@ export default function AIDraftsApprovalPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                       In-Depth Article Body (3+ Paragraphs)
                     </label>
-                    <span className="text-[11px] font-mono text-slate-500">
+                    <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
                       ({(editedSummaries[activeDraft.id] ?? activeDraft.summary ?? '').split(/\s+/).filter(Boolean).length} words)
                     </span>
                   </div>
-                  <div className="flex items-center rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs">
+                  <div className="flex items-center rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setDrawerLang('en')}
                       className={`px-2 py-0.5 rounded font-mono font-bold ${
-                        drawerLang === 'en' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                        drawerLang === 'en' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
                       English
@@ -1784,7 +2042,7 @@ export default function AIDraftsApprovalPage() {
                         type="button"
                         onClick={() => setDrawerLang('hi')}
                         className={`px-2 py-0.5 rounded font-mono font-bold ${
-                          drawerLang === 'hi' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                          drawerLang === 'hi' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                       >
                         हिंदी
@@ -1795,7 +2053,7 @@ export default function AIDraftsApprovalPage() {
                         type="button"
                         onClick={() => setDrawerLang('ur')}
                         className={`px-2 py-0.5 rounded font-mono font-bold ${
-                          drawerLang === 'ur' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                          drawerLang === 'ur' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                       >
                         اردو
@@ -1806,7 +2064,7 @@ export default function AIDraftsApprovalPage() {
 
                 {/* Short wire 1-line warning */}
                 {(editedSummaries[activeDraft.id] ?? activeDraft.summary ?? '').split(/\s+/).filter(Boolean).length < 45 && (
-                  <div className="rounded-xl border border-amber-800/60 bg-amber-950/40 p-3 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <span>⚠️ Content is currently a 1-line wire summary. Generate full multi-paragraph article for high traffic.</span>
                     <button
                       type="button"
@@ -1832,14 +2090,14 @@ export default function AIDraftsApprovalPage() {
                       setEditingDraftId(activeDraft.id);
                       setEditedSummaries((p) => ({ ...p, [activeDraft.id]: e.target.value }));
                     }}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs leading-relaxed text-slate-200 focus:border-cyan-500 focus:outline-none font-sans"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-xs leading-relaxed text-slate-900 dark:text-slate-200 focus:border-cyan-500 focus:outline-none font-sans shadow-2xs"
                   />
                 ) : drawerLang === 'hi' ? (
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs leading-relaxed text-slate-300">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-300">
                     {activeDraft.summary_hi}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs leading-relaxed text-slate-300 font-serif text-right" dir="rtl">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-300 font-serif text-right" dir="rtl">
                     {activeDraft.summary_ur}
                   </div>
                 )}
@@ -1847,31 +2105,31 @@ export default function AIDraftsApprovalPage() {
 
               {/* 3-Tier AI Inspection Card */}
               {activeDraft.claims?.ai_evaluation && (
-                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-3">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                    <span className="font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
                       <span>🛡️</span> Automatic AI Quality Inspection
                     </span>
-                    <span className={`font-mono font-bold ${activeDraft.claims.ai_evaluation.passed ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    <span className={`font-mono font-bold ${activeDraft.claims.ai_evaluation.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                       {activeDraft.claims.ai_evaluation.passed ? 'PASSED (100%)' : 'MANUAL REVIEW REQUIRED'}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-[11px]">
-                    <div className="rounded-lg bg-slate-900 border border-slate-800 p-2">
-                      <div className="text-slate-400">Quality</div>
-                      <div className="font-bold text-slate-200">
+                    <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 shadow-2xs">
+                      <div className="text-slate-500 dark:text-slate-400">Quality</div>
+                      <div className="font-bold text-slate-900 dark:text-slate-200">
                         {activeDraft.claims.ai_evaluation.checks?.quality?.score ?? 100}%
                       </div>
                     </div>
-                    <div className="rounded-lg bg-slate-900 border border-slate-800 p-2">
-                      <div className="text-slate-400">Copyright</div>
-                      <div className="font-bold text-slate-200">
+                    <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 shadow-2xs">
+                      <div className="text-slate-500 dark:text-slate-400">Copyright</div>
+                      <div className="font-bold text-slate-900 dark:text-slate-200">
                         {activeDraft.claims.ai_evaluation.checks?.copyright?.score ?? 100}%
                       </div>
                     </div>
-                    <div className="rounded-lg bg-slate-900 border border-slate-800 p-2">
-                      <div className="text-slate-400">Relevance</div>
-                      <div className="font-bold text-slate-200">
+                    <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 shadow-2xs">
+                      <div className="text-slate-500 dark:text-slate-400">Relevance</div>
+                      <div className="font-bold text-slate-900 dark:text-slate-200">
                         {activeDraft.claims.ai_evaluation.checks?.relevance?.score ?? 100}%
                       </div>
                     </div>
@@ -1970,56 +2228,56 @@ export default function AIDraftsApprovalPage() {
 
       {/* 6. Rural Ingest Modal */}
       {showRuralIngest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>📱</span> Ingest Rural Facebook / Social Wire
               </h3>
               <button
                 type="button"
                 onClick={() => setShowRuralIngest(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
               >
                 ✕
               </button>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-400 font-semibold">Source Desk / Page</label>
+                <label className="text-slate-600 dark:text-slate-400 font-semibold">Source Desk / Page</label>
                 <input
                   type="text"
                   value={ruralSourceName}
                   onChange={(e) => setRuralSourceName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500"
+                  className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-200 focus:outline-none focus:border-cyan-500 shadow-2xs"
                 />
               </div>
               <div>
-                <label className="text-slate-400 font-semibold">Post URL (Optional)</label>
+                <label className="text-slate-600 dark:text-slate-400 font-semibold">Post URL (Optional)</label>
                 <input
                   type="text"
                   value={ruralUrl}
                   onChange={(e) => setRuralUrl(e.target.value)}
                   placeholder="https://facebook.com/..."
-                  className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500"
+                  className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-200 focus:outline-none focus:border-cyan-500 shadow-2xs"
                 />
               </div>
               <div>
-                <label className="text-slate-400 font-semibold">Raw Text / Ground Dispatch</label>
+                <label className="text-slate-600 dark:text-slate-400 font-semibold">Raw Text / Ground Dispatch</label>
                 <textarea
                   rows={4}
                   value={ruralRawText}
                   onChange={(e) => setRuralRawText(e.target.value)}
                   placeholder="Paste the Hindi, Urdu, or English dispatch text here..."
-                  className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-slate-200 focus:outline-none focus:border-cyan-500 leading-relaxed"
+                  className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 text-slate-900 dark:text-slate-200 focus:outline-none focus:border-cyan-500 leading-relaxed shadow-2xs"
                 />
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowRuralIngest(false)}
-                className="rounded-xl border border-slate-800 px-3.5 py-1.5 text-xs text-slate-400 hover:text-white"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Cancel
               </button>

@@ -247,20 +247,20 @@ export function DashboardView({ pendingAiCount, stats, viewAnalytics }: Dashboar
 
       {/* Website Views & Audience Telemetry Section — Hidden for Editor & Author */}
       {!isRestrictedStaff && (
-        <section className="rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/40 p-4 sm:p-6 text-white shadow-md">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4 mb-5">
+        <section className="rounded-2xl border border-slate-200/90 dark:border-cyan-500/30 bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-cyan-950/40 p-4 sm:p-6 text-slate-900 dark:text-white shadow-2xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xl">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30 text-xl">
                 👁️
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-extrabold text-white">
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
                     Website Views &amp; Audience Telemetry
                   </h2>
-                  <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
+                  <span className="flex h-2 w-2 rounded-full bg-cyan-500 dark:bg-cyan-400 animate-ping" />
                 </div>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Real-time verified reader traffic across all public regional bureaus and stories.
                 </p>
               </div>
@@ -279,84 +279,84 @@ export function DashboardView({ pendingAiCount, stats, viewAnalytics }: Dashboar
 
           {/* 4 Audience Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 sm:p-4">
-              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-cyan-400">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-3.5 sm:p-4 shadow-2xs">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
                 Total Website Views
               </p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black text-white">
+              <p className="mt-2 text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 {viewAnalytics.totalViews.toLocaleString()}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 Live reads on public website
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 sm:p-4">
-              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-3.5 sm:p-4 shadow-2xs">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                 Active Readers Today
               </p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black text-white">
+              <p className="mt-2 text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 {viewAnalytics.todayViews.toLocaleString()}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 Logged today (IST)
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 sm:p-4">
-              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-400">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-3.5 sm:p-4 shadow-2xs">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                 Top Bureau by Views
               </p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black text-white capitalize">
+              <p className="mt-2 text-2xl sm:text-3xl font-black text-slate-900 dark:text-white capitalize">
                 {viewAnalytics.topRegion && viewAnalytics.topRegion !== 'N/A'
                   ? `${viewAnalytics.topRegion} (${viewAnalytics.topRegionPercent}%)`
                   : 'N/A'}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 {viewAnalytics.topRegionViews.toLocaleString()} reads
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 sm:p-4">
-              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-purple-400">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-3.5 sm:p-4 shadow-2xs">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
                 Stories Tracked
               </p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black text-white">
+              <p className="mt-2 text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 {viewAnalytics.totalArticles.toLocaleString()}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 Active published reporting
               </p>
             </div>
           </div>
 
           {/* Top 3 Most Read Stories Preview */}
-          <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5 sm:p-4 min-h-[155px]">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/40 p-3.5 sm:p-4 min-h-[155px] shadow-2xs">
             <div className="flex items-center justify-between mb-2.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <span>🔥 Most Read Stories Today</span>
               </span>
-              <Link href="/analytics" className="text-xs text-cyan-400 hover:underline font-bold">
+              <Link href="/analytics" className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline font-bold">
                 View all stories →
               </Link>
             </div>
-            <div className="divide-y divide-slate-800/60">
+            <div className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
               {viewAnalytics.topArticles.length > 0 ? (
                 viewAnalytics.topArticles.slice(0, 3).map((story, i) => (
                   <div key={story.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono font-bold text-slate-500">#{i + 1}</span>
-                      <p className="font-semibold text-slate-200 truncate">{story.title}</p>
+                      <span className="font-mono font-bold text-slate-400 dark:text-slate-500">#{i + 1}</span>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">{story.title}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono">
-                      <span className="px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-800 text-cyan-300 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-950 border border-cyan-200 dark:border-cyan-800 text-cyan-800 dark:text-cyan-300 text-[11px] font-bold">
                         {story.views.toLocaleString()} views
                       </span>
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="py-2 text-xs text-slate-500">No read events logged yet today.</p>
+                <p className="py-2 text-xs text-slate-400 dark:text-slate-500">No read events logged yet today.</p>
               )}
             </div>
           </div>

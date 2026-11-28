@@ -25,7 +25,7 @@ export interface GeminiCircuitBreakerState {
 }
 
 export const DEFAULT_GEMINI_COOLDOWN_MINUTES = 20;
-export const GEMINI_COOLDOWN_OPTIONS = [10, 20, 30, 60] as const;
+export const GEMINI_COOLDOWN_OPTIONS = [2, 5, 10, 20, 30, 60, 120, 240, 300, 720, 1500] as const;
 
 export function normalizeGeminiCooldownMinutes(value: unknown): number {
   const minutes = Number(value);

@@ -152,7 +152,9 @@ export function InstantNewsModal({
         id: 'init-1',
         time: getTimestamp(),
         tag: 'ENGINE_STATUS',
-        tagColor: isGeminiDown ? 'text-amber-400 bg-amber-950/80 border-amber-700' : 'text-emerald-400 bg-emerald-950/80 border-emerald-700',
+        tagColor: isGeminiDown
+          ? 'text-amber-900 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border-amber-300 dark:border-amber-700 font-bold'
+          : 'text-emerald-900 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-700 font-bold',
         message: isGeminiDown
           ? '⚠️ Google Gemini AI is not responding (quota / cooldown). Switched to In-House Broadsheet Synthesizer ($0 API cost, 100% reliable).'
           : 'Google Gemini AI operational. Hybrid in-house cascade armed.',
@@ -161,7 +163,7 @@ export function InstantNewsModal({
         id: 'init-2',
         time: getTimestamp(),
         tag: 'ZERO_DOWNTIME',
-        tagColor: 'text-cyan-400 bg-cyan-950/80 border-cyan-700',
+        tagColor: 'text-cyan-900 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-950/80 border-cyan-300 dark:border-cyan-700 font-bold',
         message: 'Instant News synthesis pipeline ready. Click "⚡ Run Instant Synthesis" to process stories live before your eyes.',
       },
     ];
@@ -191,7 +193,7 @@ export function InstantNewsModal({
             id: `step-log-${stepIdx}-${Date.now()}`,
             time: getTimestamp(),
             tag: `STAGE_${stepIdx}`,
-            tagColor: 'text-cyan-400 bg-cyan-950/60 border-cyan-800/60',
+            tagColor: 'text-cyan-900 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-950/60 border-cyan-300 dark:border-cyan-800/60 font-bold',
             message: `Processing Stage ${stepIdx}: ${DEFAULT_PIPELINE_STEPS[stepIdx - 1]?.title}`,
             detail: DEFAULT_PIPELINE_STEPS[stepIdx - 1]?.subtitle,
           },
@@ -207,7 +209,7 @@ export function InstantNewsModal({
             id: `done-${Date.now()}`,
             time: getTimestamp(),
             tag: 'SYNTHESIS_COMPLETE',
-            tagColor: 'text-emerald-400 bg-emerald-950/80 border-emerald-700',
+            tagColor: 'text-emerald-900 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-700 font-bold',
             message: '✔ Instant News synthesis complete! All stories converted into original broadsheets with authentic district photography and zero duplicate copies.',
           },
         ]);
@@ -229,33 +231,33 @@ export function InstantNewsModal({
   const isGeminiDown = geminiStatus?.isWorking === false;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md transition-all">
-      <div className="relative w-full max-w-4xl max-h-[92vh] rounded-3xl border border-slate-800 bg-slate-950 shadow-2xl flex flex-col overflow-hidden text-slate-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs transition-all">
+      <div className="relative w-full max-w-4xl max-h-[92vh] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-slate-200">
         
         {/* Modal Top Header */}
-        <div className="px-6 py-4 border-b border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300 font-bold text-xl shadow-inner">
+            <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-cyan-100 to-emerald-100 dark:from-cyan-500/20 dark:to-emerald-500/20 border border-cyan-300 dark:border-cyan-500/40 flex items-center justify-center text-cyan-800 dark:text-cyan-300 font-bold text-xl shadow-xs">
               ⚡
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-white tracking-tight">
+                <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
                   Instant News AI Engine
                 </h2>
                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono uppercase ${
                   isGeminiDown 
-                    ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60'
-                    : 'bg-emerald-950/80 text-emerald-400 border border-emerald-700/60'
+                    ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60'
+                    : 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-900 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700/60'
                 }`}>
                   <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-cyan-400"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-500 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-cyan-500"></span>
                   </span>
                   {isGeminiDown ? 'In-House Synthesizer Active' : 'Gemini AI Operational'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Transparent step-by-step intelligence breakdown: watch what the AI does at each moment
               </p>
             </div>
@@ -263,14 +265,14 @@ export function InstantNewsModal({
 
           {/* View Mode Toggle */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900 p-1 text-xs">
+            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 text-xs shadow-2xs">
               <button
                 type="button"
                 onClick={() => setActiveTab('visual')}
                 className={`rounded-lg px-3 py-1 font-semibold transition cursor-pointer flex items-center gap-1.5 ${
                   activeTab === 'visual'
                     ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <span>🔍</span>
@@ -282,7 +284,7 @@ export function InstantNewsModal({
                 className={`rounded-lg px-3 py-1 font-semibold transition cursor-pointer flex items-center gap-1.5 ${
                   activeTab === 'terminal'
                     ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <span>💻</span>
@@ -293,7 +295,7 @@ export function InstantNewsModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 w-8 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+              className="h-8 w-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition cursor-pointer shadow-2xs"
             >
               ✕
             </button>
@@ -302,13 +304,13 @@ export function InstantNewsModal({
 
         {/* Gemini Status Banner */}
         {isGeminiDown && (
-          <div className="mx-6 mt-4 p-3.5 rounded-2xl border border-amber-500/40 bg-amber-950/40 text-amber-200 text-xs flex items-start gap-3">
+          <div className="mx-6 mt-4 p-3.5 rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3 shadow-2xs">
             <span className="text-xl">⚠️</span>
             <div>
-              <p className="font-bold text-amber-300">
+              <p className="font-bold text-amber-900 dark:text-amber-300">
                 Google Gemini AI is currently unavailable or rate-limited {geminiStatus?.remainingMinutes ? `(${geminiStatus.remainingMinutes}m cooldown remaining)` : ''}
               </p>
-              <p className="mt-0.5 text-amber-200/90 text-[11px] leading-relaxed">
+              <p className="mt-0.5 text-amber-800 dark:text-amber-200/90 text-[11px] leading-relaxed">
                 <strong>No stories will be dropped or delayed.</strong> The system has automatically switched to the <strong>Instant News (In-House Broadhseet Synthesizer)</strong>. It rewrites raw wires into original broadsheet dispatches, assigns authentic district photography, and checks duplicates with $0 external API cost.
               </p>
             </div>
@@ -320,10 +322,10 @@ export function InstantNewsModal({
           {activeTab === 'visual' ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-200 flex items-center gap-2">
                   <span>⚙️</span> The 7 Real-Time AI Synthesis Stages
                 </h3>
-                <span className="text-xs text-slate-400 font-mono">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap">
                   {isSynthesizing ? '● Executing Cycle...' : 'Ready to Run'}
                 </span>
               </div>
@@ -339,12 +341,12 @@ export function InstantNewsModal({
                       key={s.id}
                       className={`relative rounded-2xl border p-4 transition-all ${
                         isCurrent
-                          ? 'border-cyan-400 bg-cyan-950/40 shadow-lg shadow-cyan-950/60 ring-1 ring-cyan-400/50'
+                          ? 'border-cyan-400 bg-cyan-50 dark:bg-cyan-950/40 shadow-md ring-1 ring-cyan-400/50'
                           : isDone
-                          ? 'border-emerald-500/30 bg-emerald-950/20'
+                          ? 'border-emerald-300 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-950/20'
                           : isWarn
-                          ? 'border-amber-500/40 bg-amber-950/20'
-                          : 'border-slate-800 bg-slate-900/40 opacity-80'
+                          ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/20'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/40'
                       }`}
                     >
                       <div className="flex items-start gap-3.5">
@@ -355,8 +357,8 @@ export function InstantNewsModal({
                               : isDone
                               ? 'bg-emerald-600 text-white'
                               : isWarn
-                              ? 'bg-amber-600 text-slate-950'
-                              : 'bg-slate-800 text-slate-400'
+                              ? 'bg-amber-500 text-slate-950 font-bold'
+                              : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400'
                           }`}
                         >
                           {isDone ? '✓' : s.icon}
@@ -364,30 +366,30 @@ export function InstantNewsModal({
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                               <span>Step {s.number}: {s.title}</span>
                               {isCurrent && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-semibold animate-pulse">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-500/20 text-cyan-900 dark:text-cyan-300 font-mono font-semibold animate-pulse border border-cyan-300 dark:border-transparent">
                                   In Progress...
                                 </span>
                               )}
                               {isDone && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono font-semibold">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-400 font-mono font-semibold border border-emerald-300 dark:border-transparent">
                                   Done
                                 </span>
                               )}
                               {isWarn && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono font-semibold">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 font-mono font-semibold border border-amber-300 dark:border-transparent">
                                   In-House Fallback Active
                                 </span>
                               )}
                             </h4>
-                            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:inline">
                               {s.subtitle}
                             </span>
                           </div>
 
-                          <p className="mt-1 text-xs text-slate-300/90 leading-relaxed">
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300/90 leading-relaxed">
                             {s.details}
                           </p>
                         </div>
@@ -398,10 +400,10 @@ export function InstantNewsModal({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 font-mono text-xs flex flex-col h-[400px]">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-3 text-slate-400 text-[11px]">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 p-4 font-mono text-xs flex flex-col h-[400px]">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 mb-3 text-slate-600 dark:text-slate-400 text-[11px]">
                 <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping"></span>
                   Live Newsroom AI Activity Feed
                 </span>
                 <span>UTC {new Date().toISOString().slice(11, 19)}</span>
@@ -409,14 +411,14 @@ export function InstantNewsModal({
 
               <div className="flex-1 overflow-y-auto space-y-2 pr-1">
                 {logs.map((l) => (
-                  <div key={l.id} className="text-slate-300 text-[11px] leading-relaxed">
-                    <span className="text-slate-500 select-none mr-2">[{l.time}]</span>
+                  <div key={l.id} className="text-slate-800 dark:text-slate-300 text-[11px] leading-relaxed">
+                    <span className="text-slate-500 dark:text-slate-500 select-none mr-2">[{l.time}]</span>
                     <span className={`inline-block px-1.5 py-0.2 rounded border text-[9px] font-bold mr-2 ${l.tagColor}`}>
                       {l.tag}
                     </span>
-                    <span className="text-slate-200">{l.message}</span>
+                    <span className="text-slate-900 dark:text-slate-200">{l.message}</span>
                     {l.detail && (
-                      <p className="ml-16 mt-0.5 text-slate-400 text-[10px] whitespace-pre-line border-l-2 border-slate-800 pl-2">
+                      <p className="ml-16 mt-0.5 text-slate-600 dark:text-slate-400 text-[10px] whitespace-pre-line border-l-2 border-slate-300 dark:border-slate-800 pl-2">
                         {l.detail}
                       </p>
                     )}
@@ -429,11 +431,11 @@ export function InstantNewsModal({
         </div>
 
         {/* Modal Bottom Footer / Execution Action */}
-        <div className="px-6 py-4 border-t border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-slate-400 flex items-center gap-2">
+        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2">
             <span>💡</span>
             <span>
-              Instant News requires <strong>$0 API keys</strong> and guarantees <strong>0% duplicated news</strong>.
+              Instant News requires <strong className="text-slate-900 dark:text-white">$0 API keys</strong> and guarantees <strong className="text-slate-900 dark:text-white">0% duplicated news</strong>.
             </span>
           </div>
 
@@ -441,7 +443,7 @@ export function InstantNewsModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition cursor-pointer shadow-2xs"
             >
               Close
             </button>
@@ -449,7 +451,7 @@ export function InstantNewsModal({
               type="button"
               onClick={onRunInstantSynthesis}
               disabled={isSynthesizing}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 text-xs font-black transition cursor-pointer shadow-lg shadow-cyan-950/50 flex items-center gap-2 disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 text-xs font-black transition cursor-pointer shadow-lg shadow-cyan-950/30 flex items-center gap-2 disabled:opacity-50"
             >
               <span>{isSynthesizing ? '⚙️' : '⚡'}</span>
               <span>{isSynthesizing ? 'Synthesizing...' : 'Run Instant News Synthesis Now'}</span>

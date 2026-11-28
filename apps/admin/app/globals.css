@@ -145,17 +145,10 @@ body:has(#login-page-root) {
 
 /* Light Theme Core Enhancements for Admin Portal and all Subpages (EXCEPT Auth & Login screens) */
 html:not([data-theme='dark']):not(:has(#login-page-root)) {
-  /* Slate 950 backgrounds -> Pure White Cards & Panels */
+  /* Slate 950 backgrounds -> Pure White Cards & Panels (Exclude translucent overlay opacities) */
   .bg-slate-950,
   .bg-slate-950\/95,
   .bg-slate-950\/90,
-  .bg-slate-950\/80,
-  .bg-slate-950\/70,
-  .bg-slate-950\/60,
-  .bg-slate-950\/50,
-  .bg-slate-950\/40,
-  .bg-slate-950\/30,
-  .bg-slate-950\/20,
   .bg-\[\#020817\],
   .bg-\[\#030914\],
   .bg-\[\#050b14\],
@@ -164,15 +157,18 @@ html:not([data-theme='dark']):not(:has(#login-page-root)) {
     background-color: #ffffff !important;
   }
 
-  /* Slate 900 backgrounds -> Soft Slate-50 Surfaces */
+  /* Slate 900 backgrounds -> Soft Slate-50 Surfaces (Exclude translucent overlay opacities) */
   .bg-slate-900,
   .bg-slate-900\/90,
-  .bg-slate-900\/80,
-  .bg-slate-900\/70,
-  .bg-slate-900\/60,
-  .bg-slate-900\/50,
-  .bg-slate-900\/40 {
+  .bg-slate-900\/80 {
     background-color: #f8fafc !important;
+  }
+
+  /* Modal, Drawer & Notification Backdrops: Must ALWAYS remain translucent overlays */
+  div.fixed.inset-0[class*="backdrop-blur"],
+  div.fixed.inset-0[class*="bg-slate-9"],
+  div.fixed.inset-0[class*="bg-black"] {
+    background-color: rgba(15, 23, 42, 0.65) !important;
   }
 
   /* Subtle card borders -> Slate-200 / Slate-300 */
@@ -269,99 +265,39 @@ html:not([data-theme='dark']):not(:has(#login-page-root)) {
     color: #ffffff !important;
   }
 
-  /* Admin Sidebar Theme Protection: Ensure sidebar text and accents are always crystal clear and high-contrast across all themes */
+  /* Admin Sidebar Light Theme: Crisp Clean White in Light Mode */
   aside,
   [data-admin-sidebar],
   .admin-sidebar {
-    background-color: #080e1a !important;
+    background-color: #ffffff !important;
+    border-right-color: #e2e8f0 !important;
   }
 
-  aside .text-white,
-  [data-admin-sidebar] .text-white,
-  .admin-sidebar .text-white {
-    color: #ffffff !important;
+  aside [data-sidebar-nav],
+  [data-admin-sidebar] [data-sidebar-nav],
+  .admin-sidebar [data-sidebar-nav] {
+    background-color: #ffffff !important;
   }
+}
 
-  aside .text-slate-100,
-  aside .text-slate-200,
-  [data-admin-sidebar] .text-slate-100,
-  [data-admin-sidebar] .text-slate-200,
-  .admin-sidebar .text-slate-100,
-  .admin-sidebar .text-slate-200 {
-    color: #f1f5f9 !important;
-  }
+/* Admin Sidebar Dark Theme: Deep Obsidian in Dark Mode */
+html[data-theme='dark'] aside,
+html[data-theme='dark'] [data-admin-sidebar],
+html[data-theme='dark'] .admin-sidebar,
+html.dark aside,
+html.dark [data-admin-sidebar],
+html.dark .admin-sidebar {
+  background-color: #080e1a !important;
+  border-right-color: rgba(30, 41, 59, 0.8) !important;
+}
 
-  aside .text-slate-300,
-  [data-admin-sidebar] .text-slate-300,
-  .admin-sidebar .text-slate-300 {
-    color: #cbd5e1 !important;
-  }
-
-  aside .text-slate-400,
-  [data-admin-sidebar] .text-slate-400,
-  .admin-sidebar .text-slate-400 {
-    color: #94a3b8 !important;
-  }
-
-  aside .text-slate-500,
-  [data-admin-sidebar] .text-slate-500,
-  .admin-sidebar .text-slate-500 {
-    color: #64748b !important;
-  }
-
-  aside .text-cyan-300,
-  aside .text-cyan-400,
-  [data-admin-sidebar] .text-cyan-300,
-  [data-admin-sidebar] .text-cyan-400,
-  .admin-sidebar .text-cyan-300,
-  .admin-sidebar .text-cyan-400 {
-    color: #22d3ee !important;
-  }
-
-  aside .text-emerald-300,
-  aside .text-emerald-400,
-  [data-admin-sidebar] .text-emerald-300,
-  [data-admin-sidebar] .text-emerald-400,
-  .admin-sidebar .text-emerald-300,
-  .admin-sidebar .text-emerald-400 {
-    color: #34d399 !important;
-  }
-
-  aside .text-amber-300,
-  aside .text-amber-400,
-  [data-admin-sidebar] .text-amber-300,
-  [data-admin-sidebar] .text-amber-400,
-  .admin-sidebar .text-amber-300,
-  .admin-sidebar .text-amber-400 {
-    color: #fbbf24 !important;
-  }
-
-  aside .bg-slate-900,
-  aside .bg-slate-900\/80,
-  aside .bg-slate-900\/90,
-  aside .bg-slate-950,
-  aside .bg-slate-950\/60,
-  [data-admin-sidebar] .bg-slate-900,
-  [data-admin-sidebar] .bg-slate-900\/80,
-  [data-admin-sidebar] .bg-slate-900\/90,
-  [data-admin-sidebar] .bg-slate-950,
-  [data-admin-sidebar] .bg-slate-950\/60,
-  .admin-sidebar .bg-slate-900,
-  .admin-sidebar .bg-slate-900\/80,
-  .admin-sidebar .bg-slate-900\/90,
-  .admin-sidebar .bg-slate-950,
-  .admin-sidebar .bg-slate-950\/60 {
-    background-color: #0f172a !important;
-  }
-
-  aside .border-slate-800,
-  aside .border-slate-800\/80,
-  [data-admin-sidebar] .border-slate-800,
-  [data-admin-sidebar] .border-slate-800\/80,
-  .admin-sidebar .border-slate-800,
-  .admin-sidebar .border-slate-800\/80 {
-    border-color: rgba(30, 41, 59, 0.8) !important;
-  }
+html[data-theme='dark'] aside [data-sidebar-nav],
+html[data-theme='dark'] [data-admin-sidebar] [data-sidebar-nav],
+html[data-theme='dark'] .admin-sidebar [data-sidebar-nav],
+html.dark aside [data-sidebar-nav],
+html.dark [data-admin-sidebar] [data-sidebar-nav],
+html.dark .admin-sidebar [data-sidebar-nav] {
+  background-color: #080e1a !important;
 }
 
 /* Blocker badge animations & active indicator */

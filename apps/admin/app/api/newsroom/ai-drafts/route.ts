@@ -6,7 +6,7 @@ import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from '@/
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { getOrderedKeyCascade, markKeySuccess, markKeyCooldown } from '@/lib/newsroom/gemini-keys';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
-import { isGeminiInCooldown } from '@/lib/newsroom/gemini-circuit-breaker';
+import { isGeminiInCooldown, normalizeGeminiCooldownMinutes } from '@/lib/newsroom/gemini-circuit-breaker';
 import { selectThematicSocialImage } from '@/lib/social/thematic-images';
 import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
 import { getFacebookSettings, postArticleToFacebook } from '@/lib/social/facebook';
@@ -17,6 +17,29 @@ import {
   rewriteHeadlineOriginal,
   synthesizeFullOriginalBody,
 } from '@/lib/newsroom/source-sanitizer';
+
+function isSameLanguageAsSource(sourceText: string, rewrittenText: string): boolean {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const a = norm(sourceText);
+  const b = norm(rewrittenText);
+  if (!a || !b) return false;
+  if (a === b || b.includes(a) || a.includes(b)) return true;
+  const wordsA = a.split(' ').filter((w) => w.length > 2);
+  const wordsB = b.split(' ').filter((w) => w.length > 2);
+  if (wordsA.length < 4 || wordsB.length < 4) return false;
+  const setA = new Set(wordsA);
+  let overlap = 0;
+  for (const w of wordsB) {
+    if (setA.has(w)) overlap++;
+  }
+  const ratio = overlap / Math.max(wordsA.length, wordsB.length);
+  return ratio >= 0.72;
+}
 
 const SETUP_SQL = `-- Run this in Supabase SQL Editor:
 create extension if not exists pg_trgm;
@@ -78,12 +101,16 @@ export async function GET(request: Request) {
     // Test table existence
     let dbQuery = service.from('ai_drafts').select('*', { count: 'exact' });
 
+    const oneDayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
     if (status === 'auto_approving') {
-      // Stories scheduled for auto-approval countdown
-      dbQuery = dbQuery.eq('status', 'pending').filter('claims->>auto_approved', 'eq', 'true');
+      // Stories scheduled for auto-approval countdown (within last 24h)
+      dbQuery = dbQuery.eq('status', 'pending').filter('claims->>auto_approved', 'eq', 'true').gte('created_at', oneDayAgoIso);
     } else if (status === 'pending') {
-      // Pending stories not yet scheduled for countdown
-      dbQuery = dbQuery.eq('status', 'pending');
+      // Pending stories not yet scheduled for countdown (only last 24h — hide >1 day old news)
+      dbQuery = dbQuery.eq('status', 'pending').gte('created_at', oneDayAgoIso);
+    } else if (status === 'ready') {
+      dbQuery = dbQuery.eq('status', 'ready').gte('created_at', oneDayAgoIso);
     } else if (status !== 'all') {
       dbQuery = dbQuery.eq('status', status);
     }
@@ -110,22 +137,25 @@ export async function GET(request: Request) {
       return Response.json({ error: error.message }, { status: 500 });
     }
 
-    // Get status counts for the pipeline: Pending -> Auto-Approving (5m) -> Ready -> Approved -> Rejected
+    // Get status counts for the pipeline (Pending / Auto-Approving / Ready only count fresh <24h stories)
     const { count: pendingCount } = await service
       .from('ai_drafts')
       .select('id', { count: 'exact', head: true })
-      .eq('status', 'pending');
+      .eq('status', 'pending')
+      .gte('created_at', oneDayAgoIso);
 
     const { count: autoApprovingCount } = await service
       .from('ai_drafts')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'pending')
-      .filter('claims->>auto_approved', 'eq', 'true');
+      .filter('claims->>auto_approved', 'eq', 'true')
+      .gte('created_at', oneDayAgoIso);
 
     const { count: readyCount } = await service
       .from('ai_drafts')
       .select('id', { count: 'exact', head: true })
-      .eq('status', 'ready');
+      .eq('status', 'ready')
+      .gte('created_at', oneDayAgoIso);
 
     const { count: approvedCount } = await service
       .from('ai_drafts')
@@ -145,17 +175,21 @@ export async function GET(request: Request) {
       .maybeSingle();
 
     const autoApprovalEnabled = Boolean(settingsRow?.value?.auto_publish_enabled);
+    const fbSettings = await getFacebookSettings(service);
+    const autoFbEnabled = Boolean(fbSettings.auto_post_enabled);
 
     // Compute live Gemini AI status and circuit breaker telemetry
     const breaker = await isGeminiInCooldown(service);
     const keys = getOrderedKeyCascade();
     const hasKeys = keys.length > 0;
     const isWorking = hasKeys && !breaker.inCooldown;
+    const geminiCooldownMinutes = normalizeGeminiCooldownMinutes(settingsRow?.value?.gemini_cooldown_minutes);
     const geminiStatus = {
       isWorking,
       inCooldown: breaker.inCooldown,
       cooldownUntil: breaker.cooldownUntil,
       remainingMinutes: breaker.remainingMinutes,
+      cooldownMinutes: geminiCooldownMinutes,
       failureReason: breaker.failureReason || (!hasKeys ? 'No API key configured' : null),
       engineName: isWorking ? 'Google Gemini 2.5 Flash' : 'Instant News (In-House Broadsheet Synthesizer)',
       message: isWorking
@@ -168,6 +202,7 @@ export async function GET(request: Request) {
     return Response.json({
       tableReady: true,
       autoApprovalEnabled,
+      autoFbEnabled,
       geminiStatus,
       drafts: (drafts || []).map((d) => sanitizeDraftItem(d)),
       total: count || 0,
@@ -220,6 +255,36 @@ export async function POST(request: Request) {
     const reviewerName =
       profileRecord?.display_name?.trim() || user.email?.split('@')[0] || 'KJCPL Editor';
 
+    // Sub-action: Toggle Auto-Post to Facebook on AI publish
+    if (action === 'toggle_auto_fb') {
+      const enabled = Boolean(body.enabled);
+      const { data: existingFb } = await service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'facebook_settings')
+        .maybeSingle();
+
+      const mergedFb = {
+        ...(existingFb?.value && typeof existingFb.value === 'object' ? existingFb.value : {}),
+        auto_post_enabled: enabled,
+      };
+
+      await service.from('site_settings').upsert({
+        key: 'facebook_settings',
+        value: mergedFb,
+        updated_at: new Date().toISOString(),
+        updated_by: profile.id,
+      });
+
+      return Response.json({
+        success: true,
+        enabled,
+        message: enabled
+          ? '📘 Auto-Post to Facebook ENABLED: AI-published stories will automatically post to your Facebook Page!'
+          : '📘 Auto-Post to Facebook DISABLED.',
+      });
+    }
+
     // Sub-action: Toggle Offline Auto-Approval Mode in site_settings
     if (action === 'toggle_auto_approval') {
       const enabled = Boolean(body.enabled);
@@ -257,6 +322,284 @@ export async function POST(request: Request) {
         message: enabled
           ? '⚡ Autonomous Auto-Approval ENABLED: Regional stories will be verified and automatically published live when you are away from the newsroom.'
           : '✋ Manual Review Mode ENABLED: Stories wait in queue for your manual review and approval before going live.',
+      });
+    }
+
+    // Sub-action: Run an immediate Auto-Approve batch across fresh (<24h) Ready & Pending drafts
+    if (action === 'run_auto_approve_batch') {
+      const batchLimit = Math.min(10, Math.max(1, Number(body.limit) || 10));
+      const oneDayAgoMs = Date.now() - 24 * 60 * 60 * 1000;
+      const oneDayAgoIso = new Date(oneDayAgoMs).toISOString();
+
+      const { data: readyDrafts } = await service
+        .from('ai_drafts')
+        .select('*')
+        .eq('status', 'ready')
+        .gte('created_at', oneDayAgoIso)
+        .order('created_at', { ascending: false })
+        .limit(batchLimit);
+
+      const remaining = batchLimit - (readyDrafts?.length || 0);
+      let pendingDrafts: any[] = [];
+      if (remaining > 0) {
+        const { data: pend } = await service
+          .from('ai_drafts')
+          .select('*')
+          .eq('status', 'pending')
+          .gte('created_at', oneDayAgoIso)
+          .order('created_at', { ascending: false })
+          .limit(remaining);
+        pendingDrafts = pend || [];
+      }
+
+      const queue = [...(readyDrafts || []), ...pendingDrafts];
+      if (queue.length === 0) {
+        return Response.json({
+          success: true,
+          publishedCount: 0,
+          skippedCount: 0,
+          message: 'No ready or pending drafts waiting for auto-approval.',
+        });
+      }
+
+      const { data: recentArticles } = await service
+        .from('articles')
+        .select('title')
+        .order('published_at', { ascending: false })
+        .limit(80);
+      const knownTitles = (recentArticles || []).map((a) => a.title).filter(Boolean);
+
+      let publishedCount = 0;
+      let skippedCount = 0;
+      const fbSettings = await getFacebookSettings(service).catch(() => null);
+      const breaker = await isGeminiInCooldown(service);
+      const geminiKeys = !breaker.inCooldown ? getOrderedKeyCascade() : [];
+      const openRouterKey = process.env.OPENROUTER_API_KEY?.trim() || '';
+
+      for (const d of queue) {
+        try {
+          const pubTs = d.published_at ? new Date(d.published_at).getTime() : 0;
+          if (pubTs && pubTs < oneDayAgoMs) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (>24h Old)' })
+              .eq('id', d.id);
+            skippedCount++;
+            continue;
+          }
+
+          const cleanTitle = sanitizeHeadline(
+            (d.source_title || '')
+              .replace(/^(?:JKLH|JK\s*News|Pahadi\s*Explorer|Gulistan\s*News|Kashmir\s*Crown|JK\s*Update)\s*(?:\.\s*)+/gi, '')
+              .trim()
+          );
+          if (!cleanTitle || cleanTitle.length < 10) {
+            skippedCount++;
+            continue;
+          }
+
+          if (knownTitles.some((kt) => areNewsTitlesDuplicate(cleanTitle, kt))) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'approved', reviewed_by: 'Auto-Approve (Duplicate Skipped)' })
+              .eq('id', d.id);
+            skippedCount++;
+            continue;
+          }
+
+          const rawBodyClean = stripExternalSourcesFromText(
+            (d.summary || cleanTitle)
+              .replace(/<iframe[\s\S]*?<\/iframe>/gi, ' ')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/&nbsp;/gi, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+          );
+
+          const geoResult = classifyNewsGeographicalScope(cleanTitle, rawBodyClean, d.source_name, d.category);
+          let aiHeadline = '';
+          let aiBody = '';
+
+          // Step 2: Try Gemini or OpenRouter to write a fresh headline & 3-paragraph story in our own words
+          const rewritePrompt = `Rewrite this news in completely fresh, original broadsheet English (NEVER copy the source headline or sentences word-for-word). Start the body with "${geoResult.dateline} " and write 3 concise journalistic paragraphs. Zero competitor names. Return JSON {"headline","body"}.\nSource Title: ${cleanTitle}\nSource Text: ${rawBodyClean}`;
+
+          for (const k of geminiKeys) {
+            try {
+              const gRes = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${k}`,
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    contents: [{ parts: [{ text: rewritePrompt }] }],
+                    generationConfig: { responseMimeType: 'application/json' },
+                  }),
+                  signal: AbortSignal.timeout(9000),
+                }
+              );
+              if (gRes.ok) {
+                const gJson = await gRes.json();
+                const gText = gJson.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (gText) {
+                  const parsed = JSON.parse(gText.replace(/```json|```/g, '').trim());
+                  if (parsed.headline) aiHeadline = sanitizeHeadline(parsed.headline);
+                  if (parsed.body) aiBody = stripExternalSourcesFromText(parsed.body);
+                  markKeySuccess(k);
+                  break;
+                }
+              } else if (gRes.status === 401 || gRes.status === 404 || gRes.status === 429 || gRes.status === 503) {
+                markKeyCooldown(k);
+              }
+            } catch {
+              // try next key or fallback
+            }
+          }
+
+          if ((!aiHeadline || !aiBody) && openRouterKey) {
+            try {
+              const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${openRouterKey}`,
+                },
+                body: JSON.stringify({
+                  model: 'google/gemma-3-27b-it:free',
+                  messages: [{ role: 'user', content: rewritePrompt }],
+                }),
+                signal: AbortSignal.timeout(9000),
+              });
+              if (orRes.ok) {
+                const orJson = await orRes.json();
+                const orText = orJson.choices?.[0]?.message?.content;
+                if (orText) {
+                  const parsed = JSON.parse(orText.replace(/```json|```/g, '').trim());
+                  if (!aiHeadline && parsed.headline) aiHeadline = sanitizeHeadline(parsed.headline);
+                  if (!aiBody && parsed.body) aiBody = stripExternalSourcesFromText(parsed.body);
+                }
+              }
+            } catch {
+              // fallback below
+            }
+          }
+
+          const finalTitle =
+            aiHeadline && !isSameLanguageAsSource(d.source_title || '', aiHeadline)
+              ? aiHeadline
+              : rewriteHeadlineOriginal(cleanTitle, geoResult.category, geoResult.district);
+
+          const cleanBody =
+            aiBody && aiBody.length >= 120 && !isSameLanguageAsSource(rawBodyClean, aiBody)
+              ? aiBody
+              : synthesizeFullOriginalBody({
+                  headline: finalTitle,
+                  rawSnippet: rawBodyClean,
+                  category: geoResult.category,
+                  district: geoResult.district,
+                  dateline: geoResult.dateline,
+                  scope: geoResult.scope,
+                });
+
+          const canonicalCat = getCanonicalCategory(geoResult.category);
+          const { data: catRecord } = await service
+            .from('categories')
+            .select('id')
+            .eq('slug', canonicalCat.slug)
+            .maybeSingle();
+
+          const cleanExcerpt =
+            cleanBody.length <= 260
+              ? cleanBody
+              : cleanBody.slice(0, 260).replace(/\s+\S*$/, '').trim() + '.';
+
+          const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}-${publishedCount}`;
+          const nowIso = new Date().toISOString();
+          const finalDistrict = (geoResult.district || d.district || null)?.toLowerCase() || null;
+
+          const { data: newArt, error: insErr } = await service
+            .from('articles')
+            .insert({
+              title: finalTitle.slice(0, 250),
+              slug,
+              excerpt: cleanExcerpt,
+              content: cleanBody,
+              category: canonicalCat.name,
+              category_id: catRecord?.id || null,
+              district: finalDistrict,
+              status: 'draft',
+              author_id: profile.id,
+              author_display_name: reviewerName || 'KJCPL Ground Bureau',
+              featured_image_url: null,
+              source_name: null,
+              source_url: d.source_url || null,
+            })
+            .select('id')
+            .single();
+
+          if (!insErr && newArt?.id) {
+            await service.from('articles').update({ status: 'review', updated_at: nowIso }).eq('id', newArt.id);
+            const { error: pubErr } = await service
+              .from('articles')
+              .update({
+                status: 'published',
+                published_at: nowIso,
+                published_by: user.id,
+                updated_at: nowIso,
+              })
+              .eq('id', newArt.id);
+            if (pubErr) {
+              skippedCount++;
+              continue;
+            }
+            await service.from('article_versions').insert({
+              article_id: newArt.id,
+              version_number: 1,
+              title: finalTitle.slice(0, 250),
+              excerpt: cleanExcerpt,
+              content: cleanBody,
+              edited_by: profile.id,
+            });
+            await service
+              .from('ai_drafts')
+              .update({
+                source_title: finalTitle,
+                summary: cleanBody,
+                status: 'approved',
+                reviewed_by: 'Auto-Approve Engine (0% Copy)',
+              })
+              .eq('id', d.id);
+            if (fbSettings?.auto_post_enabled) {
+              postArticleToFacebook(
+                service,
+                {
+                  id: newArt.id,
+                  title: finalTitle.slice(0, 250),
+                  slug,
+                  excerpt: cleanExcerpt,
+                  content: cleanBody,
+                  image_url: null,
+                  district: finalDistrict,
+                  category: canonicalCat.name,
+                  published_at: nowIso,
+                },
+                fbSettings
+              ).catch((err) => console.warn('[AutoApproveBatch] Auto-FB error:', err));
+            }
+            knownTitles.push(finalTitle);
+            publishedCount++;
+          } else {
+            skippedCount++;
+          }
+        } catch {
+          skippedCount++;
+        }
+      }
+
+      return Response.json({
+        success: true,
+        publishedCount,
+        skippedCount,
+        message: `⚡ Auto-Approved & published ${publishedCount} stories (${skippedCount} duplicates/invalid skipped).`,
       });
     }
 
@@ -414,7 +757,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       for (const key of keys) {
         try {
           const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${key}`,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -501,6 +844,22 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         convertedExcerpt = fallbackSummary.slice(0, 220).replace(/\s+\S*$/, '').trim();
       }
 
+      // Enforce 0% same-to-same language vs source headline or body
+      if (isSameLanguageAsSource(draft.source_title || '', convertedHeadline)) {
+        convertedHeadline = rewriteHeadlineOriginal(convertedHeadline, convertedCategory, convertedDistrict);
+      }
+      if (isSameLanguageAsSource(cleanRawInputSummary, convertedSummary) || convertedSummary.length < 120) {
+        convertedSummary = synthesizeFullOriginalBody({
+          headline: convertedHeadline,
+          rawSnippet: cleanRawInputSummary,
+          category: convertedCategory,
+          district: convertedDistrict,
+          dateline: geoClassification.dateline,
+          scope: geoClassification.scope,
+        });
+        convertedExcerpt = convertedSummary.slice(0, 220).replace(/\s+\S*$/, '').trim();
+      }
+
       // 3. Recommended Editorial Image with Authentic District Priority
       const thematicImgUrl = selectThematicSocialImage({
         title: convertedHeadline,
@@ -550,8 +909,25 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         converted_at: new Date().toISOString(),
       };
 
-      // In Auto-Approve: if no duplicate and passed AI checks -> publish immediately to Approved!
-      if (autoApproveOn && !isDuplicate && aiEvaluation.passed) {
+      // In Auto-Approve: if duplicate, skip cleanly; otherwise publish immediately without stopping at Ready for approval!
+      if (autoApproveOn && isDuplicate) {
+        await service
+          .from('ai_drafts')
+          .update({
+            status: 'approved',
+            reviewed_by: 'Auto-Approve (Duplicate Skipped)',
+          })
+          .eq('id', draft.id);
+
+        return Response.json({
+          success: true,
+          status: 'approved',
+          message: '⚡ Duplicate story detected — skipped automatically.',
+          draftId: draft.id,
+        });
+      }
+
+      if (autoApproveOn && !isDuplicate) {
         const canonicalCat = getCanonicalCategory(convertedCategory);
         const { data: catRecord } = await service
           .from('categories')
@@ -572,17 +948,45 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             category: canonicalCat.name,
             category_id: catRecord?.id || null,
             district: convertedDistrict || null,
-            status: 'published',
-            published_at: nowIso,
-            published_by: user.id,
+            status: 'draft',
             author_id: profile.id,
             author_display_name: reviewerName || 'KJCPL Ground Bureau',
             featured_image_url: null,
+            source_url: draft.source_url || null,
           })
           .select()
           .maybeSingle();
 
         if (newArticle?.id) {
+          await service.from('articles').update({ status: 'review', updated_at: nowIso }).eq('id', newArticle.id);
+          await service
+            .from('articles')
+            .update({
+              status: 'published',
+              published_at: nowIso,
+              published_by: user.id,
+              updated_at: nowIso,
+            })
+            .eq('id', newArticle.id);
+
+          const fbSettings = await getFacebookSettings(service).catch(() => null);
+          if (fbSettings?.auto_post_enabled) {
+            postArticleToFacebook(
+              service,
+              {
+                id: newArticle.id,
+                title: convertedHeadline.slice(0, 250),
+                slug,
+                excerpt: convertedSummary.slice(0, 400),
+                content: convertedSummary.trim(),
+                image_url: null,
+                district: convertedDistrict || null,
+                category: canonicalCat.name,
+                published_at: nowIso,
+              },
+              fbSettings
+            ).catch((err) => console.warn('[ConvertWithGemini] Auto-FB error:', err));
+          }
           await service.from('article_versions').insert({
             article_id: newArticle.id,
             version_number: 1,
@@ -706,7 +1110,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const immediate = body.immediate === true;
       let scheduledCount = 0;
       let publishedCount = 0;
-      const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
+      const scheduledTime = new Date(Date.now() + 3 * 60 * 1000);
       const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
 
       for (const d of pendingDrafts) {
@@ -761,7 +1165,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
                 author_id: profile.id,
                 author_display_name: reviewerName || 'KJCPL Ground Bureau',
                 source_name: null,
-                source_url: null,
+                source_url: d.source_url || null,
               })
               .select()
               .single();
@@ -952,7 +1356,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               author_id: profile.id,
               author_display_name: reviewerName || 'KJCPL Ground Bureau',
               source_name: null,
-              source_url: null,
+              source_url: d.source_url || null,
             })
             .select()
             .single();
@@ -1307,7 +1711,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           author_id: profile.id,
           author_display_name: reviewerName || 'KJCPL Ground Bureau',
           source_name: null,
-          source_url: null,
+          source_url: draft.source_url || null,
         })
         .select()
         .single();
@@ -1494,14 +1898,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       return Response.json({ success: true, message: `Successfully deleted ${safeIds.length} AI draft(s).` });
     }
 
-    // Action: Schedule single draft with 5-minute delayed auto-publish & email alert
+    // Action: Schedule single draft with 3-minute delayed auto-publish & email alert
     if (action === 'schedule_auto_approve') {
-      const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
+      const scheduledTime = new Date(Date.now() + 3 * 60 * 1000);
       const updatedClaims = {
         ...(typeof draft.claims === 'object' && !Array.isArray(draft.claims) ? draft.claims : {}),
         auto_approved: true,
         scheduled_live_at: scheduledTime.toISOString(),
-        delay_minutes: 5,
+        delay_minutes: 3,
         original_claims: Array.isArray(draft.claims) ? draft.claims : [],
       };
 
@@ -1522,13 +1926,13 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         sourceName: draft.source_name || 'Wire Dispatch',
         sourceUrl: draft.source_url,
         scheduledLiveAt: scheduledTime,
-        delayMinutes: 5,
+        delayMinutes: 3,
         dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
       }).catch((mailErr) => console.warn('[ScheduleAutoApprove] Email alert error:', mailErr));
 
       return Response.json({
         success: true,
-        message: '⚡ Auto-approved! Story will display on the website in 5 minutes (email alert dispatched to hafezzargar987@gmail.com).',
+        message: '⚡ Auto-approved! Story will display on the website in 3 minutes (email alert dispatched to hafezzargar987@gmail.com).',
         scheduled_live_at: scheduledTime.toISOString(),
       });
     }
@@ -1586,8 +1990,12 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const districtVal = body.district || draft.district || null;
       let fullContent = (body.editedContent || body.content || finalSummary || '').trim();
 
-      // Guarantee multi-paragraph original content
-      if (fullContent.split(/\s+/).filter(Boolean).length < 45) {
+      // Guarantee multi-paragraph original content with 0% source copying
+      const needsRewrite =
+        fullContent.split(/\s+/).filter(Boolean).length < 45 ||
+        (!body.editedContent && isSameLanguageAsSource(draft.summary || '', fullContent));
+
+      if (needsRewrite) {
         const geoResult = classifyNewsGeographicalScope(finalTitle, fullContent, draft.source_name || '', canonicalCat.name);
         fullContent = synthesizeFullOriginalBody({
           headline: finalTitle,
@@ -1599,6 +2007,11 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         });
       }
 
+      const safeExcerpt =
+        fullContent.length <= 260
+          ? fullContent
+          : fullContent.slice(0, 260).replace(/\s+\S*$/, '').trim() + '.';
+
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
 
       // 1. Insert article as draft
@@ -1607,7 +2020,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         .insert({
           title: finalTitle.slice(0, 250),
           slug,
-          excerpt: finalSummary.slice(0, 400),
+          excerpt: safeExcerpt,
           content: fullContent,
           category: canonicalCat.name,
           category_id: catRecord?.id || null,
@@ -1616,7 +2029,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           author_id: profile.id,
           author_display_name: reviewerName || 'KJCPL Ground Bureau',
           source_name: null,
-          source_url: null,
+          source_url: draft.source_url || null,
         })
         .select()
         .single();
@@ -1649,6 +2062,25 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
       if (pubErr) {
         console.warn('Status transition to published warning:', pubErr.message);
+      } else {
+        const fbSettings = await getFacebookSettings(service).catch(() => null);
+        if (fbSettings?.auto_post_enabled) {
+          postArticleToFacebook(
+            service,
+            {
+              id: newArticle.id,
+              title: finalTitle.slice(0, 250),
+              slug,
+              excerpt: safeExcerpt,
+              content: fullContent,
+              image_url: null,
+              district: districtVal ? String(districtVal).toLowerCase() : null,
+              category: canonicalCat.name,
+              published_at: nowIso,
+            },
+            fbSettings
+          ).catch((err) => console.warn('[Approve] Auto-FB error:', err));
+        }
       }
 
       // 4. Record Version 1 in article_versions

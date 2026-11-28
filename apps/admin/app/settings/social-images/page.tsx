@@ -425,20 +425,20 @@ export default function SocialImagesSettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-8">
       {/* Top Header */}
       <div className="max-w-7xl mx-auto mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-cyan-400 uppercase mb-1">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-cyan-600 dark:text-cyan-400 uppercase mb-1">
               <span>Broadsheet Automation</span>
               <span>•</span>
               <span>Social Visual Assets</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
               <span>🖼️ Social News Card Backgrounds</span>
             </h1>
-            <p className="mt-1 text-sm text-slate-400 max-w-2xl">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
               Preview, add, and remove the authentic background photos used when generating 1080×1080 news cards for Instagram and Facebook.
             </p>
           </div>

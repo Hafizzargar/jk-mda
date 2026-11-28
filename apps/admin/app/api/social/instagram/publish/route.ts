@@ -66,7 +66,10 @@ export async function POST(request: Request) {
 
       return Response.json({
         success: true,
-        message: 'Successfully published article card to Instagram!',
+        skipped: Boolean(postResult.skipped),
+        message: postResult.skipped
+          ? 'Article card is already live on Instagram. Skipping duplicate broadcast.'
+          : 'Successfully published article card to Instagram!',
         postId: postResult.postId,
       });
     }

@@ -66,7 +66,10 @@ export async function POST(request: Request) {
 
       return Response.json({
         success: true,
-        message: 'Successfully broadcasted article to Facebook Page!',
+        skipped: Boolean(postResult.skipped),
+        message: postResult.skipped
+          ? 'Article is already live on Facebook Page. Skipping duplicate broadcast.'
+          : 'Successfully broadcasted article to Facebook Page!',
         postId: postResult.postId,
       });
     }

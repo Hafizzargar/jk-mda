@@ -22,3 +22,5 @@ Hafiz_Basharat_FullStack_Resume.*
 
 # Local temporary image uploads (hosted on Supabase Storage CDN)
 **/public/images/
+.dev.vars
+.dev.vars.*

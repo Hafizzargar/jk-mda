@@ -42,14 +42,10 @@ export async function GET(request: Request) {
       ? settingsRow.value.custom_wire_feeds
       : [];
 
-    // Filter out deleted/disabled feeds
-    const activeOfficialFeeds = OFFICIAL_NEWS_FEEDS.filter(
-      (feed) => !disabledFeeds.includes(feed.url) && !disabledFeeds.includes(feed.name)
-    );
-
-    const allFeeds = [...activeOfficialFeeds, ...customFeeds];
+    const allFeeds = [...OFFICIAL_NEWS_FEEDS, ...customFeeds];
 
     const wireFeeds = allFeeds.map((feed) => {
+      const isDisabled = disabledFeeds.includes(feed.url) || disabledFeeds.includes(feed.name);
       let region = feed.region || 'Jammu & Kashmir';
       let category = feed.category || 'Regional News';
       if (!feed.region) {
@@ -69,7 +65,7 @@ export async function GET(request: Request) {
       return {
         ...feed,
         type: 'rss',
-        status: 'active',
+        status: isDisabled ? 'disabled' : 'active',
         region,
         category,
         pollInterval: 'Every 30 min (Autonomous)',
@@ -214,6 +210,49 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json();
+
+    // Toggle Active / Disabled status for an RSS Wire Feed
+    if (body.action === 'toggle_wire') {
+      const wireUrl = String(body.wire_url || '').trim();
+      const wireName = String(body.wire_name || '').trim();
+      const enabled = Boolean(body.enabled);
+      if (!wireUrl && !wireName) {
+        return Response.json({ error: 'wire_url or wire_name is required.' }, { status: 400 });
+      }
+
+      const { service } = auth;
+      const { data: settingsRow } = await service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+
+      const currentVal = settingsRow?.value || {};
+      const prevDisabled: string[] = Array.isArray(currentVal.disabled_wire_feeds)
+        ? currentVal.disabled_wire_feeds
+        : [];
+
+      let nextDisabled: string[];
+      if (enabled) {
+        nextDisabled = prevDisabled.filter((item) => item !== wireUrl && item !== wireName);
+      } else {
+        const targetKey = wireUrl || wireName;
+        nextDisabled = prevDisabled.includes(targetKey) ? prevDisabled : [...prevDisabled, targetKey];
+      }
+
+      await service.from('site_settings').upsert({
+        key: 'newsroom_auto_pilot',
+        value: { ...currentVal, disabled_wire_feeds: nextDisabled },
+        updated_at: new Date().toISOString(),
+        updated_by: auth.profile.id,
+      });
+
+      return Response.json({
+        success: true,
+        status: enabled ? 'active' : 'disabled',
+      });
+    }
+
     const { id, is_active, channel_name, category, region, language, country } = body;
 
     if (!id || typeof id !== 'string') {

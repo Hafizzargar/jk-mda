@@ -92,8 +92,10 @@ export function Sidebar({
       title: 'Newsroom',
       items: [
         {
-          name: 'Articles & Stories',
+          name: 'Newsroom Desk',
           href: '/articles',
+          badge: 'AI Live',
+          badgeColor: 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30',
           icon: (
             <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
@@ -101,19 +103,7 @@ export function Sidebar({
           ),
         },
         {
-          name: 'Pending AI Drafts',
-          href: '/newsroom/ai-drafts',
-          badge: '$0 Free',
-          badgeColor: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
-          roles: ['owner', 'superadmin', 'admin', 'editor'],
-          icon: (
-            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-          ),
-        },
-        {
-          name: 'Autonomous News',
+          name: 'Wire & Sources',
           href: '/newsroom/youtube',
           roles: ['owner', 'superadmin', 'admin', 'editor'],
           icon: (
@@ -146,7 +136,7 @@ export function Sidebar({
           name: 'Careers & Applications',
           href: '/careers',
           badge: 'Hiring',
-          badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/30',
+          badgeColor: 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30',
           roles: ['owner', 'superadmin', 'admin'],
           icon: (
             <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -164,7 +154,7 @@ export function Sidebar({
           href: '/settings/telemetry',
           badge: 'Live',
           badgeDot: true,
-          badgeColor: 'text-emerald-400 font-semibold',
+          badgeColor: 'text-emerald-600 dark:text-emerald-400 font-semibold',
           roles: ['owner', 'superadmin', 'admin', 'editor'],
           icon: (
             <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -252,17 +242,17 @@ export function Sidebar({
   const sidebarContent = (
     <div
       data-admin-sidebar="true"
-      className="admin-sidebar flex h-full flex-col bg-[#080e1a] text-slate-200 border-r border-slate-800/80 shadow-xl overflow-hidden select-none"
+      className="admin-sidebar flex h-full flex-col bg-white dark:bg-[#080e1a] text-slate-700 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800/80 shadow-xl overflow-hidden select-none transition-colors"
     >
       {/* Top Header */}
-      <div className="shrink-0 border-b border-slate-800/80">
+      <div className="shrink-0 border-b border-slate-200 dark:border-slate-800/80">
         {isCollapsed ? (
           <div className="py-3 px-2 flex flex-col items-center gap-2">
             <Link
               href="/"
               onClick={onCloseMobile}
               title={`${brandName} Newsroom Admin`}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400 text-slate-950 font-black text-lg shadow-sm hover:scale-105 transition-transform"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500 dark:bg-cyan-400 text-white dark:text-slate-950 font-black text-lg shadow-sm hover:scale-105 transition-transform"
             >
               K
             </Link>
@@ -271,7 +261,7 @@ export function Sidebar({
               onClick={onToggleCollapse}
               title="Expand sidebar"
               aria-label="Expand sidebar"
-              className="hidden lg:flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors cursor-pointer"
+              className="hidden lg:flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
@@ -286,14 +276,14 @@ export function Sidebar({
               title={`${brandName} Newsroom Admin`}
               className="flex items-center gap-3 group"
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-400 text-slate-950 font-black text-base shadow-sm group-hover:scale-105 transition-transform">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500 dark:bg-cyan-400 text-white dark:text-slate-950 font-black text-base shadow-sm group-hover:scale-105 transition-transform">
                 K
               </div>
               <div className="min-w-0">
-                <div className="font-serif font-black text-sm tracking-wide text-white leading-tight">
+                <div className="font-serif font-black text-sm tracking-wide text-slate-900 dark:text-white leading-tight">
                   {brandName}
                 </div>
-                <p className="text-[11px] text-cyan-300 font-semibold mt-0.5">
+                <p className="text-[11px] text-cyan-600 dark:text-cyan-300 font-semibold mt-0.5">
                   Newsroom admin
                 </p>
               </div>
@@ -304,7 +294,7 @@ export function Sidebar({
               onClick={onToggleCollapse}
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
-              className="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors cursor-pointer"
+              className="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
@@ -316,7 +306,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close sidebar"
-              className="lg:hidden flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
+              className="lg:hidden flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
             >
               <span className="text-xs">✕</span>
             </button>
@@ -341,7 +331,7 @@ export function Sidebar({
           return (
             <div key={section.title} className="space-y-1">
               {!isCollapsed && (
-                <p className="px-3 pb-1 text-[11px] font-bold tracking-wider text-slate-300 uppercase">
+                <p className="px-3 pb-1 text-[11px] font-bold tracking-wider text-slate-400 dark:text-slate-300 uppercase">
                   {section.title}
                 </p>
               )}
@@ -359,12 +349,12 @@ export function Sidebar({
                         title={item.name}
                         className={`group relative flex h-10 w-10 items-center justify-center rounded-xl mx-auto transition-all ${
                           active
-                            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs'
-                            : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                            ? 'bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-500/40 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
                         }`}
                       >
                         {active && (
-                          <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-cyan-400 rounded-r shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
+                          <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-cyan-500 dark:bg-cyan-400 rounded-r shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
                         )}
                         <span className="transition-transform group-hover:scale-110">
                           {item.icon}
@@ -384,17 +374,17 @@ export function Sidebar({
                       onClick={onCloseMobile}
                       className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
                         active
-                          ? 'bg-gradient-to-r from-cyan-500/20 to-blue-500/10 border border-cyan-500/40 text-white font-bold shadow-xs'
-                          : 'text-slate-200 hover:text-white hover:bg-slate-800/60'
+                          ? 'bg-cyan-50 dark:bg-gradient-to-r dark:from-cyan-500/20 dark:to-blue-500/10 border border-cyan-200 dark:border-cyan-500/40 text-cyan-950 dark:text-white font-bold shadow-xs'
+                          : 'text-slate-600 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
                       }`}
                     >
                       {active && (
-                        <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-cyan-400 rounded-r shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-cyan-500 dark:bg-cyan-400 rounded-r shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
                       )}
 
                       <span
                         className={`shrink-0 transition-colors ${
-                          active ? 'text-cyan-300' : 'text-slate-300 group-hover:text-cyan-300'
+                          active ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-300'
                         }`}
                       >
                         {item.icon}
@@ -403,7 +393,7 @@ export function Sidebar({
                       <span className="truncate flex-1 font-semibold">{item.name}</span>
 
                       {item.badge && (
-                        <span className={`shrink-0 flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-semibold ${item.badgeColor || 'text-slate-300'}`}>
+                        <span className={`shrink-0 flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-semibold ${item.badgeColor || 'text-slate-500 dark:text-slate-300'}`}>
                           {item.badgeDot && (
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                           )}
@@ -420,7 +410,7 @@ export function Sidebar({
       </nav>
 
       {/* User Footer Section */}
-      <div className={`shrink-0 border-t border-slate-800/80 bg-slate-950/80 ${isCollapsed ? 'p-2' : 'p-3'}`}>
+      <div className={`shrink-0 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-950/80 ${isCollapsed ? 'p-2' : 'p-3'}`}>
         {isCollapsed ? (
           <div className="flex flex-col items-center gap-2">
             <Link
@@ -437,7 +427,7 @@ export function Sidebar({
               disabled={loggingOut}
               title="Sign out"
               aria-label="Sign out"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:text-red-400 hover:bg-red-950/30 transition-colors cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -445,23 +435,23 @@ export function Sidebar({
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 p-2 shadow-xs">
+          <div className="flex items-center justify-between gap-2.5 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80 p-2 shadow-xs">
             <Link
               href="/profile"
               onClick={onCloseMobile}
               title="My Profile"
               className="flex items-center gap-2.5 min-w-0 flex-1 group"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 text-xs font-bold text-white shadow-xs">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-xs font-bold text-white shadow-xs">
                 {userInitials}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white group-hover:text-cyan-300 transition-colors">
+                <p className="truncate text-xs font-semibold text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-300 transition-colors">
                   {userEmail ? userEmail.split('@')[0] : 'Editor'}
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="truncate text-[10px] font-mono font-medium text-cyan-300 capitalize">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
+                  <span className="truncate text-[10px] font-mono font-medium text-cyan-600 dark:text-cyan-300 capitalize">
                     {userRole || 'Editor'}
                   </span>
                 </div>
@@ -473,7 +463,7 @@ export function Sidebar({
               disabled={loggingOut}
               title="Sign out"
               aria-label="Sign out"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:text-red-400 hover:bg-red-950/30 transition-colors cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -489,7 +479,7 @@ export function Sidebar({
     <>
       {/* Desktop Fixed Sidebar */}
       <aside
-        className={`hidden lg:block fixed inset-y-0 left-0 z-40 transition-all duration-300 ease-in-out ${
+        className={`hidden lg:block fixed inset-y-0 left-0 z-40 transition-all duration-300 ease-in-out bg-white dark:bg-[#080e1a] ${
           isCollapsed ? 'w-20' : 'w-[272px]'
         }`}
       >
@@ -500,10 +490,11 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
+            className="fixed inset-0 backdrop-blur-sm transition-opacity"
+            style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)' }}
             onClick={onCloseMobile}
           />
-          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl animate-in slide-in-from-left duration-200">
+          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl animate-in slide-in-from-left duration-200 bg-white dark:bg-[#080e1a]">
             {sidebarContent}
           </div>
         </div>

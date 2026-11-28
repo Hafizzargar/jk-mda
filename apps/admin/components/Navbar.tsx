@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { NotificationBell } from './NotificationBell';
+import { AiActivityMonitor } from './AiActivityMonitor';
 import { SITE_URL } from '@/lib/config';
 
 interface NavbarProps {
@@ -84,6 +85,9 @@ export function Navbar({
           </kbd>
         </button>
       </div>
+
+      {/* Center: Mini Live AI Activity Screen */}
+      <AiActivityMonitor />
 
       {/* Right: Actions & Controls */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

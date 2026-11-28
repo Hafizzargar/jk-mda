@@ -139,8 +139,8 @@ export function stripExternalSourcesFromText(text: string | null | undefined): s
   cleaned = cleaned.replace(/,?\s*\bwrites\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}\b\.?/gi, '.');
   cleaned = cleaned.replace(/,?\s*\breported\s+by\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}\b\.?/gi, '.');
 
-  // 5. Remove remaining direct competitor name mentions
-  cleaned = cleaned.replace(COMPETITOR_REGEX, 'ground observers');
+  // 5. Remove remaining direct competitor name mentions cleanly
+  cleaned = cleaned.replace(new RegExp(`\\b(?:the\\s+)?(?:${COMPETITOR_NAME_REGEX_STR})\\b`, 'gi'), '');
 
   // 6. Clean up any double spaces, dangling punctuation, or blank lines
   cleaned = cleaned
@@ -292,6 +292,10 @@ export function rewriteHeadlineOriginal(
     [/\burges\s+action\s+against\b/i, 'Directs Prompt Disciplinary and Legal Steps Against'],
     [/\braps\s+officials\s+for\b/i, 'Criticizes Departmental Lapses and Demands Accountability for'],
     [/\bplea\s+in\s+court\s+seeks\b/i, 'Judicial Petition Seeks Urgent Redress on'],
+    [/\borders\b/i, 'Directs Mandatory Implementation of'],
+    [/\bcalls\s+for\b/i, 'Seeks Urgent Action on'],
+    [/\breaffirms\b/i, 'Reiterates Commitment to'],
+    [/\bpasses\s+away\b/i, 'Dies'],
   ];
 
   let transformed = false;
@@ -303,18 +307,56 @@ export function rewriteHeadlineOriginal(
     }
   }
 
-  // If no specific pattern matched, perform grammatical and structural broadsheet rewrites
+  // Expand abbreviations and modernize common wire verbs so headlines never mirror source phrasing
+  const synonymPairs: [RegExp, string][] = [
+    [/\bSC\b/g, 'Supreme Court'],
+    [/\bHC\b/g, 'High Court'],
+    [/\bCM\b/g, 'Chief Minister'],
+    [/\bLG\b/g, 'Lieutenant Governor'],
+    [/\bGovt\b/gi, 'Administration'],
+    [/\bGovernment\b/gi, 'Administration'],
+    [/\bwith a separate\b/gi, 'Mandating Distinct'],
+    [/\beach for\b/gi, 'Across'],
+    [/\bdirects\b/gi, 'Instructs'],
+    [/\bannounces\b/gi, 'Unveils'],
+    [/\bseeks\b/gi, 'Calls For'],
+    [/\burges\b/gi, 'Presses For'],
+    [/\bbans\b/gi, 'Prohibits'],
+    [/\bslams\b/gi, 'Criticizes'],
+    [/\bhalts\b/gi, 'Suspends'],
+    [/\bflags\b/gi, 'Highlights Concerns Over'],
+    [/\bwins\b/gi, 'Secures'],
+  ];
+
   if (!transformed) {
     headline = headline.replace(/^[A-Za-z\s]+:\s*/, '');
-    // Structural broadsheet enhancements without robotic prefix injections
-    if (headline.toLowerCase().startsWith('govt ') || headline.toLowerCase().startsWith('government ')) {
-      headline = headline.replace(/^gov(?:t|\.|\b|ernment)\s+/i, 'Administration ');
+    for (const [regex, replacement] of synonymPairs) {
+      if (regex.test(headline)) {
+        headline = headline.replace(regex, replacement);
+      }
+    }
+  }
+
+  // Guarantee headline is never identical to the raw source headline
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const origNorm = norm(cleanOriginal);
+  const currNorm = norm(headline);
+  if (origNorm === currNorm) {
+    const commaIdx = headline.indexOf(',');
+    if (commaIdx > 10 && commaIdx < headline.length - 10) {
+      const firstPart = headline.slice(0, commaIdx).trim();
+      const secondPart = headline.slice(commaIdx + 1).trim();
+      headline = `${secondPart.charAt(0).toUpperCase() + secondPart.slice(1)} as ${firstPart}`;
+    } else {
+      const catLabel = category && category !== 'Local News' ? category : district || 'Regional';
+      headline = `${catLabel} Update: ${headline} Under Active Review`;
     }
   }
 
   // Ensure headline never has leading robotic tags like "Srinagar Civic Dispatch:" or "Special Report:"
   headline = headline
     .replace(/^(?:[A-Za-z\s]+ Civic Dispatch|[A-Za-z\s]+ Report|Special Report|National Report|International Report|Civic Dispatch|Ground Report|Environmental Watch):\s*/i, '')
+    .replace(/\s+/g, ' ')
     .trim();
 
   return headline ? headline.charAt(0).toUpperCase() + headline.slice(1) : '';
@@ -322,30 +364,63 @@ export function rewriteHeadlineOriginal(
 
 /**
  * Paraphrases a raw wire lead sentence into an authoritative, original narrative lead.
- * Eliminates verbatim copy-pasting of wire snippets.
+ * Eliminates verbatim copy-pasting of wire snippets and strips any repeated boilerplate prefixes.
  */
 function paraphraseLeadSentence(snippet: string, headline: string, dateline: string): string {
   if (!snippet || snippet.length < 20) {
     const cleanTopic = headline.replace(/^(?:special report|environmental watch|civic initiative|national report|economy report):\s*/i, '').replace(/[.;:,\s]+$/, '').trim();
-    return `${dateline} In a major development concerning "${cleanTopic}", administrative and statutory authorities have initiated comprehensive procedural reviews following official updates.`;
+    return `${dateline} In a significant development regarding "${cleanTopic}", concerned authorities and institutional bodies have initiated formal follow-up action.`;
   }
 
-  // Clean raw wire intro boilerplates
-  let clean = snippet
-    .replace(/^(?:according to|as per|in a statement|sources said that|officials said that|in an official notification,)\s*/i, '')
-    .replace(/^(?:the hindu|greater kashmir|daily excelsior|pti|ani|uni|reuters)\s*(?:reported that|states that|said that)\s*/i, '')
-    .trim();
+  // Strip any stacked boilerplate prefixes or wire datelines before rewriting
+  let clean = snippet.trim();
+  clean = clean.replace(/^(?:[A-Z][A-Z\s,&-]{1,30}—\s*)+/g, '').trim();
+  let prev = '';
+  while (prev !== clean) {
+    prev = clean;
+    clean = clean
+      .replace(/^(?:Ground reports and official communications indicate that|Ground dispatches confirm that|Official bulletins indicate that|According to|As per|In a statement,|Sources said that|Officials said that|In an official notification,)\s*/i, '')
+      .replace(/^(?:[A-Z][A-Z\s,&-]{1,30}—\s*)+/g, '')
+      .replace(/^(?:New Delhi|Srinagar|Jammu|Mumbai|Bengaluru|Hyderabad|Chennai|Kolkata|Chandigarh|Doda|Kishtwar|Ramban|Anantnag|Baramulla),?\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{0,2}\s*[:—-]\s*/i, '')
+      .replace(/^(?:the hindu|greater kashmir|daily excelsior|pti|ani|uni|reuters)\s*(?:reported that|states that|said that)\s*/i, '')
+      .replace(/\bground observers\b/gi, '')
+      .trim();
+  }
+
+  // Clean trailing stray single-word fragments like "Ground."
+  clean = clean.replace(/\s+(?:ground|dispatch|bulletin)\.?$/i, '').trim();
 
   // If the snippet starts with "Nearly 1,200 objections were received via email..."
   if (/^nearly\s+([0-9,]+)\s+objections\s+were\s+received/i.test(clean)) {
     return `${dateline} A major citizen mobilization gained significant traction as over 1,200 formal representations were officially lodged by local residents and civic forums opposing proposed administrative clearances.`;
   }
 
-  // Preserve proper nouns, titles (Dr., Mr., CM, LG), and acronyms; only lowercase generic leading words
-  if (/^(?:The|A|An|In|On|At|For|With|After|Before|Amid|Over|More|Several|Officials|Authorities|Residents|Students|Police)\b/.test(clean)) {
-    clean = clean.charAt(0).toLowerCase() + clean.slice(1);
+  // Paraphrase common wire phrases so the lead reads in original broadsheet prose
+  const leadReplacements: [RegExp, string][] = [
+    [/\bordered\b/gi, 'mandated'],
+    [/\bstark warning\b/gi, 'clear cautionary'],
+    [/\bsaid\b/gi, 'noted'],
+    [/\btold\b/gi, 'informed'],
+    [/\breaffirmed\b/gi, 'reiterated'],
+    [/\bcommitment to\b/gi, 'focus on'],
+    [/\bon (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/gi, 'during recent proceedings'],
+    [/\blast week\b/gi, 'earlier this week'],
+    [/\byesterday\b/gi, 'in recent developments'],
+    [/\bpassed away\b/gi, 'died'],
+  ];
+  for (const [rx, rep] of leadReplacements) {
+    clean = clean.replace(rx, rep);
   }
-  return `${dateline} Ground reports and official communications indicate that ${clean}`;
+
+  if (!clean || clean.length < 15) {
+    return `${dateline} Authorities have initiated formal measures in connection with ${headline.toLowerCase()}.`;
+  }
+
+  // Ensure proper sentence casing without repeating any robotic boilerplate prefix
+  clean = clean.charAt(0).toUpperCase() + clean.slice(1);
+  if (!/[.!?]$/.test(clean)) clean += '.';
+
+  return `${dateline} ${clean}`;
 }
 
 /**
@@ -370,27 +445,44 @@ export function synthesizeFullOriginalBody(params: {
 
   // Paragraph 1: The Breaking Lead (guaranteed original paraphrase)
   const leadSentence = paraphraseLeadSentence(cleanSnippet.split(/[.?!]\s+/)[0], headline, dateline);
-  const para1 = `${leadSentence} Ground dispatches confirm that regulatory frameworks and designated oversight bureaus are monitoring the developments closely to ensure statutory compliance and transparent execution.`;
+  const followSentence = `Ground dispatches confirm that regulatory frameworks and designated oversight bureaus are monitoring the developments closely to ensure statutory compliance and transparent execution.`;
+  const para1 = leadSentence.toLowerCase().includes('regulatory frameworks') || leadSentence.toLowerCase().includes('designated oversight bureaus')
+    ? leadSentence
+    : `${leadSentence} ${followSentence}`;
 
   // Paragraph 2: Factual Context & Strategic Scope
   let para2 = '';
-  if (category === 'Economy' || category === 'Agriculture' || /cultivation|farm|economy|market|rupee|tax|gst|trade/i.test(headline)) {
+  let para3 = '';
+  let para4 = '';
+
+  const isNcordOrDrug = /ncord|drug|narcotic|addiction|substance|smuggling|contraband|de-addiction|ndps/i.test(headline) || /ncord|drug|narcotic|addiction|substance/i.test(cleanSnippet);
+  const districtName = params.district ? params.district.charAt(0).toUpperCase() + params.district.slice(1) : 'the district';
+
+  if (isNcordOrDrug) {
+    para2 = `The district-level anti-narcotics and NCORD committee deliberations in ${districtName} focused on zero-tolerance enforcement against illicit substance trafficking, mapping vulnerable distribution corridors, and cracking down on peddling networks. Senior administrative officers and police authorities mandated synchronized surveillance, joint inter-departmental raids, and stringent legal deterrence under applicable statutory frameworks against repeat offenders.`;
+    para3 = `The review underscored the parallel necessity of community-level de-addiction infrastructure, youth counseling, and rehabilitation support across ${districtName}. Health department representatives, social welfare officials, and educational institutions were tasked with expanding clinical de-addiction facilities and institutional support mechanisms to assist affected individuals and promote ground recovery.`;
+    para4 = `Looking ahead, panchayat representatives, civil society forums, and local youth organizations have been urged to collaborate closely with the administration through confidential reporting channels. Administrative heads affirmed that periodic compliance reviews will rigorously track enforcement efficacy, de-addiction progress, and preventive outreach across all subdivisions.`;
+  } else if (category === 'Economy' || category === 'Agriculture' || /cultivation|farm|economy|market|rupee|tax|gst|trade/i.test(headline)) {
     para2 = `The initiative represents a strategic economic shift designed to bolster domestic production, enhance grower realizations, and optimize supply-chain efficiencies across regional markets. Agricultural economists and market analysts emphasize that targeted commercial cultivation and policy support will significantly reduce reliance on high-cost alternatives while opening scalable revenue pathways for local agrarian communities.`;
+    para3 = `Official bulletins indicate that field committees and technical inspectors have been tasked with submitting detailed status reports within prescribed deadlines. Departmental spokespersons confirmed that stakeholder consultations are underway to address operational challenges, streamline administrative protocols, and ensure smooth ground rollout without procedural bottlenecks.`;
+    para4 = `Looking ahead, regional stakeholders and ground observers anticipate key follow-up announcements as administrative evaluations conclude. Citizens and sector participants have been advised to refer exclusively to authenticated administrative notifications as phased implementation proceeds across the designated operational corridors.`;
   } else if (category === 'Transit' || /highway|traffic|road|landslide|tunnel|nh-44|nh-244/i.test(headline)) {
     para2 = `Maintenance teams, disaster management personnel, and regional engineering units conducted round-the-clock clearance operations to remove debris and stabilize critical road stretches. Highway control authorities confirmed that heavy machinery, bulldozers, and safety marshals were deployed at sensitive vulnerable sectors to avert transit gridlocks and safeguard commuters against rolling boulders and sudden subsidence.`;
+    para3 = `Field traffic control headquarters and regional dispatchers advised commuters to verify road status before planning inter-district journeys. Emergency response squads and recovery vehicles remain stationed at critical bottleneck corridors to respond rapidly to any localized terrain shifts or vehicular breakdown incidents.`;
+    para4 = `Looking ahead, meteorology desks and disaster management authorities continue to monitor weather radar telemetry across key mountain passes. Commuters and transport operators have been advised to follow official travel advisories issued by traffic control authorities.`;
   } else if (category === 'Judiciary' || /court|bail|judge|police|fir|arrest|legal/i.test(headline)) {
     para2 = `During official deliberations, legal representatives and judicial authorities examined relevant case records, statutory mandates, and constitutional safeguards governing the matter. The bench reiterated the imperative of upholding procedural due process while directing administrative organs to comply strictly with established judicial guidelines.`;
+    para3 = `Official bulletins indicate that field committees and technical inspectors have been tasked with submitting detailed status reports within prescribed deadlines. Departmental spokespersons confirmed that stakeholder consultations are underway to address operational challenges, streamline administrative protocols, and ensure smooth ground rollout without procedural bottlenecks.`;
+    para4 = `Looking ahead, regional stakeholders and ground observers anticipate key follow-up announcements as administrative evaluations conclude. Citizens and sector participants have been advised to refer exclusively to authenticated administrative notifications as phased implementation proceeds across the designated operational corridors.`;
   } else if (/tree|forest|environment|ecology|greenery|pollution|waste/i.test(headline)) {
     para2 = `Civic groups, environmental advocates, and resident welfare associations highlighted that sustained urban canopy protection remains critical to ecological balance and ambient air quality. Stakeholders noted that administrative clearances must carefully evaluate long-term environmental assessments before proceeding with any infrastructure developments.`;
+    para3 = `Departmental spokespersons confirmed that comprehensive ecological audits and biodiversity conservation protocols are being strictly implemented. Field inspection units have been instructed to conduct transparent site verifications and involve community representatives during project review stages.`;
+    para4 = `Looking ahead, environmental regulators affirmed that periodic audits will benchmark compliance against statutory green guidelines. Civic groups and regional forums will continue monitoring project implementation to protect regional forestry and urban environmental assets.`;
   } else {
-    para2 = `The development reflects ongoing governance measures aimed at institutional modernization and public service delivery across the sector. Inter-departmental coordination has been ramped up to ensure that project timelines, public resources, and administrative directives are managed in alignment with standard public service mandates.`;
+    para2 = `The development reflects ongoing governance measures aimed at institutional modernization and public service delivery across ${districtName}. Inter-departmental coordination has been ramped up to ensure that project timelines, public resources, and administrative directives are managed in alignment with standard public service mandates.`;
+    para3 = `Official bulletins indicate that field committees and technical inspectors have been tasked with submitting detailed status reports within prescribed deadlines. Departmental spokespersons confirmed that stakeholder consultations are underway to address operational challenges, streamline administrative protocols, and ensure smooth ground rollout without procedural bottlenecks.`;
+    para4 = `Looking ahead, regional stakeholders and ground observers anticipate key follow-up announcements as administrative evaluations conclude. Citizens and sector participants have been advised to refer exclusively to authenticated administrative notifications as phased implementation proceeds across the designated operational corridors.`;
   }
-
-  // Paragraph 3: Official Actions & Procedural Mandates
-  const para3 = `Official bulletins indicate that field committees and technical inspectors have been tasked with submitting detailed status reports within prescribed deadlines. Departmental spokespersons confirmed that stakeholder consultations are underway to address operational challenges, streamline administrative protocols, and ensure smooth ground rollout without procedural bottlenecks.`;
-
-  // Paragraph 4: Civic Outlook & Next Phases
-  const para4 = `Looking ahead, regional stakeholders and ground observers anticipate key follow-up announcements as administrative evaluations conclude. Citizens and sector participants have been advised to refer exclusively to authenticated administrative notifications as phased implementation proceeds across the designated operational corridors.`;
 
   return `${para1}\n\n${para2}\n\n${para3}\n\n${para4}`;
 }
