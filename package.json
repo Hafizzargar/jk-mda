@@ -12,6 +12,7 @@
     "dev:web": "pnpm --dir apps/web dev",
     "dev:admin": "pnpm --dir apps/admin dev",
     "build:web": "pnpm --dir apps/web build",
+    "pages:build": "pnpm --dir apps/web pages:build",
     "build:admin": "pnpm --dir apps/admin build",
     "lint": "pnpm -r lint",
     "worker:youtube": "pnpm --filter @kjin/admin run worker:youtube",

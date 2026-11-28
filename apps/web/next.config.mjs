@@ -197,6 +197,9 @@ const isProd = process.env.NODE_ENV === 'production';
 export const nextConfig = {
   reactStrictMode: true,
   productionBrowserSourceMaps: false,
+  compiler: {
+    removeConsole: isProd ? { exclude: ['error', 'warn'] } : false,
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
