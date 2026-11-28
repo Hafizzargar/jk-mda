@@ -9,8 +9,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20
-      # Provide placeholders for your Supabase keys so Render prompts you for them
-      - key: NEXT_PUBLIC_SUPABASE_URL
+      - key: PNPM_VERSION
+        value: 11.25.0
+      - key: SUPABASE_URL
         sync: false
-      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+      - key: SUPABASE_ANON_KEY
         sync: false
