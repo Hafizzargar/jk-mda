@@ -941,17 +941,23 @@ export function GlobalCrisisMap({
       }
     });
 
-    const handleResize = () => map.resize();
-    window.addEventListener('resize', handleResize);
-
     mapRef.current = map;
     })(); // end async IIFE
+
+    const handleResize = () => {
+      if (mapRef.current) {
+        mapRef.current.resize();
+      }
+    };
+    window.addEventListener('resize', handleResize);
 
     return () => {
       cancelled = true;
       window.removeEventListener('resize', handleResize);
-      map.remove();
-      mapRef.current = null;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
     };
   }, [mapStyle]);
 

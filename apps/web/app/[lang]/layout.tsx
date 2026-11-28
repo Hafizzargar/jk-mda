@@ -194,7 +194,7 @@ export default async function RootLayout({
   } catch {
     // Nonce unavailable
   }
-  const scriptNonce = typeof window === 'undefined' ? nonce : undefined;
+  const scriptNonce = nonce;
 
   return (
     <html

@@ -79,7 +79,7 @@ export function MachineInspectorModal({
         time: getTimestamp(),
         tag: 'CONFIG',
         tagColor: 'text-indigo-400 bg-indigo-950/60 border-indigo-800/60',
-        message: `Model: gemini-2.5-flash | Cadence: ${autoFetchInterval === 0 ? 'Manual/Off' : `${autoFetchInterval}m`} | Safe Dual-Track: ${autoApprovalEnabled ? 'ENABLED (5m buffer)' : 'DISABLED (Manual)'}`,
+        message: `Model: gemini-2.0-flash | Cadence: ${autoFetchInterval === 0 ? 'Manual/Off' : `${autoFetchInterval}m`} | Safe Dual-Track: ${autoApprovalEnabled ? 'ENABLED (5m buffer)' : 'DISABLED (Manual)'}`,
       },
       {
         id: 'init-3',
@@ -203,7 +203,7 @@ export function MachineInspectorModal({
         delay: 1300,
         tag: 'GEMINI_AI',
         tagColor: 'text-indigo-400 bg-indigo-950/60 border-indigo-800/60',
-        message: 'Calling Google Gemini (gemini-2.5-flash)... Rewriting headline & synthesizing depth.',
+        message: 'Calling Google Gemini (gemini-2.0-flash)... Rewriting headline & synthesizing depth.',
       },
       {
         delay: 2100,
@@ -511,7 +511,7 @@ export function MachineInspectorModal({
                 <div className="p-4 space-y-2 h-[420px] overflow-y-auto leading-relaxed select-text text-slate-300">
                   <div className="text-slate-500 text-[11px] pb-2 border-b border-slate-900">
                     KJCPL Autonomous Editorial Engine [Version 2.4.0] (x86_64-linux-gnu)<br />
-                    Connected to Gemini-2.5-Flash backend • Safe dual-track auto-approval buffer active
+                    Connected to Gemini-2.0-Flash backend • Safe dual-track auto-approval buffer active
                   </div>
 
                   {terminalLogs.map((log) => (

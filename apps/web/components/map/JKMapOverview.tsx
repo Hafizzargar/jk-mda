@@ -48,6 +48,7 @@ export function JKMapOverview({
 }: JKMapOverviewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const maplibreRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
 
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>(initialDistrictId);

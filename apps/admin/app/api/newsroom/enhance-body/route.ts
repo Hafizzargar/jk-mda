@@ -85,7 +85,7 @@ STRICT EDITORIAL & BRAND PROTECTION RULES:
    - Do NOT wrap in markdown code blocks (\`\`\`html). Output the raw HTML directly.`;
 
     const failures: string[] = [];
-    const models = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+    const models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
     for (const model of models) {
       for (const apiKey of apiKeys) {
         try {

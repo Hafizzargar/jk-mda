@@ -1,5 +1,3 @@
-export const runtime = 'edge';
-
 import { Metadata } from 'next';
 import { SITE_URL } from '@/lib/config';
 import { createServerAnonClient } from '@/lib/supabase-server';

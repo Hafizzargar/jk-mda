@@ -197,10 +197,6 @@ const isProd = process.env.NODE_ENV === 'production';
 export const nextConfig = {
   reactStrictMode: true,
   productionBrowserSourceMaps: false,
-  serverExternalPackages: [
-    '@supabase/supabase-js',
-    '@supabase/ssr',
-  ],
   eslint: {
     ignoreDuringBuilds: true,
   },

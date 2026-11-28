@@ -83,7 +83,7 @@ async function ai(prompt) {
     .map((k) => k.trim())
     .filter(Boolean);
 
-  const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const geminiModels = ['gemini-2.0-flash', 'gemini-1.5-flash'];
 
   for (const model of geminiModels) {
     for (const key of geminiKeys) {
