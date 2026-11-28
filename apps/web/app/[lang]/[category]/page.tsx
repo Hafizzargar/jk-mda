@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { redirect } from 'next/navigation';
 import { isValidCategory } from '@/lib/taxonomy';
 

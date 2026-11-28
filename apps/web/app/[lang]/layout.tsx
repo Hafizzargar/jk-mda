@@ -5,6 +5,8 @@ import { headers } from 'next/headers';
 import { SITE_URL, SITE_NAME, SITE_SHORT_NAME } from '@/lib/config';
 import { safeJsonLd } from '@/lib/sanitize';
 
+export const runtime = 'edge';
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
