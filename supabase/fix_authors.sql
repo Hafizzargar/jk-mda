@@ -103,7 +103,7 @@ $$;
 
 
 -- 2. Allow session update of author_display_name during this migration
-PERFORM set_config('kjin.allow_author_name_sync', 'on', true);
+SELECT set_config('kjin.allow_author_name_sync', 'on', true);
 
 
 -- 3. Rebalance all articles across verified regional correspondents

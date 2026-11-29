@@ -328,7 +328,7 @@ export async function askOpenRouter(
 ): Promise<string | null> {
   // 1. First attempt Google Gemini cascade using managed key cascade
   const geminiKeys = getOrderedKeyCascade();
-  const geminiModels = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+  const geminiModels = ['gemini-1.5-flash-8b', 'gemini-1.5-flash'];
 
   for (const model of geminiModels) {
     for (const key of geminiKeys) {

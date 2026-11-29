@@ -2233,7 +2233,7 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
   // 4. Call Gemini API with Google Search Grounding, model cascade, and quota-key rotation.
   const candidateModels = Array.from(
     new Set([
-      'gemini-2.0-flash',
+      'gemini-1.5-flash-8b',
       'gemini-1.5-flash',
       process.env.GEMINI_MODEL,
     ].filter(Boolean) as string[])

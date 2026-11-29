@@ -136,7 +136,7 @@ STRICT EDITORIAL RULES:
     return generateFallbackDraft(input);
   }
 
-  const selectedModel = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const selectedModel = process.env.GEMINI_MODEL || 'gemini-1.5-flash-8b';
 
   // Multi-key failover cascade: try each healthy key in the pool
   for (const apiKey of keyCascade) {
