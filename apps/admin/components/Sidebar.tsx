@@ -220,6 +220,16 @@ export function Sidebar({
           ),
         },
         {
+          name: 'Navbar Navigation',
+          href: '/settings/navbar',
+          roles: ['owner', 'superadmin', 'admin'],
+          icon: (
+            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
+            </svg>
+          ),
+        },
+        {
           name: 'Footer and legal',
           href: '/settings/footer',
           roles: ['owner', 'superadmin', 'admin'],
