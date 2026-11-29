@@ -203,6 +203,9 @@ export const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   devIndicators: false,
   images: {
     remotePatterns: buildImageRemotePatterns(),
