@@ -456,7 +456,7 @@ Output your response strictly as valid JSON with keys:
     } else {
       try {
         const response = await generateText({
-          model: google('gemini-2.0-flash'),
+          model: google('gemini-1.5-flash-8b'),
           prompt: contentPrompt,
           temperature: 0.2,
         });
