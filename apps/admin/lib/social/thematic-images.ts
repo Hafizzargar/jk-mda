@@ -23,207 +23,207 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Doda / Bhaderwah / Chenab Valley / Gandoh / Bhalessa / Thathri
   doda: [
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg',
       label: 'Chenab River Gorge Flowing Through Doda Mountain Ridges at Sunset',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg',
       label: 'Bhaderwah Padri & Jai Valley Alpine Meadow Slopes and Coniferous Forest',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-3.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-3.jpg',
       label: 'Suspension Bridge Across Chenab River Mountain Valley Corridor',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-4.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-4.jpg',
       label: 'Chenab River Basin Waterway Flanked by Highland Transportation Highway',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-5.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-5.jpg',
       label: 'Pul Doda Highway Bridge Over Swollen Chenab River',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-6.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-6.jpg',
       label: 'Aerial View of Dual Chenab Bridges and Mountain Highway Junction',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-7.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-7.jpg',
       label: 'Terraced Agricultural Cultivation Fields and Misty Deodar Slopes in Bhaderwah',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-8.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-8.jpg',
       label: 'Crystal-Clear Neeru Mountain Stream Flowing Through Rocky Valley',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-9.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-9.jpg',
       label: 'Panoramic View of Rural Bhaderwah Mountain Hamlets and Pine Forests',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-10.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-10.jpg',
       label: 'Flowering Meadow Viewpoint Overlooking Bhaderwah Valley Basin',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-11.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-11.jpg',
       label: 'Eco-Resort Domes in Coniferous Mountain Foothills of Bhaderwah',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-12.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-12.jpg',
       label: 'Misty Highland Terrain and Distant Mountain Ridges Over Chenab Valley',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-13.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-13.jpg',
       label: 'Gatha Lake Waterway Promenade with Snow-Clad Himalayan Peaks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-14.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-14.jpg',
       label: 'Bhaderwah Town Valley Floor Settlement Surrounded by Coniferous Hills',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-15.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-15.jpg',
       label: 'Rolling Alpine Green Ridge with Viewpoint Gazebo in Jai Valley',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-16.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-16.jpg',
       label: 'Historic Temple & Vibrant Double Rainbow Over Bhaderwah Mountain Slopes',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-17.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-17.jpg',
       label: 'Bhaderwah Educational Campus Against Majestic Snowcapped Himalayan Peaks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-18.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-18.jpg',
       label: 'Panoramic Aerial View of Bhaderwah Town & Green Terraced Rice Fields',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-19.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-19.jpg',
       label: 'Wide Highland Valley Agricultural Terraces and Distant Snowy Ranges',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-20.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-20.jpg',
       label: 'Lush Green Highland Meadow with Grazing Livestock Under Mountain Ridgelines',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-21.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-21.jpg',
       label: 'Dawn Mist Rising Over Valley Basin Below Snow-Clad Mountain Crest',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-22.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-22.jpg',
       label: 'Heavy Winter Snowfall Blanketing Pine Forests and Open Ground in Bhaderwah',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-23.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-23.jpg',
       label: 'Stately Winter Trees on Golden Field Before Snowcapped Mountain Vista',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-24.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-24.jpg',
       label: 'Turbulent Chenab River Rapids Rushing Through Steep Mountain Canyon',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-25.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-25.jpg',
       label: 'Picturesque Turquoise-Domed Ziyarat Shrine Perched Over Mountain Waters',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-26.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-26.jpg',
       label: 'Ancient Riverside Stone Temple on Boulder at Chenab River Confluence',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-27.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-27.jpg',
       label: 'Historic Boulder Shrine & Mountain Highway Along Turbulent Chenab Waters',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-28.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-28.jpg',
       label: 'Bhaderwah Sports Ground Flanked by Dense Pine Hills and Snowbound Mountain Ridge',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-29.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-29.jpg',
       label: 'Aerial View of Chenab Riverbank Township & Valley Settlement',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-30.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-30.jpg',
       label: 'Winding Highland Highway Following Turquoise Mountain River Gorge',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-31.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-31.jpg',
       label: 'Crystal-Clear Turquoise Chenab Waters Under Snow-Clad Himalayan Peaks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-32.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-32.jpg',
       label: 'Steel Truss Bridge & Highway Corridor Across Rugged Chenab Mountain Gorge',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-33.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-33.jpg',
       label: 'Glacial Alpine Lake Under Towering Rocky Cirque Crests in Kailash Kund Range',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-34.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-34.jpg',
       label: 'High Himalayan Glacial Moraine Valley & Craggy Mountain Cirque',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-35.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-35.jpg',
       label: 'Padri Meadow Highland Pasture with Winding Alpine Stream Channel',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-36.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-36.jpg',
       label: 'Mountain Pass Panorama with Dramatic Cloud Formations Over Rugged Peaks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-37.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-37.jpg',
       label: 'Baglihar Hydroelectric Power Station Dam Spillway Discharging River Torrent',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-38.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-38.jpg',
       label: 'Civic Institutional Campus & Town Settlement in Scenic Doda Valley Basin',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-39.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-39.jpg',
       label: 'Dense Deodar Pine Forest Ridge Shrouded in Atmospheric Highland Mist',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-40.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-40.jpg',
       label: 'Verdant Terraced Valley Slopes & Coniferous Forest Canopies of Bhaderwah',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-41.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-41.jpg',
       label: 'Chenab River Gorge Roadbed Flanked by Sheer Mountain Rock Faces',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-42.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-42.jpg',
       label: 'Sunlit Highland Alpine Ridge Overlooking Deep Forested Mountain Valleys',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-43.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-43.jpg',
       label: 'Pristine Mountain Stream Tumbling Over Boulders in Seoj Dhar Basin',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-44.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-44.jpg',
       label: 'Expansive Panoramic Vista of Mountain Ridgelines and Pine Covered Hills',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-45.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-45.jpg',
       label: 'Serene Highland Meadow Pastures Bordered by Coniferous Pine Forests',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-46.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-46.jpg',
       label: 'Snow-Dusted Mountain Peaks Towering Above Highland Rural Settlements',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-47.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-47.jpg',
       label: 'Evening Glow Over Chenab River Canyon & Surrounding Mountain Ranges',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-48.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-48.jpg',
       label: 'Golden Hour Dusk Over Chenab River Waters Winding Through Deep Valley Gorge',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-49.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-49.jpg',
       label: 'Historic Vasuki Nag Temple with Vibrant Double Rainbow Over Pine Mountains',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-50.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-50.jpg',
       label: 'Panoramic Snowbound Himalayan Mountain Crest Above Valley Open Fields',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg',
       label: 'Steel Bailey Bridge Spanning Mountain Stream Along Cliffside Gorge Road',
     },
   ],
@@ -231,59 +231,59 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Kishtwar / Marwah / Warwan / Chowgan
   kishtwar: [
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg',
       label: 'Rushing Glacial Marwah River Flowing Past Riverside Settlement and Dense Pine Slopes',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-2.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-2.jpg',
       label: 'Turbulent White-Water Rapids of Marwah River Carving Through Coniferous Valley',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-3.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-3.jpg',
       label: 'Highland Wooden Footbridge Spanning Glacial Torrent in Marwah Pine Forest',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-4.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-4.jpg',
       label: 'Rustic Timber Cantilever Bridge Across Rushing Mountain Torrent in Dachhan-Marwah',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-5.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-5.jpg',
       label: 'Panoramic Aerial View of Emerald Terraced Fields & Meandering River in Marwah Valley',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-6.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-6.jpg',
       label: 'Sunlit Pine-Clad Mountain Ridgeline and Distant Alpine Crests Under Blue Sky',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-7.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-7.jpg',
       label: 'Towering Snow-Capped Brammah Massif & High Altitude Meadows in Kishtwar National Park',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-8.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-8.jpg',
       label: 'Cascading Mountain Waterfall Tumbling Over Massive Granite Boulders in Kishtwar',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-9.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-9.jpg',
       label: 'Hilltop Gazebo Pavilion Overlooking Mist-Covered Valleys and Distant Snow Ranges',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-10.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-10.jpg',
       label: 'Winding Gravel Pass Road Through Alpine Meadows & Glacial Moraines at Margan-Sinthan',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-11.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-11.jpg',
       label: 'Stepped Alpine Cascade & Mountain Stream Rushing Down Rocky Scree Slopes',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-12.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-12.jpg',
       label: 'Glaciated Himalayan Peak with Cloud Bank Rising Behind Kishtwar Coniferous Forest',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-13.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-13.jpg',
       label: 'Panoramic View of Historic Kishtwar Township Framed by Rugged Mountain Ridges',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-14.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-14.jpg',
       label: 'Dramatic High-Altitude Glacial Cirques, Arêtes & Snow Massifs Across Kishtwar Range',
     },
   ],
@@ -319,67 +319,67 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
       label: 'Historic Ranbir Singh Pura Heritage Brick Railway Station, Jammu',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
       label: 'Aerial View of Katra & Jammu Foothill Valley Settlement Sprawling Across Shivalik Ridges',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-2.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-2.jpg',
       label: 'Steep Craggy Slopes of Trikuta Mountains Rising Dramatically Above Shivalik Basin',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-3.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-3.jpg',
       label: 'Katra Town Complex and Shrine Board Infrastructure Framed by Towering Trikuta Hills',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-4.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-4.jpg',
       label: 'Pilgrimage Pathway Winding Across Lush Forested Slopes of Trikuta Mountains',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-5.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-5.jpg',
       label: 'Massive Salal Hydroelectric Project Dam Spillway Discharging Foaming Water on Chenab River',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-6.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-6.jpg',
       label: 'Sacred Baba Dhansar / Siar Baba Moss-Covered Grotto Waterfall Cascading into Turquoise Pool',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-7.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-7.jpg',
       label: 'World-Famous Chenab Rail Bridge Corridors Spanning Mountain Gorge Under Morning Mist',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-8.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-8.jpg',
       label: 'Tranquil Blue Waters of Surinsar-Mansar Lake Bordered by Shivalik Woodlands',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-9.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-9.jpg',
       label: 'Historic Dogra Gateway Arch Monument Welcoming Travelers on Jammu Regional Highway',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-10.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-10.jpg',
       label: 'Majestic Sri Venkateswara Swamy (Tirupati Balaji) Temple Gopuram at Sidhra, Jammu',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-11.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-11.jpg',
       label: 'Panoramic Temple Plaza Viewpoint Overlooking Tawi River Basin & Jammu Cityscape',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-12.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-12.jpg',
       label: 'Vibrant Sunset Glow Over Shivalik Mountain Ridgeline & Distant Jammu Horizon',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-13.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-13.jpg',
       label: 'Historic Bahu Fort Red Sandstone Ramparts & Arched Colonnade Above Tawi Valley',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-14.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-14.jpg',
       label: 'Ancient Stone Bastions & Watchtowers of Bahu Fort Perched Over Tawi River Corridor',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-15.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-15.jpg',
       label: 'Sacred Mansar-Surinsar Lake Waters Bordered by Lush Shivalik Pine Forest',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-16.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-16.jpg',
       label: 'Atmospheric Overcast Panoramic View Across Mansar-Surinsar Lake Promenade',
     },
   ],
@@ -409,81 +409,81 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Pir Panjal / Rajouri / Poonch / Mughal Road
   rajouri: [
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-1.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-1.jpg',
       label: 'High Alpine Glacial Valley with Braided Streams and Dark Rocky Peaks in Pir Panjal Range',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-2.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-2.jpg',
       label: 'Spectacular Cloud Inversion and Sea of Clouds Floating Beneath Snowy Pir Panjal Crests',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-3.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-3.jpg',
       label: 'Sharp Snowbound Pyramid Peak Rising Over Coniferous Pine Slopes in Pir Panjal Massif',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-4.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-4.jpg',
       label: 'Sunset Glow and Golden Twilight Clouds Over Misty Foothill Ridges of Rajouri',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-5.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-5.jpg',
       label: 'High-Altitude Snowbound Glacier Cirque and Alpine Pass Along Pir Panjal Mountain Corridor',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-6.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-6.jpg',
       label: 'Expansive Aerial Panorama of Snow-Capped Pir Panjal Mountain Ridges Across the Horizon',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-7.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-7.jpg',
       label: 'Panoramic Aerial View of Rajouri Township Valley Flanked by Verdant Green Hills and Agricultural Terraces',
     },
   ],
   poonch: [
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-1.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-1.jpg',
       label: 'Historic Poonch Fort & Moti Mahal Palace Heritage Architecture with Classical Arches',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-2.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-2.jpg',
       label: 'Lush Highland Alpine Pasture & Mountain Stream in Dehra Ki Gali Under Pine Forest Slopes',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-3.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-3.jpg',
       label: 'Mughal Garden Riverside Water Channel & Heritage Promenade in Poonch',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-4.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-4.jpg',
       label: 'Expansive Grassy Mountain Plateau Viewpoint with Solitary Pine Tree Overlooking Pir Panjal Valleys',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-5.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-5.jpg',
       label: 'Hillside Village Settlement with Terraced Slopes Below Snowbound Pir Panjal Mountain Crests',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-6.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-6.jpg',
       label: 'Snow-Covered Highland Ridge with Historic Stone Heritage Outpost Overlooking Winter Valley',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-7.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-7.jpg',
       label: 'High-Voltage Power Transmission Corridor Crossing Cloud-Shrouded Pine Ridges on Mughal Road',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-8.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-8.jpg',
       label: 'Mughal Road Alpine Highway Flanked by Winter Snowbanks & Jagged Pir Panjal Peaks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-9.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-9.jpg',
       label: 'Poonch River Rapids & Rocky Mountain Gorge Confluence with Tilted Boulder Formations',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-10.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-10.jpg',
       label: 'Snowcapped Pir Panjal Mountain Range Viewed Across Verdant Agricultural Fields of Poonch',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-11.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-11.jpg',
       label: 'High-Altitude Pir Panjal Glacial Snowfield Under Dramatic Storm Clouds on Mughal Road Pass',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-12.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-12.jpg',
       label: 'Turquoise Alpine Glacial Lake Nestled in Craggy Pir Panjal Massifs (Seven Lakes / Nandan Sar)',
     },
   ],
@@ -491,35 +491,35 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Kashmir Valley Districts (Anantnag / Baramulla / Kupwara / Pulwama / Kulgam / Shopian / Ganderbal / Budgam / Bandipora)
   kashmir_valley: [
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-1.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-1.jpg',
       label: 'Traditional Mud-Roof Dhok Log Cabin in Lush Alpine Meadow Surrounded by Dense Pine Forests',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-2.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-2.jpg',
       label: 'Snowbound Terraced Apple Orchards and Hillside Valley Villages Under Winter Snows',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-3.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-3.jpg',
       label: 'Historic Octagonal Verinag Spring Reservoir with Azure Waters and Mughal Arches (Origin of Jhelum River)',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-4.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-4.jpg',
       label: 'Mughal Heritage Water Pavilion Arcade and Emerald Spring Pool Reflection',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-5.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-5.jpg',
       label: 'Mughal Garden Central Water Canal Lined by Stately Chinar Trees and Heritage Lampposts',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-6.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-6.jpg',
       label: 'Autumn Colors at Verinag Spring with Golden Chinar Leaves Reflected in Crystalline Spring Waters',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-7.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-7.jpg',
       label: 'Mughal Garden Waterways and Pavilion Covered Under Deep Chilai Kalan Winter Snow',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-8.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kashmir/kashmir-8.jpg',
       label: 'Terraced Agricultural Rice Fields and Winding Mountain Foothill Roadways in Rural Kashmir Valley',
     },
   ],
@@ -527,43 +527,43 @@ export const DISTRICT_SCENERY_POOLS: Record<string, { url: string; label: string
   // Ladakh / Leh / Kargil / Zanskar / Nubra
   ladakh: [
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-1.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-1.jpg',
       label: 'Turquoise Alpine Lake & Winding Himalayan High-Pass Highway',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-2.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-2.jpg',
       label: 'Leh Town Valley Night Panorama Under Snowbound Mountain Peaks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-3.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-3.jpg',
       label: 'High Altitude Mountain Pass Hairpin Curves & Himalayan Switchbacks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-4.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-4.jpg',
       label: 'Changthang Cold Desert Plateau & Pashmina Pastures Against Glacial Ridges',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-5.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-5.jpg',
       label: 'Historic Hilltop Buddhist Monastery Gompa & Snowcapped Trans-Himalayan Peaks',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-6.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-6.jpg',
       label: 'Leh Heritage Bazaar Streetscape Adorned with Buddhist Prayer Flags',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-7.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-7.jpg',
       label: 'Indus River Valley Oasis & Golden Sunlit Cold Desert Ranges',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-8.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-8.jpg',
       label: 'Stakna Monastery Architecture on Craggy Mountain Knoll Overlooking Greenery',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-9.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-9.jpg',
       label: 'Sangam Confluence of Indus and Zanskar Rivers in Rugged Mountain Canyon',
     },
     {
-      url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-10.jpg',
+      url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-10.jpg',
       label: 'Azure Mountain Lake & Winding High-Altitude Himalayan Highway Pass',
     },
   ],
@@ -609,27 +609,27 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     keywords: /\b(accident|accidents|crash|crashes|collision|collided|overturned|overturns|pileup|mishap|mishaps|road mishap|skidded|plunges|plunged|hit and run|head-on|fatal crash|fatal accident)\b/i,
     images: [
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-1.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-1.jpg',
         label: 'Two-Vehicle Head-On Crash & Severe Side Impact Collision',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-2.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-2.jpg',
         label: 'Overturned Vehicle Highway Mishap & Emergency Responders',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-3.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-3.jpg',
         label: 'Mountain Gorge Ravine Passenger Minibus Crash & Rescue Operation',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-4.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-4.jpg',
         label: 'Severe Multi-Vehicle Highway Rear-End Collision',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-5.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-5.jpg',
         label: 'Highway Transit Collision Scene with Yellow Caution Barrier Tape',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-6.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-6.jpg',
         label: 'Two-Vehicle Severe Side-Impact Crash & Crushed Chassis Incident',
       },
     ],
@@ -641,31 +641,31 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     keywords: /\b(fire|blaze|inferno|gutted|gutting|cylinder blast|firefighters|fire brigade|fire tenders|rescue operation|engulfed in flames|massive blaze)\b/i,
     images: [
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-3.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-3.jpg',
         label: 'Gutted Building Inferno, Charred Debris & LPG Cylinder Blast',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-1.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-1.jpg',
         label: 'Forest Wildfire Response & Pine Firefighting Operations',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-2.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-2.jpg',
         label: 'Power Substation Transformer Grid & Electrical Incident Scene',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-5.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-5.jpg',
         label: 'Disaster Emergency Search & Rubble Debris Rescue Operation',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-6.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-6.jpg',
         label: 'Flash Flood Swollen River Rapid Water Rescue Team',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-4.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-4.jpg',
         label: 'Emergency Water Rescue Lifebuoy & Coastal Lifeguard Post',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-7.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-7.jpg',
         label: 'Forest Firefighters & Ground Wildfire Containment Operation',
       },
     ],
@@ -677,43 +677,43 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     keywords: /\b(war|warfare|conflict|military|army|iaf|navy|armed forces|airstrike|air strike|missile|missiles|artillery|defense|defence|lac|loc|line of control|shelling|mortar|drone strike|border clash|frontline|battle|combat|tanks|defense ministry|pentagon|ceasefire violation|skirmish|cross-border|anti-terror operation)\b/i,
     images: [
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-9.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-9.jpg',
         label: 'Border Security Barbed Wire Fence & High-Watchtower Line of Control Patrol',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-3.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-3.jpg',
         label: 'Himalayan High-Altitude Ridge Line of Control Observation Post',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-7.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-7.jpg',
         label: 'Surface-to-Air Missile Defense System & Strategic Artillery Battery',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-6.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-6.jpg',
         label: 'Indian Armed Forces Strategic Fleet: Tanks, Fighter Jets, Rockets & Aircraft Carrier',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-5.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-5.jpg',
         label: 'Airborne Attack Helicopters & Tactical Airstrike Squadron',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-2.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-2.jpg',
         label: 'Frontline Mortar Shelling & Combat Artillery Detonation',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-8.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-8.jpg',
         label: 'Frontline Special Forces Commando on Counter-Terror Alert',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-1.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-1.jpg',
         label: 'Infantry Tactical Patrol & Combat Maneuver',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-4.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-4.jpg',
         label: 'Urban Warfare & Devastated Conflict Infrastructure',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-10.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-10.jpg',
         label: 'Armed Forces Combat Patrol & Frontier Security Reconnaissance',
       },
     ],
@@ -1193,7 +1193,7 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
         label: 'Highway Transit Infrastructure & Mountain Road',
       },
       {
-        url: 'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg',
         label: 'Highland Mountain Highway & Bailey Bridge Transport Corridor',
       },
     ],
@@ -1314,10 +1314,10 @@ export const GENERAL_BROADSHEET_FALLBACKS = [
 export const JK_AUTHENTIC_SCENIC_POOL = [
   'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80', // Dal Lake & Srinagar Riverfront at Dawn
   'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=1200&q=80', // Kashmir Valley Waterscape & Zabarwan Foothills
-  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg', // Chenab River Gorge & Doda Mountain Ridges
-  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg', // Bhaderwah Coniferous Mountain Slopes & Alpine Meadows
-  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg', // Aerial View of Katra & Jammu Foothill Valley Settlement
-  'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg', // Rushing Glacial Marwah River Flowing Past Riverside Settlement
+  'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg', // Chenab River Gorge & Doda Mountain Ridges
+  'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg', // Bhaderwah Coniferous Mountain Slopes & Alpine Meadows
+  'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg', // Aerial View of Katra & Jammu Foothill Valley Settlement
+  'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg', // Rushing Glacial Marwah River Flowing Past Riverside Settlement
   'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=80', // Kashmir Valley Apple Orchards & Rural Farmland
   'https://images.unsplash.com/photo-1516431883659-655d41c09bf9?auto=format&fit=crop&w=1200&q=80', // Snow-Clad Coniferous Pine Forest in Winter Mist
   'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80', // Chenab Rail Bridge Corridor & Mountain Pass

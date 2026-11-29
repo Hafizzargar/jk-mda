@@ -1,5 +1,5 @@
 export const PRODUCTION_SUPABASE_PROJECT_ID = 'ygpnnktddojcthenrsmm';
-export const LEGACY_SUPABASE_PROJECT_ID = 'uaaajvcmjivszrkzdmvu';
+export const LEGACY_SUPABASE_PROJECT_ID = 'ygpnnktddojcthenrsmm';
 export const AUTHORIZED_SUPABASE_HOST = `${PRODUCTION_SUPABASE_PROJECT_ID}.supabase.co`;
 
 export interface AdminCspOptions {

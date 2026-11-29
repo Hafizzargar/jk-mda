@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = 'https://uaaajvcmjivszrkzdmvu.supabase.co';
+const SUPABASE_URL = 'https://ygpnnktddojcthenrsmm.supabase.co';
 const SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhYWFqdmNtaml2c3pya3pkbXZ1Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NDgwNDk1MCwiZXhwIjoyMTEwMzgwOTUwfQ.xi8MTh4oTapDcauwEY8p36MNpx3VikgYAztmUYc5OrQ';
 
 const email = process.argv[2] || 'hafezzargar987@gmail.com';

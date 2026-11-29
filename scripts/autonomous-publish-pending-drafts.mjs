@@ -12,62 +12,62 @@ const AUTHOR_NAME = 'KJCPL Ground Bureau';
 // Authentic Landscape & Architecture Photos (Zero people, 100% verified authentic local photography)
 const DISTRICT_PHOTOS = {
   doda: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg', // Chenab River Gorge
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg', // Bhaderwah Alpine Slopes
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-5.jpg', // Pul Doda Highway Bridge Over Chenab
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-6.jpg', // Aerial Dual Chenab Bridges
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-9.jpg', // Bhaderwah Mountain Hamlets
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-14.jpg', // Bhaderwah Town Valley Floor
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-21.jpg', // Neeru Valley Coniferous Ridge
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-35.jpg', // Snowbound Chenab Mountain Corridors
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-1.jpg', // Chenab River Gorge
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-2.jpg', // Bhaderwah Alpine Slopes
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-5.jpg', // Pul Doda Highway Bridge Over Chenab
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-6.jpg', // Aerial Dual Chenab Bridges
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-9.jpg', // Bhaderwah Mountain Hamlets
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-14.jpg', // Bhaderwah Town Valley Floor
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-21.jpg', // Neeru Valley Coniferous Ridge
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-35.jpg', // Snowbound Chenab Mountain Corridors
   ],
   kishtwar: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg', // Marwah River Flowing
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-3.jpg', // Highland Wooden Footbridge Marwah
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-5.jpg', // Aerial Marwah Valley Terraces
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-7.jpg', // Brammah Massif & Kishtwar National Park
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-10.jpg', // Margan-Sinthan Alpine Pass
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-13.jpg', // Historic Kishtwar Township Framed by Mountains
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-1.jpg', // Marwah River Flowing
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-3.jpg', // Highland Wooden Footbridge Marwah
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-5.jpg', // Aerial Marwah Valley Terraces
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-7.jpg', // Brammah Massif & Kishtwar National Park
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-10.jpg', // Margan-Sinthan Alpine Pass
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/kishtwar/kishtwar-13.jpg', // Historic Kishtwar Township Framed by Mountains
   ],
   ramban: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-4.jpg', // Chenab River Corridor
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-3.jpg', // Suspension Bridge Mountain Corridor
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg', // Steel Bailey Bridge Mountain Stream
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-4.jpg', // Chenab River Corridor
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-3.jpg', // Suspension Bridge Mountain Corridor
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/doda/doda-51.jpg', // Steel Bailey Bridge Mountain Stream
   ],
   jammu: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg', // Katra Foothill Valley Settlement
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-2.jpg', // Historic Bahu Fort Overlooking Tawi River
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-3.jpg', // Jammu City Foothills & Tawi Bridges
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-5.jpg', // Raghunath Heritage Temple Complex
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-8.jpg', // Jammu Tawi Riverside Promenade
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg', // Katra Foothill Valley Settlement
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-2.jpg', // Historic Bahu Fort Overlooking Tawi River
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-3.jpg', // Jammu City Foothills & Tawi Bridges
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-5.jpg', // Raghunath Heritage Temple Complex
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-8.jpg', // Jammu Tawi Riverside Promenade
   ],
   samba: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-2.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-9.jpg', // Border Security Outpost
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-2.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-9.jpg', // Border Security Outpost
   ],
   kathua: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-3.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-3.jpg',
   ],
   udhampur: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
   ],
   reasi: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
     'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80',
   ],
   poonch: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-1.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-2.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/poonch/poonch-8.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-2.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/poonch/poonch-8.jpg',
   ],
   rajouri: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-1.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-7.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/rajouri/rajouri-7.jpg',
   ],
   ladakh: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-1.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-2.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-3.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-2.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/ladakh/ladakh-3.jpg',
   ],
   srinagar: [
     'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1200&q=80', // Dal Lake Dawn
@@ -78,21 +78,21 @@ const DISTRICT_PHOTOS = {
     'https://images.unsplash.com/photo-1516431883659-655d41c09bf9?auto=format&fit=crop&w=1200&q=80', // Snowbound Pine Forest
   ],
   accidents: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-1.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-2.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-3.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/accidents/accident-4.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-2.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-3.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-4.jpg',
   ],
   fire: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-1.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-2.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/fire/fire-3.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-2.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/fire/fire-3.jpg',
   ],
   war: [
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-1.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-3.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-6.jpg',
-    'https://uaaajvcmjivszrkzdmvu.supabase.co/storage/v1/object/public/article-images/war/war-9.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-1.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-3.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-6.jpg',
+    'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/war/war-9.jpg',
   ],
   national: [
     'https://images.unsplash.com/photo-1555848962-6e79363ec58f?auto=format&fit=crop&w=1200&q=80', // Classical Pillars / Supreme Court
