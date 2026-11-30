@@ -197,68 +197,116 @@ Output strictly valid JSON with keys:
     // Automatically persist to ai_drafts so it immediately populates the "Pending AI Drafts" editorial queue
     let insertedDraftId = `social-${Date.now()}`;
     try {
-      const sourceUrlToSave = url?.trim() || `manual-social-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      
-      // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance) + AI Originality Guard
-      const aiEvaluation = runAutomaticAiChecks({
-        headline: finalHeadline,
-        summary: finalSummary,
-        category: canonical.name,
-        district: parsed.district ? String(parsed.district).toLowerCase() : null,
-        claims: claimsList,
-        sourceUrl: sourceUrlToSave,
-        rawSourceTitle: extractedTitle || raw_text || finalHeadline,
-        isAiRewritten: true,
-      });
+      // Check Auto-Approve setting in newsroom_auto_pilot
+      let autoApproveEnabled = true;
+      try {
+        const { data: pilotSettings } = await auth.service
+          .from('site_settings')
+          .select('value')
+          .eq('key', 'newsroom_auto_pilot')
+          .maybeSingle();
+        if (pilotSettings?.value?.auto_approve_enabled === false) {
+          autoApproveEnabled = false;
+        }
+      } catch {
+        // default to auto-approve ON
+      }
 
-      const claimsPayload = {
-        auto_approved: false, // Social wires always route to manual editor review for human sign-off
-        manual_review_required: true,
-        ai_evaluation: aiEvaluation,
-        original_claims: claimsList,
-      };
+      if (autoApproveEnabled && isEligible) {
+        // AUTO-APPROVE ON: Publish directly live to public.articles!
+        const baseSlug = finalHeadline
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        const finalSlug = `${baseSlug || 'social-news'}-${Date.now().toString(36).slice(-4)}`;
+        const nowIso = new Date().toISOString();
 
-      const { data: insertedDraft, error: insErr } = await auth.service
-        .from('ai_drafts')
-        .insert({
-          source_name: source_name || (detectedPlatform === 'facebook' ? 'Facebook Rural Desk' : detectedPlatform === 'instagram' ? 'Instagram Ground Wire' : 'Social Ground Bureau'),
-          source_url: sourceUrlToSave,
-          source_title: finalHeadline,
-          published_at: new Date().toISOString(),
-          summary: finalSummary,
-          summary_hi: parsed.summary_hi || null,
-          summary_ur: parsed.summary_ur || null,
-          category: canonical.name,
-          district: parsed.district ? String(parsed.district).toLowerCase() : null,
-          tags: tagsList,
-          claims: claimsPayload,
-          status: 'pending',
-        })
-        .select('id')
-        .maybeSingle();
+        const { data: newArticle } = await auth.service
+          .from('articles')
+          .insert({
+            title: finalHeadline,
+            slug: finalSlug,
+            excerpt: finalSummary,
+            content: parsed.content || finalSummary,
+            category: canonical.name,
+            district: parsed.district ? String(parsed.district).toLowerCase() : null,
+            status: 'draft',
+            author_id: auth.profile.id,
+            author_display_name: auth.profile.display_name || 'KJCPL Ground Bureau',
+            source_name: source_name || `${detectedPlatform.toUpperCase()} Monitor`,
+            source_url: url || null,
+          })
+          .select()
+          .single();
 
-      if (insertedDraft?.id) {
-        insertedDraftId = insertedDraft.id;
-      } else if (insErr) {
-        console.warn('[Social Ingestion] Non-fatal draft insert warning:', insErr.message);
+        if (newArticle?.id) {
+          await auth.service
+            .from('articles')
+            .update({ status: 'review' })
+            .eq('id', newArticle.id);
+
+          await auth.service
+            .from('articles')
+            .update({
+              status: 'published',
+              published_at: nowIso,
+              published_by: auth.profile.id,
+              updated_at: nowIso,
+            })
+            .eq('id', newArticle.id);
+
+          console.log(`[Social Ingestion] ⚡ Auto-Approved & Published live: "${finalHeadline}"`);
+        }
+      } else {
+        // AUTO-APPROVE OFF: Insert into ai_drafts queue for manual editorial review
+        const claimsPayload = {
+          auto_approved: false,
+          manual_review_required: true,
+          ai_evaluation: aiEvaluation,
+          original_claims: claimsList,
+        };
+
+        const { data: insertedDraft, error: insErr } = await auth.service
+          .from('ai_drafts')
+          .insert({
+            source_name: source_name || (detectedPlatform === 'facebook' ? 'Facebook Rural Desk' : detectedPlatform === 'instagram' ? 'Instagram Ground Wire' : 'Social Ground Bureau'),
+            source_url: sourceUrlToSave,
+            source_title: finalHeadline,
+            published_at: new Date().toISOString(),
+            summary: finalSummary,
+            summary_hi: parsed.summary_hi || null,
+            summary_ur: parsed.summary_ur || null,
+            category: canonical.name,
+            district: parsed.district ? String(parsed.district).toLowerCase() : null,
+            tags: tagsList,
+            claims: claimsPayload,
+            status: 'pending',
+          })
+          .select('id')
+          .maybeSingle();
+
+        if (insertedDraft?.id) {
+          insertedDraftId = insertedDraft.id;
+        } else if (insErr) {
+          console.warn('[Social Ingestion] Non-fatal draft insert warning:', insErr.message);
+        }
+
+        if (isEligible) {
+          sendNewsApprovalAlert({
+            headline: finalHeadline,
+            summary: finalSummary,
+            category: canonical.name,
+            scope: parsed.scope || 'State (Jammu & Kashmir)',
+            division: parsed.division || 'Jammu & Kashmir',
+            district: parsed.district || null,
+            platform: detectedPlatform.toUpperCase(),
+            sourceName: source_name || `${detectedPlatform.toUpperCase()} Monitor`,
+            sourceUrl: url || null,
+          }).catch((mailErr) => console.warn('[Social Ingestion] Email alert warning:', mailErr));
+        }
       }
     } catch (saveErr) {
       console.warn('[Social Ingestion] Could not auto-insert draft into ai_drafts:', saveErr);
-    }
-
-    // Send instant email notification to editor for verification
-    if (isEligible) {
-      sendNewsApprovalAlert({
-        headline: finalHeadline,
-        summary: finalSummary,
-        category: canonical.name,
-        scope: parsed.scope || 'State (Jammu & Kashmir)',
-        division: parsed.division || 'Jammu & Kashmir',
-        district: parsed.district || null,
-        platform: detectedPlatform.toUpperCase(),
-        sourceName: source_name || `${detectedPlatform.toUpperCase()} Monitor`,
-        sourceUrl: url || null,
-      }).catch((mailErr) => console.warn('[Social Ingestion] Email alert warning:', mailErr));
     }
 
     return Response.json({

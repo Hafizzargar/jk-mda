@@ -187,7 +187,7 @@ export const DEFAULT_CELEBRATION_ITEMS: FestiveCelebrationItem[] = [
   },
 ];
 
-export const DEFAULT_FESTIVE_SETTINGS: FestiveCelebrationItem = DEFAULT_CELEBRATION_ITEMS[0];
+export const DEFAULT_FESTIVE_SETTINGS: FestiveCelebrationItem = { id: " default\, occasion_name: \None\, greeting_title: \\, greeting_message: \\, effect_type: \firelight_sparkles\, colors: [], start_date: \\, end_date: \\, enabled: false, duration_seconds: 5, play_frequency: \always\, show_greeting_banner: false, sound_enabled: false };
 
 /**
  * Checks whether an individual celebration should actively render based on settings and time.

@@ -875,21 +875,61 @@ export async function runYouTubeHourlySync(
 
             if (isEligible) {
               syncResults.draftsProposed += 1;
-              // Every broadcast draft strictly remains in draft_proposed (Awaiting Approval).
-              // Zero auto-publish: Nothing publishes until the editor clicks "Review & Approve".
 
-              // Dispatch instant email alert to editor to verify & approve on dashboard
-              sendNewsApprovalAlert({
-                headline: analysis.headline,
-                summary: analysis.summary,
-                category: analysis.category,
-                scope: analysis.scope || 'State (Jammu & Kashmir)',
-                division: analysis.division || 'Jammu & Kashmir',
-                district: analysis.district,
-                platform: 'YouTube Broadcast',
-                sourceName: channel.channel_name,
-                sourceUrl: video.videoUrl,
-              }).catch((mailErr) => console.warn('[YouTube Worker] Non-blocking email alert warning:', mailErr));
+              // Check if Auto-Approve is enabled in newsroom_auto_pilot settings
+              let autoApproveEnabled = true;
+              try {
+                const { data: pilotSettings } = await service
+                  .from('site_settings')
+                  .select('value')
+                  .eq('key', 'newsroom_auto_pilot')
+                  .maybeSingle();
+                if (pilotSettings?.value?.auto_approve_enabled === false) {
+                  autoApproveEnabled = false;
+                }
+              } catch {
+                // fallback to auto-approve ON
+              }
+
+              if (autoApproveEnabled) {
+                // AUTO-APPROVE ON: Publish story live to public.articles directly!
+                const publishedArticleId = await autoPublishEligibleDraft(
+                  service,
+                  insertedVideo.id,
+                  video,
+                  channel,
+                  analysis
+                );
+
+                if (publishedArticleId) {
+                  syncResults.articlesPublished += 1;
+                  console.log(`[YouTubeMonitor] ⚡ Auto-Approved & Published live: "${analysis.headline}"`);
+                }
+              } else {
+                // AUTO-APPROVE OFF: Save to ai_drafts for manual editorial review in Newsroom Desk
+                await service.from('ai_drafts').insert({
+                  source_name: channel.channel_name || 'Broadcast Wire',
+                  source_url: video.videoUrl,
+                  source_title: analysis.headline || video.title,
+                  summary: analysis.summary,
+                  category: analysis.category,
+                  district: analysis.district,
+                  status: 'pending',
+                  created_at: new Date().toISOString(),
+                });
+
+                sendNewsApprovalAlert({
+                  headline: analysis.headline,
+                  summary: analysis.summary,
+                  category: analysis.category,
+                  scope: analysis.scope || 'State (Jammu & Kashmir)',
+                  division: analysis.division || 'Jammu & Kashmir',
+                  district: analysis.district,
+                  platform: 'YouTube Broadcast',
+                  sourceName: channel.channel_name,
+                  sourceUrl: video.videoUrl,
+                }).catch((mailErr) => console.warn('[YouTube Worker] Non-blocking email alert warning:', mailErr));
+              }
             }
           } catch (analysisErr) {
             console.error(`Gemini analysis error for ${video.videoId}:`, analysisErr);
