@@ -6,7 +6,7 @@ import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from '@/
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { getOrderedKeyCascade, markKeySuccess, markKeyCooldown } from '@/lib/newsroom/gemini-keys';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
-import { isGeminiInCooldown, normalizeGeminiCooldownMinutes } from '@/lib/newsroom/gemini-circuit-breaker';
+import { isGeminiInCooldown, normalizeGeminiCooldownMinutes, resetCircuitBreaker } from '@/lib/newsroom/gemini-circuit-breaker';
 import { selectThematicSocialImage } from '@/lib/social/thematic-images';
 import { getInstagramSettings, postArticleToInstagram } from '@/lib/social/instagram';
 import { getFacebookSettings, postArticleToFacebook } from '@/lib/social/facebook';
@@ -1449,6 +1449,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         success: true,
         count: rewrittenCount,
         message: `Successfully rewritten and expanded ${rewrittenCount} pending stories into original multi-paragraph journalism.`,
+      });
+    }
+
+    if (action === 'reset_circuit_breaker') {
+      await resetCircuitBreaker(service);
+      return Response.json({
+        success: true,
+        message: '⚡ Gemini AI circuit breaker reset! Resuming Gemini calls immediately.',
       });
     }
 

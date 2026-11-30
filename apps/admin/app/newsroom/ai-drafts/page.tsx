@@ -108,6 +108,7 @@ export default function AIDraftsApprovalPage() {
   const [showMachineInspector, setShowMachineInspector] = useState(false);
   const [showInstantNewsModal, setShowInstantNewsModal] = useState(false);
   const [isSynthesizingInstant, setIsSynthesizingInstant] = useState(false);
+  const [isResettingBreaker, setIsResettingBreaker] = useState(false);
   const [geminiStatus, setGeminiStatus] = useState<{
     isWorking: boolean;
     inCooldown?: boolean;
@@ -878,6 +879,36 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
+  async function handleResetCircuitBreaker() {
+    try {
+      setIsResettingBreaker(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'reset_circuit_breaker' }),
+      });
+
+      const json = await res.json();
+      if (res.ok) {
+        toast.success(json.message || '⚡ Gemini AI circuit breaker reset!');
+        invalidateDraftCache();
+        await loadDrafts(true);
+      } else {
+        toast.error(json.error || 'Failed to reset circuit breaker.');
+      }
+    } catch {
+      toast.error('Network error resetting circuit breaker.');
+    } finally {
+      setIsResettingBreaker(false);
+    }
+  }
+
   async function handleRunInstantNewsSynthesis() {
     try {
       setIsSynthesizingInstant(true);
@@ -1369,6 +1400,15 @@ export default function AIDraftsApprovalPage() {
               <option value={720}>12 hours</option>
               <option value={1500}>25 hours</option>
             </select>
+            <button
+              type="button"
+              onClick={handleResetCircuitBreaker}
+              disabled={isResettingBreaker}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              title="Reset Gemini circuit breaker and resume AI calls immediately"
+            >
+              {isResettingBreaker ? 'Resetting...' : '⚡ Resume Gemini AI Now'}
+            </button>
             <button
               type="button"
               onClick={() => setShowInstantNewsModal(true)}

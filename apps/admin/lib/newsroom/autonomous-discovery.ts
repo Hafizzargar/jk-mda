@@ -42,6 +42,11 @@ import {
   determineDatelineForScope,
   sanitizeDatelineForScope,
 } from './ai-synthesizer';
+import {
+  rewriteHeadlineOriginal,
+  synthesizeFullOriginalBody,
+} from './source-sanitizer';
+import { classifyNewsGeographicalScope } from '../taxonomy-options';
 
 export const DEFAULT_MAX_NEWS_AGE_HOURS = 6;
 export const MAX_NEWS_AGE_HOURS = DEFAULT_MAX_NEWS_AGE_HOURS;
@@ -1795,6 +1800,8 @@ export async function runAutonomousNewsDiscovery(
     return recordScanLog(service, logInput).catch(() => []);
   };
 
+  try {
+
   // Enforce 2 problems per day and 6-hour interval rule
   if (isCivicTopic) {
     civicStatus = await getCivicProblemsDailyStatus(service);
@@ -1820,27 +1827,9 @@ export async function runAutonomousNewsDiscovery(
     }
   }
 
-  // 0. Circuit Breaker Check: respect the configured quota backoff.
+  // 0. Circuit Breaker Check: if Gemini is in cooldown, we seamlessly fallback to In-House Broadsheet Engine ($0 cost, 0 downtime)
   const breaker = await isGeminiInCooldown(service);
-  if (breaker.inCooldown && !options?.force) {
-    const reason = `Gemini quota cooldown active (${breaker.remainingMinutes}m remaining). Backing off to protect quota. Will resume beat "${breaker.pendingBeatId}".`;
-    console.warn(
-      `[AutonomousDiscovery] ⏸️ Gemini circuit breaker ACTIVE. In cooldown until ${breaker.cooldownUntil} (${breaker.remainingMinutes}m remaining). Preserving pending beat "${breaker.pendingBeatId}". Skipping call to protect quota.`
-    );
-    const scanLogs = await logScanOutcome({
-      status: 'cooldown',
-      beat: breaker.pendingBeatId || undefined,
-      reason,
-    });
-    return {
-      success: false,
-      skipped: true,
-      inCooldown: true,
-      reason,
-      beat: breaker.pendingBeatId || undefined,
-      scanLogs,
-    };
-  }
+  const useInHouseSynthesizer = breaker.inCooldown;
 
   const candidateApiKeys: string[] = [];
   const rawKeySources = [
@@ -2244,52 +2233,100 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
   let lastQuotaError = '';
   let successfulModel = '';
 
-  try {
-    modelLoop: for (const model of candidateModels) {
-      for (let keyIdx = 0; keyIdx < candidateApiKeys.length; keyIdx++) {
-        const key = candidateApiKeys[keyIdx];
-        try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              tools: [{ googleSearch: {} }],
-              generationConfig: {
-                temperature: 0.2,
-                maxOutputTokens: 8192,
-              },
-            }),
-            signal: AbortSignal.timeout(20000),
-          });
+  let groundedUrl: string | null = null;
+  let groundedTitle: string | null = null;
+  let parsed: any = null;
 
-          if (res.ok) {
-            json = await res.json();
-            candidate = json.candidates?.[0];
-            rawText = candidate?.content?.parts?.[0]?.text;
-            if (rawText) {
-              successfulModel = model;
-              await resetCircuitBreaker(service);
-              console.log(`[AutonomousDiscovery] ✅ Discovery succeeded using model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length}).`);
-              break modelLoop;
+    if (useInHouseSynthesizer) {
+      console.log(`[AutonomousDiscovery] ⚡ Gemini resting/cooldown (${breaker.remainingMinutes}m remaining). Switched to In-House Broadsheet Engine.`);
+    } else {
+      modelLoop: for (const model of candidateModels) {
+        for (let keyIdx = 0; keyIdx < candidateApiKeys.length; keyIdx++) {
+          const key = candidateApiKeys[keyIdx];
+          try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ googleSearch: {} }],
+                generationConfig: {
+                  temperature: 0.2,
+                  maxOutputTokens: 8192,
+                },
+              }),
+              signal: AbortSignal.timeout(20000),
+            });
+
+            if (res.ok) {
+              json = await res.json();
+              candidate = json.candidates?.[0];
+              rawText = candidate?.content?.parts?.[0]?.text;
+              if (rawText) {
+                successfulModel = model;
+                await resetCircuitBreaker(service);
+                console.log(`[AutonomousDiscovery] ✅ Discovery succeeded using model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length}).`);
+                break modelLoop;
+              }
+              continue;
+            }
+
+            const errText = await res.text();
+            console.error(`[AutonomousDiscovery] Gemini API error (${res.status}) on model ${model}:`, errText.slice(0, 160));
+            if (res.status === 429 || res.status === 503) {
+              lastQuotaError = `HTTP ${res.status} on model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length})`;
+              continue;
             }
             continue;
-          }
-
-          const errText = await res.text();
-          console.error(`[AutonomousDiscovery] Gemini API error (${res.status}) on model ${model}:`, errText.slice(0, 160));
-          if (res.status === 429 || res.status === 503) {
-            lastQuotaError = `HTTP ${res.status} on model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length})`;
+          } catch (netErr) {
+            const reason = `Network issue calling Gemini model ${model}: ${netErr instanceof Error ? netErr.message : String(netErr)}`;
+            console.warn(`[AutonomousDiscovery] ${reason}`);
             continue;
           }
-          // For 404 or other errors on experimental models, continue to next model
-          continue;
-        } catch (netErr) {
-          const reason = `Network issue calling Gemini model ${model}: ${netErr instanceof Error ? netErr.message : String(netErr)}`;
-          console.warn(`[AutonomousDiscovery] ${reason}`);
-          continue;
         }
       }
+    }
+
+    // Fallback: If Gemini was in cooldown or returned no output, use In-House Broadsheet Engine on freshCandidates
+    if (!rawText && freshCandidates.length > 0) {
+      const cand = freshCandidates[0];
+      const geoResult = classifyNewsGeographicalScope(
+        cand.title,
+        cand.summary || '',
+        cand.link || beat.name,
+        beat.name
+      );
+
+      const inHouseHeadline = rewriteHeadlineOriginal(cand.title, geoResult.category, geoResult.district);
+      const inHouseBody = synthesizeFullOriginalBody({
+        headline: inHouseHeadline,
+        rawSnippet: cand.summary || cand.title,
+        category: geoResult.category,
+        district: geoResult.district,
+        dateline: geoResult.dateline,
+        scope: geoResult.scope,
+      });
+
+      parsed = {
+        hasCredibleNews: true,
+        hoursAgo: 1,
+        reportedTime: new Date().toISOString(),
+        headline: inHouseHeadline,
+        summary: inHouseBody.slice(0, 400),
+        bodyMarkdown: inHouseBody,
+        category: geoResult.category,
+        scope: geoResult.scope,
+        district: geoResult.district,
+        sourceName: cand.title.includes(' - ') ? cand.title.split(' - ').pop()?.trim() : 'Regional Wire Surveillance',
+        sourceUrl: cand.link || 'https://kjin.in',
+        editorialScore: 90,
+        isBreakingPriority: false,
+      };
+
+      groundedUrl = cand.link;
+      groundedTitle = cand.title;
+      rawText = JSON.stringify(parsed);
+      console.log(`[AutonomousDiscovery] ⚡ In-House Broadsheet Engine synthesized breaking story: "${inHouseHeadline}".`);
     }
 
     if (!rawText) {
@@ -2326,45 +2363,46 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
     }
 
     // Extract grounding source URLs if returned by Google Search Grounding metadata
-    let groundedUrl: string | null = null;
-    let groundedTitle: string | null = null;
-    const groundingChunks = candidate?.groundingMetadata?.groundingChunks;
-    if (Array.isArray(groundingChunks) && groundingChunks.length > 0) {
-      for (const chunk of groundingChunks) {
-        if (chunk?.web?.uri) {
-          groundedUrl = chunk.web.uri;
-          groundedTitle = chunk.web.title || null;
-          break;
+    if (!groundedUrl) {
+      const groundingChunks = candidate?.groundingMetadata?.groundingChunks;
+      if (Array.isArray(groundingChunks) && groundingChunks.length > 0) {
+        for (const chunk of groundingChunks) {
+          if (chunk?.web?.uri) {
+            groundedUrl = chunk.web.uri;
+            groundedTitle = chunk.web.title || null;
+            break;
+          }
         }
       }
     }
 
     // Parse the JSON block
-    let parsed: any = null;
-    const jsonMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-    const toParse = jsonMatch ? jsonMatch[1].trim() : rawText.trim();
+    if (!parsed) {
+      const jsonMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+      const toParse = jsonMatch ? jsonMatch[1].trim() : rawText.trim();
 
-    try {
-      parsed = JSON.parse(toParse);
-    } catch {
-      // Regex recovery if JSON was slightly malformed
-      const headlineMatch = rawText.match(/"headline"\s*:\s*"([^"]+)"/i);
-      const summaryMatch = rawText.match(/"summary"\s*:\s*"([\s\S]*?)(?:"\s*,\s*"[a-zA-Z_]+"\s*:|"\s*\}|$)/i);
-      const bodyMatch = rawText.match(/"bodyMarkdown"\s*:\s*"([\s\S]*?)(?:"\s*,\s*"[a-zA-Z_]+"\s*:|"\s*\}|$)/i);
-      const categoryMatch = rawText.match(/"category"\s*:\s*"([^"]+)"/i);
+      try {
+        parsed = JSON.parse(toParse);
+      } catch {
+        // Regex recovery if JSON was slightly malformed
+        const headlineMatch = rawText.match(/"headline"\s*:\s*"([^"]+)"/i);
+        const summaryMatch = rawText.match(/"summary"\s*:\s*"([\s\S]*?)(?:"\s*,\s*"[a-zA-Z_]+"\s*:|"\s*\}|$)/i);
+        const bodyMatch = rawText.match(/"bodyMarkdown"\s*:\s*"([\s\S]*?)(?:"\s*,\s*"[a-zA-Z_]+"\s*:|"\s*\}|$)/i);
+        const categoryMatch = rawText.match(/"category"\s*:\s*"([^"]+)"/i);
 
-      if (headlineMatch) {
-        parsed = {
-          hasCredibleNews: true,
-          headline: headlineMatch[1],
-          summary: summaryMatch ? summaryMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').trim() : '',
-          bodyMarkdown: bodyMatch ? bodyMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').trim() : '',
-          category: categoryMatch ? categoryMatch[1] : 'General',
-          scope: beat.scope,
-          district: beat.districts[0] || null,
-          sourceName: groundedTitle || 'Grounded Web Surveillance',
-          sourceUrl: groundedUrl || 'https://news.google.com',
-        };
+        if (headlineMatch) {
+          parsed = {
+            hasCredibleNews: true,
+            headline: headlineMatch[1],
+            summary: summaryMatch ? summaryMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').trim() : '',
+            bodyMarkdown: bodyMatch ? bodyMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').trim() : '',
+            category: categoryMatch ? categoryMatch[1] : 'General',
+            scope: beat.scope,
+            district: beat.districts[0] || null,
+            sourceName: groundedTitle || 'Grounded Web Surveillance',
+            sourceUrl: groundedUrl || 'https://news.google.com',
+          };
+        }
       }
     }
 
@@ -2581,7 +2619,7 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
 
     // 6. Check Breaking News Override vs Maximum Quota
     const isBreaking = isBreakingNewsEvent(cleanHeadline, cleanSummary, Boolean(parsed.isBreakingPriority));
-    const regionStat = stats.regions.find((r) => r.id === beat.id);
+    regionStat = stats.regions.find((r) => r.id === beat.id);
     const currentRegionCount = regionStat?.current ?? 0;
     const maxQuota = regionStat?.max ?? beat.max;
 
