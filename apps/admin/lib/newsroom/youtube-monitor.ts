@@ -706,6 +706,41 @@ async function autoPublishEligibleDraft(
   }
 }
 
+export async function autoApprovePendingDrafts(service: SupabaseClient): Promise<number> {
+  let approvedCount = 0;
+  try {
+    const { data: pendingVideos } = await service
+      .from('youtube_videos')
+      .select('*, youtube_sources(channel_name)')
+      .eq('processing_status', 'draft_proposed')
+      .limit(50);
+
+    if (pendingVideos && pendingVideos.length > 0) {
+      for (const video of pendingVideos) {
+        const analysis = video.ai_analysis || {
+          headline: video.proposed_headline || video.title,
+          summary: video.proposed_summary || video.description,
+          category: video.proposed_category || 'National',
+        };
+        const channelName = video.youtube_sources?.channel_name || 'Broadcast Wire';
+        const publishedId = await autoPublishEligibleDraft(
+          service,
+          video.id,
+          { title: video.title, videoUrl: video.video_url, thumbnailUrl: video.thumbnail_url, description: video.description },
+          { channel_name: channelName },
+          analysis
+        );
+        if (publishedId) {
+          approvedCount++;
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[YouTubeMonitor] Error auto-approving pending drafts:', err);
+  }
+  return approvedCount;
+}
+
 /**
  * Executes the scheduled sync job: checks active channels, inserts new videos, runs Gemini analysis,
  * auto-publishes high-confidence dispatches, and maintains resilient job locks.
@@ -756,9 +791,19 @@ export async function runYouTubeHourlySync(
     }
   }
 
-  // Strict Policy: 100% Pending Approval. Auto-publish is permanently DISABLED.
-  // No broadcast draft is ever published live without explicit human review and approval.
-  const isAutoPublish = false;
+  let autoApproveEnabled = options?.autoPublish !== false;
+  try {
+    const { data: pilotSettings } = await service
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'newsroom_auto_pilot')
+      .maybeSingle();
+    if (pilotSettings?.value?.auto_approve_enabled === false) {
+      autoApproveEnabled = false;
+    }
+  } catch {
+    // fallback to default
+  }
 
   const syncResults = {
     channelsChecked: 0,
@@ -970,13 +1015,16 @@ export async function runYouTubeHourlySync(
       }
     }
 
-    // All proposed drafts remain in draft_proposed awaiting explicit human review and approval.
-    // Zero auto-publishing.
-    if (syncResults.newVideosFound > 0) {
+    if (autoApproveEnabled) {
+      const drained = await autoApprovePendingDrafts(service);
+      syncResults.articlesPublished += drained;
+    }
+
+    if (syncResults.newVideosFound > 0 || syncResults.articlesPublished > 0) {
       await recordScanLog(service, {
         status: 'generated',
         beat: 'YouTube Surveillance',
-        reason: `Discovered ${syncResults.newVideosFound} new broadcast(s) across ${syncResults.channelsChecked} channels (${syncResults.draftsProposed} drafts proposed).`,
+        reason: `Discovered ${syncResults.newVideosFound} new broadcast(s) across ${syncResults.channelsChecked} channels (${syncResults.draftsProposed} drafts proposed, ${syncResults.articlesPublished} auto-approved live).`,
       }).catch(() => null);
     } else if (syncResults.errors.length > 0) {
       await recordScanLog(service, {

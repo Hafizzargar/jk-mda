@@ -58,13 +58,15 @@ function ArticlesPageContent() {
   const initialStatus = searchParams?.get('status') || 'all';
   const initialTopic: TopicMode =
     initialCategory === 'Local' ? 'civic' : (searchParams?.get('topic') as TopicMode) || 'all';
-  const initialView = searchParams?.get('view') === 'ai' ? 'ai' : 'articles';
+  const initialView = (searchParams?.get('view') === 'ai' || searchParams?.get('view') === 'wire') ? 'ai' : 'articles';
   const [deskView, setDeskView] = useState<'articles' | 'ai'>(initialView);
 
   useEffect(() => {
     const v = searchParams?.get('view');
-    if (v === 'ai' || v === 'articles') {
-      setDeskView(v);
+    if (v === 'ai' || v === 'wire') {
+      setDeskView('ai');
+    } else if (v === 'articles') {
+      setDeskView('articles');
     }
   }, [searchParams]);
   

@@ -11,11 +11,12 @@ export async function GET(request: Request) {
   const authorization = await authenticateEmployeeRequest(request);
   if (!isEmployeeAuthorization(authorization)) return authorization;
 
-  const { items, active } = await getAllCelebrations(authorization.service);
+  const { items, active, master_enabled } = await getAllCelebrations(authorization.service);
 
   return Response.json({
     items,
     active,
+    master_enabled,
     celebrations: active, // Backwards-compatible
     can_manage: ALLOWED_ROLES.includes(authorization.profile.role_key),
   });
@@ -42,14 +43,19 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Invalid JSON payload.' }, { status: 400 });
   }
 
-  const { items: currentItems } = await getAllCelebrations(authorization.service);
+  const { items: currentItems, master_enabled: currentMaster } = await getAllCelebrations(authorization.service);
   let updatedItems: FestiveCelebrationItem[] = [...currentItems];
+  let nextMasterEnabled = typeof body.master_enabled === 'boolean' ? body.master_enabled : currentMaster;
   let auditAction = 'site_settings.festive_updated';
   let auditDetails: Record<string, unknown> = {};
 
   const action = typeof body.action === 'string' ? body.action : null;
 
-  if (action === 'create') {
+  if (action === 'toggle_master') {
+    nextMasterEnabled = typeof body.master_enabled === 'boolean' ? body.master_enabled : !currentMaster;
+    auditAction = 'site_settings.festive_master_toggled';
+    auditDetails = { master_enabled: nextMasterEnabled };
+  } else if (action === 'create') {
     const rawItem = (body.item || {}) as Partial<FestiveCelebrationItem>;
     const newItem = sanitizeCelebrationItem({
       ...rawItem,
@@ -136,7 +142,7 @@ export async function POST(request: Request) {
     .from('site_settings')
     .upsert({
       key: 'festive_celebration',
-      value: { items: updatedItems },
+      value: { master_enabled: nextMasterEnabled, items: updatedItems },
       description: 'Festive celebration overlay, firelight particle effects, and cultural greetings roster',
       updated_at: new Date().toISOString(),
       updated_by: authorization.user.id,
@@ -165,5 +171,6 @@ export async function POST(request: Request) {
     success: true,
     message: 'Celebrations schedule updated and auto-synced successfully.',
     items: updatedItems,
+    master_enabled: nextMasterEnabled,
   });
 }

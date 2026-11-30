@@ -94,9 +94,10 @@ export function getCelebrationStatus(
  */
 export function getActiveCelebration(
   items: FestiveCelebrationItem[],
+  masterEnabled: boolean = true,
   currentDate: Date = new Date()
 ): FestiveCelebrationItem | null {
-  if (!Array.isArray(items) || items.length === 0) return null;
+  if (!masterEnabled || !Array.isArray(items) || items.length === 0) return null;
 
   // 1. Force active overrides
   const forced = items.find((i) => i.enabled && i.force_active_now);
@@ -114,28 +115,42 @@ export function getActiveCelebration(
   return active || null;
 }
 
+export function normalizeCelebrationsData(raw: unknown): { master_enabled: boolean; items: FestiveCelebrationItem[] } {
+  if (!raw || typeof raw !== 'object') {
+    return { master_enabled: true, items: DEFAULT_CELEBRATION_ITEMS };
+  }
+
+  const data = raw as Record<string, unknown>;
+  const master_enabled = typeof data.master_enabled === 'boolean' ? data.master_enabled : true;
+
+  if (Array.isArray(data.items)) {
+    return {
+      master_enabled,
+      items: data.items.map((item, idx) => sanitizeCelebrationItem(item, `item-${idx}`)),
+    };
+  }
+
+  if (Array.isArray(raw)) {
+    return {
+      master_enabled: true,
+      items: raw.map((item, idx) => sanitizeCelebrationItem(item, `item-${idx}`)),
+    };
+  }
+
+  if (typeof data.occasion_name === 'string') {
+    const single = sanitizeCelebrationItem(data, 'diwali-legacy');
+    const filteredDefaults = DEFAULT_CELEBRATION_ITEMS.filter((d) => d.id !== single.id);
+    return { master_enabled, items: [single, ...filteredDefaults] };
+  }
+
+  return { master_enabled, items: DEFAULT_CELEBRATION_ITEMS };
+}
+
 /**
  * Normalizes any celebration JSON from site_settings into a clean array of FestiveCelebrationItem.
  */
 export function normalizeCelebrationItems(raw: unknown): FestiveCelebrationItem[] {
-  if (!raw || typeof raw !== 'object') return DEFAULT_CELEBRATION_ITEMS;
-
-  const data = raw as Record<string, unknown>;
-
-  // Case 1: Already has items array
-  if (Array.isArray(data.items) && data.items.length > 0) {
-    return data.items.map((item, idx) => sanitizeCelebrationItem(item, `item-${idx}`));
-  }
-
-  // Case 2: Legacy single celebration object (has occasion_name)
-  if (typeof data.occasion_name === 'string') {
-    const single = sanitizeCelebrationItem(data, 'diwali-legacy');
-    // Return the upgraded array preserving the single item plus defaults
-    const filteredDefaults = DEFAULT_CELEBRATION_ITEMS.filter((d) => d.id !== single.id);
-    return [single, ...filteredDefaults];
-  }
-
-  return DEFAULT_CELEBRATION_ITEMS;
+  return normalizeCelebrationsData(raw).items;
 }
 
 /**
@@ -162,7 +177,13 @@ export function sanitizeCelebrationItem(
   const start_date = item.start_date || '2026-11-14T00:00';
   const end_date = item.end_date || '2026-11-14T23:59';
   const enabled = typeof item.enabled === 'boolean' ? item.enabled : true;
-  const force_active_now = typeof item.force_active_now === 'boolean' ? item.force_active_now : false;
+  let force_active_now = typeof item.force_active_now === 'boolean' ? item.force_active_now : false;
+  if (force_active_now && end_date) {
+    const endMs = new Date(end_date).getTime();
+    if (!isNaN(endMs) && endMs < Date.now()) {
+      force_active_now = false;
+    }
+  }
   const duration_seconds = typeof item.duration_seconds === 'number' && item.duration_seconds >= 3 && item.duration_seconds <= 30
     ? item.duration_seconds
     : 8;
@@ -195,7 +216,7 @@ export function sanitizeCelebrationItem(
  */
 export async function getAllCelebrations(
   supabase: SupabaseClient
-): Promise<{ items: FestiveCelebrationItem[]; active: FestiveCelebrationItem | null }> {
+): Promise<{ items: FestiveCelebrationItem[]; active: FestiveCelebrationItem | null; master_enabled: boolean }> {
   try {
     const { data, error } = await supabase
       .from('site_settings')
@@ -205,15 +226,15 @@ export async function getAllCelebrations(
 
     if (error || !data || !data.value) {
       const items = DEFAULT_CELEBRATION_ITEMS;
-      return { items, active: getActiveCelebration(items) };
+      return { items, active: getActiveCelebration(items, true), master_enabled: true };
     }
 
-    const items = normalizeCelebrationItems(data.value);
-    const active = getActiveCelebration(items);
-    return { items, active };
+    const { master_enabled, items } = normalizeCelebrationsData(data.value);
+    const active = getActiveCelebration(items, master_enabled);
+    return { items, active, master_enabled };
   } catch (err) {
     console.error('Failed to get celebrations:', err);
-    return { items: DEFAULT_CELEBRATION_ITEMS, active: getActiveCelebration(DEFAULT_CELEBRATION_ITEMS) };
+    return { items: DEFAULT_CELEBRATION_ITEMS, active: getActiveCelebration(DEFAULT_CELEBRATION_ITEMS, true), master_enabled: true };
   }
 }
 

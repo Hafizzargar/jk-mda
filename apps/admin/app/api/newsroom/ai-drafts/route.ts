@@ -1110,7 +1110,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const immediate = body.immediate === true;
       let scheduledCount = 0;
       let publishedCount = 0;
-      const scheduledTime = new Date(Date.now() + 3 * 60 * 1000);
+      const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
       const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
 
       for (const d of pendingDrafts) {
@@ -1898,14 +1898,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       return Response.json({ success: true, message: `Successfully deleted ${safeIds.length} AI draft(s).` });
     }
 
-    // Action: Schedule single draft with 3-minute delayed auto-publish & email alert
+    // Action: Schedule single draft with 5-minute delayed auto-publish & email alert
     if (action === 'schedule_auto_approve') {
-      const scheduledTime = new Date(Date.now() + 3 * 60 * 1000);
+      const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
       const updatedClaims = {
         ...(typeof draft.claims === 'object' && !Array.isArray(draft.claims) ? draft.claims : {}),
         auto_approved: true,
         scheduled_live_at: scheduledTime.toISOString(),
-        delay_minutes: 3,
+        delay_minutes: 5,
         original_claims: Array.isArray(draft.claims) ? draft.claims : [],
       };
 
@@ -1926,13 +1926,13 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         sourceName: draft.source_name || 'Wire Dispatch',
         sourceUrl: draft.source_url,
         scheduledLiveAt: scheduledTime,
-        delayMinutes: 3,
+        delayMinutes: 5,
         dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
       }).catch((mailErr) => console.warn('[ScheduleAutoApprove] Email alert error:', mailErr));
 
       return Response.json({
         success: true,
-        message: '⚡ Auto-approved! Story will display on the website in 3 minutes (email alert dispatched to hafezzargar987@gmail.com).',
+        message: '⚡ Auto-approved! Story will display on the website in 5 minutes (email alert dispatched to hafezzargar987@gmail.com).',
         scheduled_live_at: scheduledTime.toISOString(),
       });
     }

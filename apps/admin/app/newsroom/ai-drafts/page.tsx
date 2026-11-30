@@ -9,6 +9,7 @@ import { toast } from '@/components/Toast';
 import { CATEGORY_OPTIONS, DISTRICT_GROUPS } from '@/lib/taxonomy-options';
 import { MachineInspectorModal } from '@/components/newsroom/MachineInspectorModal';
 import { InstantNewsModal } from '@/components/newsroom/InstantNewsModal';
+import { YouTubeMonitorWorkspace } from '@/components/newsroom/YouTubeMonitorWorkspace';
 
 interface AIDraft {
   id: string;
@@ -93,8 +94,8 @@ export default function AIDraftsApprovalPage() {
   const [migrationSql, setMigrationSql] = useState('');
   const [copiedSql, setCopiedSql] = useState(false);
 
-  // Filters & Search (Work-Order Tabs: Pending -> Approving in 5m -> Ready -> Approved -> Rejected)
-  const [activeTab, setActiveTab] = useState<'pending' | 'auto_approving' | 'ready' | 'approved' | 'rejected'>('pending');
+  // Filters & Search (Work-Order Tabs: Pending -> Approving in 5m -> Ready -> Approved -> Rejected -> Wire & Sources)
+  const [activeTab, setActiveTab] = useState<'pending' | 'auto_approving' | 'ready' | 'approved' | 'rejected' | 'wire'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -259,6 +260,7 @@ export default function AIDraftsApprovalPage() {
   }, [activeTab, searchQuery]);
 
   useEffect(() => {
+    if (activeTab === 'wire') return;
     loadDrafts(false);
   }, [activeTab, page, pageSize]);
 
@@ -1013,7 +1015,7 @@ export default function AIDraftsApprovalPage() {
     }
 
     const ok = window.confirm(
-      `⚡ Auto-Approve all ${counts.pending} pending stories?\n\nThey will be scheduled to display live on the website in 3 minutes with a live countdown timer.\nImmediate email notifications will be sent to hafezzargar987@gmail.com.`
+      `⚡ Auto-Approve all ${counts.pending} pending stories?\n\nThey will be scheduled to display live on the website in 5 minutes with a live countdown timer.\nImmediate email notifications will be sent to hafezzargar987@gmail.com.`
     );
     if (!ok) return;
 
@@ -1035,7 +1037,7 @@ export default function AIDraftsApprovalPage() {
       if (!res.ok) {
         toast.error(json.error || 'Failed to auto-approve stories.');
       } else {
-        toast.success(json.message || `⚡ Auto-approved ${json.count} stories! They will go live in 3 minutes.`);
+        toast.success(json.message || `⚡ Auto-approved ${json.count} stories! They will go live in 5 minutes.`);
         await loadDrafts();
       }
     } catch (err) {
@@ -1401,7 +1403,7 @@ export default function AIDraftsApprovalPage() {
       )}
 
       {/* 2. Tabs in Autonomous Work Order */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         {/* Tab 1: Pending AI drafts */}
         <button
           type="button"
@@ -1418,7 +1420,7 @@ export default function AIDraftsApprovalPage() {
           </span>
         </button>
 
-        {/* Tab 2: Auto-approving (3m countdown) */}
+        {/* Tab 2: Auto-approving (5m countdown) */}
         <button
           type="button"
           onClick={() => setActiveTab('auto_approving')}
@@ -1430,7 +1432,7 @@ export default function AIDraftsApprovalPage() {
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-amber-500 shrink-0">⏱️</span>
-            <span className="text-xs sm:text-sm font-semibold truncate">Auto-approving (3m)</span>
+            <span className="text-xs sm:text-sm font-semibold truncate">Auto-approving (5m)</span>
           </div>
           <span className={`rounded-lg px-2 py-0.5 font-mono text-xs font-bold border shrink-0 ${
             (counts.auto_approving || 0) > 0
@@ -1472,40 +1474,66 @@ export default function AIDraftsApprovalPage() {
             {counts.rejected}
           </span>
         </button>
+
+        {/* Tab 5: Wire & Sources (Radar) */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('wire')}
+          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
+            activeTab === 'wire'
+              ? 'bg-white dark:bg-slate-800 border-cyan-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-cyan-500/50'
+              : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-cyan-500 shrink-0">📡</span>
+            <span className="text-xs sm:text-sm font-semibold truncate">Wire &amp; Sources</span>
+          </div>
+          <span className="rounded-lg bg-cyan-50 dark:bg-cyan-950/80 text-cyan-700 dark:text-cyan-300 px-2 py-0.5 font-mono text-xs font-bold border border-cyan-200 dark:border-cyan-800 shrink-0">
+            Radar
+          </span>
+        </button>
       </div>
 
       {/* 3. Subtext below tabs & Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
         <p className="italic">
           {activeTab === 'pending' && 'Incoming source dispatches awaiting AI Check → AI Magic Rewrite (0% Copy) → Auto-Publish.'}
-          {activeTab === 'auto_approving' && 'Stories checked & rewritten by AI, scheduled to publish live in 3 minutes.'}
+          {activeTab === 'auto_approving' && 'Stories checked & rewritten by AI, scheduled to publish live in 5 minutes.'}
           {activeTab === 'approved' && 'AI History: Stories checked, rewritten (0% copy), and published live by AI.'}
           {activeTab === 'rejected' && 'Dismissed or skipped stories.'}
+          {activeTab === 'wire' && 'Live Autonomous Radar, video feeds, RSS wire channels, & scanning controls.'}
         </p>
 
-        <div className="relative w-full sm:w-72">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search headline, source, city..."
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 pl-8 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none shadow-2xs"
-          />
-          <span className="absolute left-2.5 top-2 text-slate-400 dark:text-slate-500">🔍</span>
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-            >
-              ✕
-            </button>
-          )}
-        </div>
+        {activeTab !== 'wire' && (
+          <div className="relative w-full sm:w-72">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search headline, source, city..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 pl-8 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none shadow-2xs"
+            />
+            <span className="absolute left-2.5 top-2 text-slate-400 dark:text-slate-500">🔍</span>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* 4. Story Cards List */}
-      {loading ? (
+      {/* 4. Story Cards List or Wire & Sources Workspace */}
+      {activeTab === 'wire' ? (
+        <div className="pt-2">
+          <YouTubeMonitorWorkspace hideHeaderSwitcher={true} />
+        </div>
+      ) : loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-32 rounded-2xl bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 animate-pulse" />
@@ -1515,13 +1543,13 @@ export default function AIDraftsApprovalPage() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-12 text-center text-slate-500 dark:text-slate-400 space-y-2">
           <p className="text-2xl">📭</p>
           <p className="text-sm font-semibold text-slate-300">
-            No stories in {activeTab === 'pending' ? 'Pending AI Queue' : activeTab === 'auto_approving' ? 'Auto-approving queue (3m)' : activeTab === 'approved' ? 'AI History' : 'Rejected'}
+            No stories in {activeTab === 'pending' ? 'Pending AI Queue' : activeTab === 'auto_approving' ? 'Auto-approving queue (5m)' : activeTab === 'approved' ? 'AI History' : 'Rejected'}
           </p>
           <p className="text-xs text-slate-500">
             {activeTab === 'pending'
               ? 'New wire stories will arrive automatically or click ••• More to scan wires.'
               : activeTab === 'auto_approving'
-              ? 'When stories are scheduled for automatic approval, they count down here for 3 minutes before going live.'
+              ? 'When stories are scheduled for automatic approval, they count down here for 5 minutes before going live.'
               : 'AI-processed stories will appear here.'}
           </p>
         </div>

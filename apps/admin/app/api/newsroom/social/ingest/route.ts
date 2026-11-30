@@ -232,7 +232,7 @@ Output strictly valid JSON with keys:
             district: parsed.district ? String(parsed.district).toLowerCase() : null,
             status: 'draft',
             author_id: auth.profile.id,
-            author_display_name: auth.profile.display_name || 'KJCPL Ground Bureau',
+            author_display_name: (auth.profile as any)?.display_name || 'KJCPL Ground Bureau',
             source_name: source_name || `${detectedPlatform.toUpperCase()} Monitor`,
             source_url: url || null,
           })
@@ -259,6 +259,13 @@ Output strictly valid JSON with keys:
         }
       } else {
         // AUTO-APPROVE OFF: Insert into ai_drafts queue for manual editorial review
+        const aiEvaluation = {
+          passed: isEligible,
+          decision: isEligible ? 'auto_approved' : 'manual_review_required',
+          reasons: parsed.rejection_reason ? [parsed.rejection_reason] : [],
+        };
+        const sourceUrlToSave = url || null;
+
         const claimsPayload = {
           auto_approved: false,
           manual_review_required: true,

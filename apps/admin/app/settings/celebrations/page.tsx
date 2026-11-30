@@ -71,6 +71,10 @@ export default function FestiveCelebrationsDesk() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | CelebrationStatus>('all');
 
+  // Master Festive Toggle State
+  const [masterEnabled, setMasterEnabled] = useState(true);
+  const [isSavingMasterToggle, setIsSavingMasterToggle] = useState(false);
+
   // Active item in simulator
   const [simulatedItem, setSimulatedItem] = useState<FestiveCelebrationItem | null>(null);
 
@@ -125,9 +129,12 @@ export default function FestiveCelebrationsDesk() {
 
       if (res.ok) {
         const json = await res.json();
+        if (typeof json.master_enabled === 'boolean') {
+          setMasterEnabled(json.master_enabled);
+        }
         if (Array.isArray(json.items)) {
           setItems(json.items);
-          const active = getActiveCelebration(json.items);
+          const active = getActiveCelebration(json.items, json.master_enabled !== false);
           setSimulatedItem(active || json.items[0] || null);
         }
         if (typeof json.can_manage === 'boolean') {
@@ -328,6 +335,43 @@ export default function FestiveCelebrationsDesk() {
     );
   };
 
+  const handleToggleMaster = async () => {
+    try {
+      setIsSavingMasterToggle(true);
+      const nextState = !masterEnabled;
+      setMasterEnabled(nextState);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/settings/celebrations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'toggle_master', master_enabled: nextState }),
+      });
+
+      const json = await res.json();
+      if (res.ok) {
+        setSuccessMsg(nextState ? '🎆 Festive celebrations ENABLED globally on website!' : '🛑 Festive celebrations PAUSED / DISABLED across the site.');
+        setSyncStatus('synced');
+        setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        if (Array.isArray(json.items)) {
+          setItems(json.items);
+        }
+      } else {
+        setMasterEnabled(!nextState);
+        setErrorMsg(json.error || 'Failed to update master toggle.');
+      }
+    } catch {
+      setMasterEnabled((prev) => !prev);
+      setErrorMsg('Network error while toggling festive mode.');
+    } finally {
+      setIsSavingMasterToggle(false);
+    }
+  };
+
   // Quick Action: Test Fire Now (force_active_now)
   const handleTestNow = (targetItem: FestiveCelebrationItem) => {
     setSimulatedItem(targetItem);
@@ -469,6 +513,22 @@ export default function FestiveCelebrationsDesk() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              {/* Master Festive Toggle Switch */}
+              <button
+                type="button"
+                onClick={handleToggleMaster}
+                disabled={isSavingMasterToggle}
+                className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 border transition-all cursor-pointer shadow-md disabled:opacity-50 ${
+                  masterEnabled
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/30'
+                    : 'bg-rose-500/20 text-rose-300 border-rose-500/50 hover:bg-rose-500/30'
+                }`}
+                title={masterEnabled ? 'Click to turn off festive celebrations on live site' : 'Click to enable festive celebrations on live site'}
+              >
+                <span className={`w-2.5 h-2.5 rounded-full ${masterEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
+                <span>{masterEnabled ? '🎆 Festive Mode: ENABLED' : '🛑 Festive Mode: DISABLED'}</span>
+              </button>
+
               {/* Auto Sync Indicator */}
               <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-mono">
                 {syncStatus === 'saving' ? (

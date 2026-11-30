@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       // safe fallback
     }
 
-    const result = await runYouTubeHourlySync(serviceClient, { force, autoPublish: false });
+    const result = await runYouTubeHourlySync(serviceClient, { force });
     return Response.json(result);
   } catch (err) {
     console.error('Error during YouTube sync route:', err);
