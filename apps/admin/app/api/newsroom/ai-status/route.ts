@@ -36,7 +36,7 @@ export async function GET(request: Request) {
         .eq('status', 'ready'),
       service
         .from('ai_drafts')
-        .select('id, source_title, status, district, created_at')
+        .select('id, source_title, status, district, created_at, claims')
         .in('status', ['ready', 'pending'])
         .order('status', { ascending: false })
         .order('created_at', { ascending: false })
@@ -89,6 +89,7 @@ export async function GET(request: Request) {
             title: currentItem.source_title,
             status: currentItem.status,
             district: currentItem.district,
+            autoApproved: Boolean(currentItem.claims?.auto_approved),
           }
         : null,
       nextNews: nextUpItem

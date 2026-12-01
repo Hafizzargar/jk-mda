@@ -1,4 +1,10 @@
 import nodemailer, { type Transporter } from 'nodemailer';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  claimStoryUpdateEmail,
+  createStoryUpdateEmailDedupKey,
+  releaseStoryUpdateEmailClaim,
+} from './story-update-email-dedup';
 
 export interface NewsApprovalAlertParams {
   headline: string;
@@ -10,6 +16,7 @@ export interface NewsApprovalAlertParams {
   platform?: string;
   sourceName: string;
   sourceUrl?: string | null;
+  articleId?: string;
   dashboardUrl?: string;
   storyUpdate?: boolean;
   articleStatus?: string;
@@ -77,9 +84,30 @@ function getEmailTransporter(): Transporter | null {
  * Sends a real-time editorial verification alert email to the editor
  * when a new AI news draft is generated and ready for review in the dashboard.
  */
-export async function sendNewsApprovalAlert(params: NewsApprovalAlertParams): Promise<boolean> {
+export async function sendNewsApprovalAlert(
+  params: NewsApprovalAlertParams,
+  options: { service?: SupabaseClient } = {},
+): Promise<boolean> {
   const transporter = getEmailTransporter();
   if (!transporter) return false;
+
+  const isStoryUpdate = params.storyUpdate === true;
+  const dedupeKey = isStoryUpdate
+    ? createStoryUpdateEmailDedupKey(params.headline, params.articleId)
+    : null;
+
+  if (dedupeKey) {
+    if (!options.service) {
+      console.error('[EmailNotifier] Story-update email skipped because no database client was provided for deduplication.');
+      return false;
+    }
+
+    const claimed = await claimStoryUpdateEmail(options.service, dedupeKey);
+    if (!claimed) {
+      console.info(`[EmailNotifier] Suppressed repeated story-update alert for "${params.headline}".`);
+      return false;
+    }
+  }
 
   const editorEmail =
     process.env.NEWSROOM_EDITOR_EMAIL?.trim() ||
@@ -91,20 +119,21 @@ export async function sendNewsApprovalAlert(params: NewsApprovalAlertParams): Pr
   if (!sender || !sender.includes('@')) {
     sender = `"KJCPL Editorial Intelligence" <${process.env.SMTP_USER || 'hafezzargar987@gmail.com'}>`;
   }
-  const actionUrl = resolveSafeAdminDashboardUrl(params.dashboardUrl, '/newsroom/youtube');
+  const actionUrl = params.articleId
+    ? resolveSafeAdminDashboardUrl(undefined, `/articles/${encodeURIComponent(params.articleId)}`)
+    : resolveSafeAdminDashboardUrl(params.dashboardUrl, '/newsroom/youtube');
   const now = new Date();
   const timeIST = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
   const divisionBadge = params.division || 'Jammu & Kashmir';
   const scopeBadge = params.scope || 'State';
   const platformName = params.platform || 'Broadcast Surveillance';
-  const isStoryUpdate = params.storyUpdate === true;
   const storyStatus = params.articleStatus || 'review';
   const editorialMessage = isStoryUpdate
     ? `An existing ${escapeHtml(storyStatus)} story was updated from <strong>${escapeHtml(platformName)}</strong>. Its URL and publication status were preserved.`
     : `A new investigative news story was synthesized from <strong>${escapeHtml(platformName)}</strong> facts and rewritten from scratch into English (zero copyright). It is awaiting your verification before public broadcast:`;
   const dashboardAction = isStoryUpdate
-    ? 'Open Dashboard to Review Story Update →'
+    ? 'Open Updated Article →'
     : 'Open Dashboard to Verify &amp; Publish →';
 
   const htmlContent = `
@@ -206,9 +235,17 @@ export async function sendNewsApprovalAlert(params: NewsApprovalAlertParams): Pr
       html: htmlContent,
     });
 
-    console.log(`[EmailNotifier] Alert sent to ${editorEmail} (MessageId: ${info.messageId})`);
+    console.log(`[EmailNotifier] Editorial alert sent (MessageId: ${info.messageId})`);
     return true;
   } catch (err: any) {
+    if (dedupeKey && options.service) {
+      try {
+        await releaseStoryUpdateEmailClaim(options.service, dedupeKey);
+      } catch (releaseError) {
+        console.error('[EmailNotifier] Failed to release story-update email cooldown after delivery failure:', releaseError);
+      }
+    }
+
     if (err?.code === 'EAUTH' || err?.responseCode === 535) {
       cachedTransporter = null; // Invalidate cache so fresh credentials take effect
       console.error(
@@ -224,17 +261,46 @@ export async function sendNewsApprovalAlert(params: NewsApprovalAlertParams): Pr
 /**
  * Sends a real-time auto-approval notification email to the editor/owner
  * when an article is automatically approved by the autonomous engine.
- * Notifies the owner that the news will be publicly displayed after the 5-minute buffer.
+ * Gives the editor a chance to inspect or cancel the story before it goes live.
  */
-export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams): Promise<boolean> {
+export async function sendAutoApprovedEmailAlert(
+  params: AutoApprovedAlertParams,
+  options: { service?: SupabaseClient } = {}
+): Promise<boolean> {
   const transporter = getEmailTransporter();
   if (!transporter) return false;
 
-  const editorEmail =
-    process.env.NEWSROOM_EDITOR_EMAIL?.trim() ||
-    process.env.TEST_EMAIL_RECIPIENT?.trim() ||
-    process.env.SMTP_USER?.trim() ||
-    'hafezzargar987@gmail.com';
+  let editorEmail = '';
+  if (options.service) {
+    const { data: administrators, error } = await options.service
+      .from('profiles')
+      .select('email, role_key, role')
+      .eq('status', 'active')
+      .in('role_key', ['owner', 'superadmin']);
+    if (error) {
+      console.error('[EmailNotifier] Could not resolve owner/superadmin email:', error.message);
+      return false;
+    }
+
+    const recipients = (administrators || [])
+      .filter((profile) => typeof profile.email === 'string' && profile.email.includes('@'))
+      .sort((left, right) => {
+        const leftRole = left.role_key || left.role;
+        const rightRole = right.role_key || right.role;
+        return (leftRole === 'owner' ? 0 : 1) - (rightRole === 'owner' ? 0 : 1);
+      });
+    editorEmail = recipients[0]?.email?.trim() || '';
+    if (!editorEmail) {
+      console.error('[EmailNotifier] No active owner or superadmin email is configured.');
+      return false;
+    }
+  } else {
+    editorEmail =
+      process.env.NEWSROOM_EDITOR_EMAIL?.trim() ||
+      process.env.TEST_EMAIL_RECIPIENT?.trim() ||
+      process.env.SMTP_USER?.trim() ||
+      'hafezzargar987@gmail.com';
+  }
 
   let sender = process.env.SMTP_FROM?.trim();
   if (!sender || !sender.includes('@')) {
@@ -287,7 +353,7 @@ export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams
 <body>
   <div class="container">
     <div class="header">
-      <span class="badge">⚡ Auto-Approved • Live in ${delayMinutes} Minutes</span>
+      <span class="badge">⚡ Auto-Publish Scheduled • ${delayMinutes}-Minute Review Window</span>
       <div style="font-size: 12px; font-family: monospace; color: #94a3b8;">KJCPL AUTONOMOUS INTELLIGENCE RADAR</div>
       <h1 class="title-h1">${escapeHtml(params.headline)}</h1>
     </div>
@@ -299,9 +365,9 @@ export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams
           <span>SCHEDULED LIVE BROADCAST: ${scheduledTimeIST} IST</span>
         </div>
         <div class="countdown-desc">
-          This story was <strong>automatically approved</strong> under Autonomous Auto-Publish Mode.
-          It will be publicly displayed on the website after a <strong>${delayMinutes}-minute safety buffer</strong> (at ${scheduledTimeIST}).
-          No manual approval action is needed for it to go live.
+          Auto-publish is enabled for this story. It is scheduled to appear on the website after a
+          <strong>${delayMinutes}-minute review window</strong> (at ${scheduledTimeIST}).
+          You can inspect and cancel it from the newsroom dashboard before the countdown ends.
         </div>
       </div>
 
@@ -318,7 +384,7 @@ export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams
       <table class="details-table">
         <tr>
           <td>Approval Mode</td>
-          <td class="val" style="color: #34d399;">Automatic (0 Manual Approval Needed)</td>
+          <td class="val" style="color: #34d399;">Automatic, with a ${delayMinutes}-minute cancellation window</td>
         </tr>
         <tr>
           <td>Display Countdown</td>
@@ -344,12 +410,12 @@ export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams
 
       <div class="cta-wrap">
         <a href="${actionUrl}" class="cta-button" target="_blank">
-          Open Radar Dashboard (Inspect / Cancel) →
+          Review / Cancel Pending Publication →
         </a>
       </div>
 
       <p style="text-align: center; font-size: 11px; color: #64748b; margin-top: 12px;">
-        To cancel publication or publish immediately before the ${delayMinutes} minutes elapse, open your newsroom dashboard.
+        Cancel the scheduled publication from the Auto-approving queue before the countdown ends.
       </p>
     </div>
 
@@ -366,12 +432,12 @@ export async function sendAutoApprovedEmailAlert(params: AutoApprovedAlertParams
     const info = await transporter.sendMail({
       from: sender,
       to: editorEmail,
-      subject: `⚡ [Auto-Approved • Goes Live in ${delayMinutes} Mins] ${params.headline}`,
-      text: `KJCPL Autonomous Newsroom — Auto-Approval Notification\n\nHeadline: ${params.headline}\nScope: ${params.scope} | Beat: ${params.category} | Region: ${divisionBadge}${districtBadge}\n\nSummary: ${params.summary}\n\nStatus: Auto-Approved without manual intervention.\nDisplay Schedule: Goes live publicly on the website in ${delayMinutes} minutes (at ${scheduledTimeIST} IST).\n\nInspect or cancel in your dashboard:\n${actionUrl}\n\nDiscovered: ${timeIST} IST`,
+      subject: `⚡ [Review: Auto-publish in ${delayMinutes} Mins] ${params.headline}`,
+      text: `KJCPL Newsroom — Auto-Publish Review\n\nHeadline: ${params.headline}\nScope: ${params.scope} | Beat: ${params.category} | Region: ${divisionBadge}${districtBadge}\n\nSummary: ${params.summary}\n\nAuto-publish is scheduled in ${delayMinutes} minutes (at ${scheduledTimeIST} IST). You can cancel it before it goes live.\n\nReview or cancel in the Auto-approving queue:\n${actionUrl}\n\nScheduled: ${timeIST} IST`,
       html: htmlContent,
     });
 
-    console.log(`[EmailNotifier] Auto-approval alert sent to ${editorEmail} (MessageId: ${info.messageId})`);
+    console.log(`[EmailNotifier] Auto-approval alert sent (MessageId: ${info.messageId})`);
     return true;
   } catch (err: any) {
     if (err?.code === 'EAUTH' || err?.responseCode === 535) {
@@ -515,7 +581,7 @@ export async function sendBatchAutoApprovedDigestEmail(params: BatchAutoApproved
       html: htmlContent,
     });
 
-    console.log(`[EmailNotifier] Batch digest alert (${count} stories) sent to ${editorEmail} (MessageId: ${info.messageId})`);
+    console.log(`[EmailNotifier] Batch digest alert for ${count} stories sent (MessageId: ${info.messageId})`);
     return true;
   } catch (err: any) {
     console.error('[EmailNotifier] Failed to send batch digest alert email:', err);

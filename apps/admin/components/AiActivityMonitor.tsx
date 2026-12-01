@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
@@ -17,7 +17,7 @@ interface AiStatusPayload {
     pending: number;
     ready: number;
   };
-  currentNews: { id: string; title: string; status: string; district: string | null } | null;
+  currentNews: { id: string; title: string; status: string; district: string | null; autoApproved: boolean } | null;
   nextNews: { id: string; title: string; status: string; district: string | null } | null;
   lastCompleted: { id: string; title: string; by: string | null } | null;
 }
@@ -28,7 +28,7 @@ export function AiActivityMonitor() {
   const [refreshing, setRefreshing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  async function fetchStatus(manual = false) {
+  const fetchStatus = useCallback(async (manual = false) => {
     try {
       if (manual) setRefreshing(true);
       const { data: sessionData } = await supabase.auth.getSession();
@@ -46,17 +46,24 @@ export function AiActivityMonitor() {
     } finally {
       if (manual) setRefreshing(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    fetchStatus();
+    void fetchStatus();
+    const handleApprovalChange = () => {
+      void fetchStatus();
+    };
+    window.addEventListener('newsroom:auto-approval-changed', handleApprovalChange);
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        fetchStatus();
+        void fetchStatus();
       }
     }, 45_000);
-    return () => clearInterval(timer);
-  }, []);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('newsroom:auto-approval-changed', handleApprovalChange);
+    };
+  }, [fetchStatus]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -218,11 +225,13 @@ export function AiActivityMonitor() {
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
             <Link
-              href="/articles?view=ai"
+              href={status.currentNews
+                ? `/newsroom/ai-drafts?tab=${status.currentNews.autoApproved ? 'auto_approving' : 'pending'}&q=${encodeURIComponent(status.currentNews.title)}`
+                : '/newsroom/ai-drafts?tab=pending'}
               onClick={() => setOpen(false)}
               className="rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-3 py-1.5 text-[11px] transition"
             >
-              Open AI Drafts →
+              Open Rewrite News →
             </Link>
           </div>
         </div>

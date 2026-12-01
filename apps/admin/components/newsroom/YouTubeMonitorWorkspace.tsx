@@ -185,7 +185,7 @@ const DEFAULT_BEAT_QUOTAS: Record<string, BeatDefinition> = {
 
 export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHeaderSwitcher?: boolean }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'radar' | 'drafts' | 'channels' | 'approved' | 'pending_review'>('radar');
+  const [activeTab, setActiveTab] = useState<'radar' | 'drafts' | 'channels'>('radar');
   const [draftSubFilter, setDraftSubFilter] = useState<'pending' | 'fresh' | 'approved' | 'all'>('pending');
   const [channels, setChannels] = useState<YouTubeSource[]>([]);
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
@@ -393,6 +393,7 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
   const [countdown, setCountdown] = useState<number>(180);
   const isSyncingRef = useRef(false);
   const isDiscoveringRef = useRef(false);
+  const isRefreshingNewsLatestRef = useRef(false);
   const discoveryAbortControllerRef = useRef<AbortController | null>(null);
   const nextScanTimestampRef = useRef<number>(0);
 
@@ -574,18 +575,18 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
       const tabParam = urlParams.get('tab');
-      if (tabParam === 'drafts' || tabParam === 'channels' || tabParam === 'radar' || tabParam === 'approved' || tabParam === 'pending_review') {
-        setActiveTab(tabParam as any);
+      if (tabParam === 'drafts' || tabParam === 'channels' || tabParam === 'radar') {
+        setActiveTab(tabParam);
       } else {
         const savedTab = localStorage.getItem('kjin_newsroom_active_tab');
-        if (savedTab === 'drafts' || savedTab === 'channels' || savedTab === 'radar' || savedTab === 'approved' || savedTab === 'pending_review') {
-          setActiveTab(savedTab as any);
+        if (savedTab === 'drafts' || savedTab === 'channels' || savedTab === 'radar') {
+          setActiveTab(savedTab);
         }
       }
     }
   }, []);
 
-  const handleTabChange = (tab: 'radar' | 'drafts' | 'channels' | 'approved' | 'pending_review') => {
+  const handleTabChange = (tab: 'radar' | 'drafts' | 'channels') => {
     setActiveTab(tab);
     setCurrentPage(1);
     if (typeof window !== 'undefined') {
@@ -620,11 +621,8 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
 
       if (autoPilot) {
         if (!nextScanTimestampRef.current || nextScanTimestampRef.current <= current) {
-          if (!isDiscoveringRef.current) {
-            handleDiscoverNow(true);
-          }
-          if (!isSyncingRef.current) {
-            handleSyncNow(true);
+          if (!isRefreshingNewsLatestRef.current) {
+            void handleRefreshNewsLatest(true);
           }
           const nextTarget = current + autoPilotIntervalMinutes * 60 * 1000;
           nextScanTimestampRef.current = nextTarget;
@@ -683,12 +681,9 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
         }),
       });
       setFeedback({
-        text: `Autonomous Radar schedule updated: Running discovery & sync every ${newInterval >= 60 ? `${newInterval / 60} hour(s)` : `${newInterval} minute(s)`} (${newEnabled ? 'Active' : 'Paused'}).`,
+        text: `RSS-only refresh schedule updated: every ${newInterval >= 60 ? `${newInterval / 60} hour(s)` : `${newInterval} minute(s)`} (${newEnabled ? 'Active' : 'Paused'}).`,
         type: 'success',
       });
-      if (newEnabled) {
-        handleDiscoverNow(true);
-      }
     } catch (err) {
       console.error('Failed to save auto-pilot settings:', err);
     }
@@ -722,14 +717,12 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
 
   async function handleUpdateFreshnessHours(newHours: number) {
     const clamped = Math.max(0.08, Math.min(72, Number(newHours) || 6));
-    setFreshnessHours(clamped);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('kjin_freshness_hours', String(clamped));
-    }
     try {
       const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) return;
-      await fetch('/api/newsroom/youtube/settings', {
+      if (!sessionData.session) {
+        throw new Error('Your session expired. Sign in again to change the freshness window.');
+      }
+      const response = await fetch('/api/newsroom/youtube/settings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -739,14 +732,23 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
           freshness_hours: clamped,
         }),
       });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to save the freshness window.');
+      }
+      setFreshnessHours(clamped);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('kjin_freshness_hours', String(clamped));
+      }
       const badge = formatFreshnessBadgeText(clamped);
       const label = clamped < 1 ? `${Math.round(clamped * 60)} minute(s)` : `${clamped} hour(s)`;
-      setFeedback({
-        text: `Freshness Window updated to ${badge}. News older than ${label} will be strictly rejected.`,
-        type: 'success',
-      });
+      setFeedback({ text: `Freshness window saved: news older than ${label} will be rejected across Radar, RSS, and YouTube.`, type: 'success' });
     } catch (err) {
       console.error('Failed to update freshness window:', err);
+      setFeedback({
+        text: err instanceof Error ? err.message : 'Failed to save freshness window.',
+        type: 'error',
+      });
     }
   }
 
@@ -1253,6 +1255,43 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
       setFeedback({ text: 'Failed to load YouTube monitor data.', type: 'error' });
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleRefreshNewsLatest(silent = false) {
+    if (isRefreshingNewsLatestRef.current) return;
+    isRefreshingNewsLatestRef.current = true;
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        throw new Error('Session expired. Please log in again.');
+      }
+
+      const response = await fetch('/api/newsroom/raw-feeds?refresh=1', {
+        headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'News Latest feed refresh failed.');
+      }
+
+      if (!silent) {
+        setFeedback({
+          text: `News Latest refreshed with ${Array.isArray(data.items) ? data.items.length : 0} RSS stories. No Gemini rewrite or approval was run.`,
+          type: 'success',
+        });
+      }
+      if (Array.isArray(data.errors) && data.errors.length > 0) {
+        console.warn('Some News Latest RSS feeds could not be refreshed:', data.errors);
+      }
+    } catch (error) {
+      console.error('[NewsLatestRadar] Feed refresh failed:', error);
+      setFeedback({
+        text: error instanceof Error ? error.message : 'News Latest feed refresh failed.',
+        type: 'error',
+      });
+    } finally {
+      isRefreshingNewsLatestRef.current = false;
     }
   }
 
@@ -1994,8 +2033,6 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
   const approvedVideosCount = approvedVideos.length;
   const pendingDraftsCount = pendingVideos.length;
   const freshVideosCount = freshVideos.length;
-  const pendingReviewArticles = discoveredArticles.filter((a) => a.status === 'review' || a.status === 'draft' || a.isAiDraft);
-
   const filteredVideos = videos.filter((v) => {
     if (draftSubFilter === 'pending' && v.processing_status !== 'draft_proposed') return false;
     if (draftSubFilter === 'approved' && v.processing_status !== 'approved') return false;
@@ -2097,6 +2134,7 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
             <button
               type="button"
               onClick={() => handleDiscoverNow(false)}
+              title="Manual web discovery with AI; separate from RSS-only Radar refresh."
               className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white hover:bg-slate-50 text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer"
             >
               Scan now
@@ -2108,18 +2146,18 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
               type="button"
               onClick={handleStopRadar}
               className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#fee2e2] hover:bg-[#fecaca] text-[#b91c1c] border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/40 transition cursor-pointer active:scale-95 shadow-2xs"
-              title="Stop background autonomous radar"
+              title="Stop automatic RSS refresh into News Latest"
             >
-              Stop radar
+              Stop feed radar
             </button>
           ) : (
             <button
               type="button"
               onClick={() => handleUpdateAutoPilotSettings(autoPilotIntervalMinutes, true)}
               className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/40 transition cursor-pointer active:scale-95 shadow-2xs"
-              title="Start background autonomous radar"
+              title="Start automatic RSS-only refresh into News Latest; no Gemini is used."
             >
-              Start radar
+              Start feed radar
             </button>
           )}
         </div>
@@ -2187,36 +2225,6 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => handleTabChange('approved')}
-          className={`flex items-center gap-2 pb-3 text-sm transition-all whitespace-nowrap cursor-pointer ${
-            activeTab === 'approved'
-              ? 'border-b-2 border-cyan-500 dark:border-cyan-400 text-slate-900 dark:text-white font-bold'
-              : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
-          }`}
-        >
-          <span>Approved articles</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange('pending_review')}
-          className={`flex items-center gap-2 pb-3 text-sm transition-all whitespace-nowrap cursor-pointer ${
-            activeTab === 'pending_review'
-              ? 'border-b-2 border-amber-500 dark:border-amber-400 text-slate-900 dark:text-white font-bold'
-              : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
-          }`}
-        >
-          <span>⏳ Pending approval</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs font-bold border ${
-            pendingReviewArticles.length > 0
-              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border-amber-300 dark:border-amber-700 animate-pulse'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
-          }`}>
-            {pendingReviewArticles.length}
-          </span>
-        </button>
       </div>
 
       {/* Tab 1: Ground Radar */}
@@ -2225,7 +2233,7 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
         <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0c1322] p-4 sm:p-5 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-xs text-slate-700 dark:text-slate-300">
             <div className="flex items-center gap-2">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Stories from</span>
+              <span className="text-slate-500 dark:text-slate-400 font-medium">Published within</span>
               <select
                 id="radar-freshness-select"
                 value={freshnessHours}
@@ -2249,89 +2257,216 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
       </div>
       )}
 
-      {/* Tab: Pending Approval Queue */}
-      {activeTab === 'pending_review' && (
+      {activeTab === 'drafts' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>⏳ Pending Approval Queue ({pendingReviewArticles.length})</span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                Discovered breaking stories from autonomous radar dispatches &amp; wire feeds awaiting editorial review.
-              </p>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Video &amp; social</h3>
+              <p className="text-xs text-slate-500">Synced videos and AI-generated social/video drafts.</p>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="rounded-lg bg-cyan-600 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-500"
+            >
+              + Add YouTube channel
+            </button>
           </div>
 
-          {pendingReviewArticles.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-12 text-center text-slate-500 space-y-2">
-              <p className="text-3xl">📭</p>
-              <p className="text-sm font-semibold text-slate-300">No stories in Pending Approval queue</p>
-              <p className="text-xs text-slate-500">
-                When new breaking events are discovered by the radar, they appear here for your review.
-              </p>
+          {loading ? (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">Loading videos...</div>
+          ) : paginatedVideos.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-10 text-center">
+              <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No monitored videos yet</p>
+              <p className="mt-1 text-xs text-slate-500">Add a YouTube channel, then click Scan now or wait for autonomous sync.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {pendingReviewArticles.map((art) => (
-                <div
-                  key={art.id}
-                  className="rounded-xl border border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/20 p-4.5 space-y-3 flex flex-col justify-between shadow-xs"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-amber-700 dark:text-amber-400">
-                        📍 {art.district ? art.district.toUpperCase() : art.category}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+              {paginatedVideos.map((video) => (
+                <article key={video.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+                  {video.thumbnail_url && (
+                    <a href={video.video_url} target="_blank" rel="noreferrer">
+                      <img src={video.thumbnail_url} alt="" className="h-40 w-full object-cover" />
+                    </a>
+                  )}
+                  <div className="space-y-2 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {video.processing_status.replace(/_/g, ' ')}
                       </span>
-                      <span className="text-slate-400">{formatTimeAgo(art.created_at)}</span>
+                      <span className="text-[10px] text-slate-500">{formatTimeAgo(video.published_at)}</span>
                     </div>
-
-                    <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
-                      {art.title}
-                    </h4>
-
-                    {art.summary && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-3">
-                        {art.summary}
-                      </p>
-                    )}
-
-                    <div className="text-[11px] text-slate-400 truncate">
-                      Source: {art.source_name || 'Ground Radar Wire'}
+                    <h4 className="line-clamp-2 text-sm font-bold text-slate-900 dark:text-white">{video.title}</h4>
+                    <p className="text-xs text-slate-500">{video.youtube_sources?.channel_name || 'YouTube source'}</p>
+                    <div className="flex items-center gap-2 pt-2">
+                      {video.processing_status !== 'draft_proposed' && (
+                        <button
+                          type="button"
+                          onClick={() => handleSynthesizeWithAi(video)}
+                          className="rounded-lg bg-cyan-600 px-3 py-1.5 text-xs font-bold text-white"
+                        >
+                          Create draft
+                        </button>
+                      )}
+                      <a href={video.video_url} target="_blank" rel="noreferrer" className="text-xs font-bold text-cyan-600 dark:text-cyan-400">
+                        Open video
+                      </a>
                     </div>
                   </div>
-
-                  <div className="pt-3 border-t border-amber-200/50 dark:border-amber-900/40 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      disabled={publishingArticleId === art.id}
-                      onClick={() => handlePublishNow(art.id)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
-                    >
-                      {publishingArticleId === art.id ? 'Publishing...' : '⚡ Publish Live Now'}
-                    </button>
-
-                    <Link
-                      href={`/articles/${art.id}`}
-                      className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline"
-                    >
-                      Edit →
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDismissArticle(art.id)}
-                      className="text-xs text-rose-500 hover:text-rose-400 font-semibold cursor-pointer"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                </div>
+                </article>
               ))}
             </div>
           )}
         </div>
       )}
+
+      {activeTab === 'channels' && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Monitored sources</h3>
+              <p className="text-xs text-slate-500">YouTube channels and RSS/wire feeds used by the radar.</p>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setShowAddModal(true)} className="rounded-lg bg-cyan-600 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-500">
+                + YouTube
+              </button>
+              <button type="button" onClick={() => setShowAddWireModal(true)} className="rounded-lg border border-cyan-600 px-3 py-2 text-xs font-bold text-cyan-600 dark:text-cyan-400">
+                + RSS / wire
+              </button>
+            </div>
+          </div>
+
+          <section className="space-y-3">
+            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">YouTube channels ({channels.length})</h4>
+            {channels.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-slate-800">
+                No YouTube channels added. Use <button type="button" onClick={() => setShowAddModal(true)} className="font-bold text-cyan-600">+ YouTube</button>.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {channels.map((channel) => (
+                  <article key={channel.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h5 className="truncate text-sm font-bold text-slate-900 dark:text-white">{channel.channel_name}</h5>
+                        <p className="mt-1 text-[11px] text-slate-500">{channel.region} · {channel.category}</p>
+                        <p className="mt-1 text-[10px] text-slate-400">{channel.video_count || 0} videos · {channel.is_active ? 'Active' : 'Paused'}</p>
+                      </div>
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${channel.is_active ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                    </div>
+                    <div className="mt-3 flex items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <button type="button" onClick={() => handleToggleChannel(channel)} className="text-xs font-bold text-cyan-600">
+                        {channel.is_active ? 'Pause' : 'Activate'}
+                      </button>
+                      <a href={channel.channel_url} target="_blank" rel="noreferrer" className="text-xs text-slate-500">Open</a>
+                      <button type="button" onClick={() => handleDeleteChannel(channel)} className="ml-auto text-xs font-bold text-rose-500">Remove</button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">RSS &amp; wire feeds ({wireFeeds.length})</h4>
+            {wireFeeds.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-slate-800">
+                No RSS feeds available.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {wireFeeds.map((feed) => (
+                  <article key={`${feed.name}-${feed.url}`} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h5 className="truncate text-sm font-bold text-slate-900 dark:text-white">{feed.name}</h5>
+                        <p className="mt-1 text-[11px] text-slate-500">{feed.region} · {feed.category}</p>
+                        <a href={feed.url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-[10px] text-cyan-600">{feed.url}</a>
+                      </div>
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${feed.status === 'disabled' ? 'bg-slate-400' : 'bg-emerald-500'}`} />
+                    </div>
+                    <button type="button" onClick={() => handleToggleWireFeed(feed)} disabled={togglingWire === feed.url} className="mt-3 text-xs font-bold text-cyan-600">
+                      {togglingWire === feed.url ? 'Updating...' : feed.status === 'disabled' ? 'Enable' : 'Disable'}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {showAddModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4">
+          <form onSubmit={handleAddChannel} className="w-full max-w-lg space-y-4 rounded-2xl border border-slate-700 bg-white p-5 shadow-2xl dark:bg-slate-900">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Add YouTube channel</h3>
+              <button type="button" onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+              Channel URL or handle
+              <input value={addUrl} onChange={(e) => setAddUrl(e.target.value)} placeholder="https://www.youtube.com/@channel or @channel" required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+            </label>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+              Display name (optional)
+              <input value={addName} onChange={(e) => setAddName(e.target.value)} placeholder="Channel name" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Region
+                <input value={addRegion} onChange={(e) => setAddRegion(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              </label>
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Category
+                <input value={addCategory} onChange={(e) => setAddCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowAddModal(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-600 dark:border-slate-700">Cancel</button>
+              <button type="submit" disabled={isAddingChannel} className="rounded-lg bg-cyan-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {isAddingChannel ? 'Adding...' : 'Add channel'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showAddWireModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4">
+          <form onSubmit={handleAddCustomWireFeed} className="w-full max-w-lg space-y-4 rounded-2xl border border-slate-700 bg-white p-5 shadow-2xl dark:bg-slate-900">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Add RSS / wire feed</h3>
+              <button type="button" onClick={() => setShowAddWireModal(false)} className="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+              Feed name
+              <input value={newWireName} onChange={(e) => setNewWireName(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+            </label>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+              RSS URL
+              <input type="url" value={newWireUrl} onChange={(e) => setNewWireUrl(e.target.value)} required placeholder="https://example.com/feed.xml" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Region
+                <input value={newWireRegion} onChange={(e) => setNewWireRegion(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              </label>
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Category
+                <input value={newWireCategory} onChange={(e) => setNewWireCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowAddWireModal(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-600 dark:border-slate-700">Cancel</button>
+              <button type="submit" disabled={isAddingWire} className="rounded-lg bg-cyan-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {isAddingWire ? 'Adding...' : 'Add feed'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
     </div>
   );
 }

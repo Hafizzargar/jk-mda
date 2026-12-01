@@ -1,6 +1,35 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { resolveChannelFromUrlOrHandle } from '@/lib/newsroom/youtube-monitor';
 import { OFFICIAL_NEWS_FEEDS } from '@/lib/newsroom/news-intel';
+import { getConfiguredWireFeeds, type ManagedWireFeed } from '@/lib/newsroom/wire-feeds';
+import { validateSourceUrl } from '@/lib/newsroom/ssrf-guard';
+
+function getSettingsRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function getDisabledWireFeeds(settings: Record<string, unknown>): string[] {
+  return Array.isArray(settings.disabled_wire_feeds)
+    ? settings.disabled_wire_feeds.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+function getPriorityTier(value: unknown): ManagedWireFeed['priorityTier'] | null {
+  if (value === undefined || value === null || value === '') return 3;
+  const tier = Number(value);
+  return Number.isInteger(tier) && tier >= 1 && tier <= 4
+    ? tier as ManagedWireFeed['priorityTier']
+    : null;
+}
+
+function withoutDisabledFeed(
+  disabledFeeds: string[],
+  feed: Pick<ManagedWireFeed, 'id' | 'name' | 'url'>
+): string[] {
+  return disabledFeeds.filter((item) => item !== feed.id && item !== feed.url && item !== feed.name);
+}
 
 export async function GET(request: Request) {
   try {
@@ -27,47 +56,26 @@ export async function GET(request: Request) {
       video_count: ch.youtube_videos?.[0]?.count ?? 0,
     }));
 
-    // Read disabled_wire_feeds and custom_wire_feeds from site_settings
-    const { data: settingsRow } = await service
+    const { data: settingsRow, error: settingsError } = await service
       .from('site_settings')
       .select('value')
       .eq('key', 'newsroom_auto_pilot')
       .maybeSingle();
+    if (settingsError) {
+      console.error('Error fetching newsroom wire feeds:', settingsError);
+      return Response.json({ error: 'Failed to retrieve newsroom wire feeds.' }, { status: 500 });
+    }
 
-    const disabledFeeds: string[] = Array.isArray(settingsRow?.value?.disabled_wire_feeds)
-      ? settingsRow.value.disabled_wire_feeds
-      : [];
-
-    const customFeeds: any[] = Array.isArray(settingsRow?.value?.custom_wire_feeds)
-      ? settingsRow.value.custom_wire_feeds
-      : [];
-
-    const allFeeds = [...OFFICIAL_NEWS_FEEDS, ...customFeeds];
-
-    const wireFeeds = allFeeds.map((feed) => {
-      const isDisabled = disabledFeeds.includes(feed.url) || disabledFeeds.includes(feed.name);
-      let region = feed.region || 'Jammu & Kashmir';
-      let category = feed.category || 'Regional News';
-      if (!feed.region) {
-        if (
-          feed.name.includes('Al Jazeera') ||
-          feed.name.includes('BBC') ||
-          feed.name.includes('South China') ||
-          feed.name.includes('Iran')
-        ) {
-          region = 'Global Desk';
-          category = 'International';
-        } else if (feed.name.includes('PIB') || feed.name.includes('AIR') || feed.name.includes('DD News') || feed.name.includes('The Hindu')) {
-          region = 'National';
-          category = 'National Affairs';
-        }
-      }
+    const settings = getSettingsRecord(settingsRow?.value);
+    const disabledFeeds = getDisabledWireFeeds(settings);
+    const wireFeeds = getConfiguredWireFeeds(settings, OFFICIAL_NEWS_FEEDS).map((feed) => {
+      const isDisabled = disabledFeeds.includes(feed.id) ||
+        disabledFeeds.includes(feed.url) ||
+        disabledFeeds.includes(feed.name);
       return {
         ...feed,
         type: 'rss',
         status: isDisabled ? 'disabled' : 'active',
-        region,
-        category,
         pollInterval: 'Every 30 min (Autonomous)',
       };
     });
@@ -102,45 +110,70 @@ export async function POST(request: Request) {
 
     // Support registering custom RSS Wire Feeds
     if (body.type === 'wire' || body.wire_url) {
-      const wireUrl = (body.wire_url || body.url || '').trim();
-      const wireName = (body.wire_name || body.name || '').trim();
-      const region = (body.region || 'Jammu & Kashmir').trim();
-      const category = (body.category || 'Regional Wire').trim();
+      const rawUrl = typeof body.wire_url === 'string' ? body.wire_url : body.url;
+      const wireUrl = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+      const wireName = typeof body.wire_name === 'string'
+        ? body.wire_name.trim()
+        : typeof body.name === 'string' ? body.name.trim() : '';
+      const region = typeof body.region === 'string' ? body.region.trim() : 'Jammu & Kashmir';
+      const category = typeof body.category === 'string' ? body.category.trim() : 'Regional Wire';
+      const priorityTier = getPriorityTier(body.priorityTier);
 
       if (!wireUrl || !wireName) {
         return Response.json({ error: 'Wire feed name and valid RSS URL are required.' }, { status: 400 });
       }
+      if (!region || !category || wireName.length > 200 || region.length > 100 || category.length > 100) {
+        return Response.json({ error: 'Wire feed name, region, or category is invalid.' }, { status: 400 });
+      }
+      if (priorityTier === null) {
+        return Response.json({ error: 'Wire feed priority must be from 1 to 4.' }, { status: 400 });
+      }
+      const urlValidation = validateSourceUrl(wireUrl);
+      if (!urlValidation.isValid || !urlValidation.normalizedUrl) {
+        return Response.json({ error: `Invalid wire feed URL: ${urlValidation.error || 'Invalid URL.'}` }, { status: 400 });
+      }
 
-      const { data: curSettings } = await auth.service
+      const { data: curSettings, error: settingsError } = await auth.service
         .from('site_settings')
         .select('value')
         .eq('key', 'newsroom_auto_pilot')
         .maybeSingle();
+      if (settingsError) {
+        console.error('Error reading newsroom wire feed settings:', settingsError);
+        return Response.json({ error: 'Could not load wire feed settings.' }, { status: 500 });
+      }
 
-      const customFeeds = Array.isArray(curSettings?.value?.custom_wire_feeds)
-        ? curSettings.value.custom_wire_feeds
-        : [];
+      const currentSettings = getSettingsRecord(curSettings?.value);
+      const feeds = getConfiguredWireFeeds(currentSettings, OFFICIAL_NEWS_FEEDS);
+      const normalizedUrl = urlValidation.normalizedUrl;
 
-      if (customFeeds.some((f: any) => f.url === wireUrl)) {
+      if (feeds.some((feed) => feed.url === normalizedUrl)) {
         return Response.json({ error: 'This wire feed is already registered.' }, { status: 409 });
       }
 
-      customFeeds.push({ name: wireName, url: wireUrl, region, category });
-
-      // If it was previously disabled, remove it from disabled list
-      const existingDisabled: string[] = Array.isArray(curSettings?.value?.disabled_wire_feeds)
-        ? curSettings.value.disabled_wire_feeds.filter((u: string) => u !== wireUrl && u !== wireName)
-        : [];
-
-      await auth.service.from('site_settings').upsert({
+      const newFeed: ManagedWireFeed = {
+        id: crypto.randomUUID(),
+        name: wireName,
+        url: normalizedUrl,
+        region,
+        category,
+        priorityTier,
+      };
+      const disabledFeeds = withoutDisabledFeed(getDisabledWireFeeds(currentSettings), newFeed);
+      const { error: saveError } = await auth.service.from('site_settings').upsert({
         key: 'newsroom_auto_pilot',
         value: {
-          ...(curSettings?.value || {}),
-          disabled_wire_feeds: existingDisabled,
-          custom_wire_feeds: customFeeds,
+          ...currentSettings,
+          managed_wire_feeds: [...feeds, newFeed],
+          disabled_wire_feeds: disabledFeeds,
         },
         updated_at: new Date().toISOString(),
+        updated_by: auth.profile.id,
       });
+      if (saveError) {
+        console.error('Error saving newsroom wire feed:', saveError);
+        return Response.json({ error: 'Could not save the wire feed.' }, { status: 500 });
+      }
 
       return Response.json({ success: true, message: `Wire feed "${wireName}" registered successfully.` }, { status: 201 });
     }
@@ -215,42 +248,123 @@ export async function PATCH(request: Request) {
     if (body.action === 'toggle_wire') {
       const wireUrl = String(body.wire_url || '').trim();
       const wireName = String(body.wire_name || '').trim();
+      const wireId = typeof body.wire_id === 'string' ? body.wire_id.trim() : '';
       const enabled = Boolean(body.enabled);
-      if (!wireUrl && !wireName) {
-        return Response.json({ error: 'wire_url or wire_name is required.' }, { status: 400 });
+      if (!wireId && !wireUrl && !wireName) {
+        return Response.json({ error: 'wire_id, wire_url, or wire_name is required.' }, { status: 400 });
       }
 
       const { service } = auth;
-      const { data: settingsRow } = await service
+      const { data: settingsRow, error: settingsError } = await service
         .from('site_settings')
         .select('value')
         .eq('key', 'newsroom_auto_pilot')
         .maybeSingle();
+      if (settingsError) {
+        console.error('Error reading newsroom wire feed settings:', settingsError);
+        return Response.json({ error: 'Could not load wire feed settings.' }, { status: 500 });
+      }
 
-      const currentVal = settingsRow?.value || {};
-      const prevDisabled: string[] = Array.isArray(currentVal.disabled_wire_feeds)
-        ? currentVal.disabled_wire_feeds
-        : [];
+      const currentVal = getSettingsRecord(settingsRow?.value);
+      const prevDisabled = getDisabledWireFeeds(currentVal);
 
       let nextDisabled: string[];
       if (enabled) {
-        nextDisabled = prevDisabled.filter((item) => item !== wireUrl && item !== wireName);
+        nextDisabled = prevDisabled.filter((item) => item !== wireId && item !== wireUrl && item !== wireName);
       } else {
-        const targetKey = wireUrl || wireName;
+        const targetKey = wireId || wireUrl || wireName;
         nextDisabled = prevDisabled.includes(targetKey) ? prevDisabled : [...prevDisabled, targetKey];
       }
 
-      await service.from('site_settings').upsert({
+      const { error: saveError } = await service.from('site_settings').upsert({
         key: 'newsroom_auto_pilot',
         value: { ...currentVal, disabled_wire_feeds: nextDisabled },
         updated_at: new Date().toISOString(),
         updated_by: auth.profile.id,
       });
+      if (saveError) {
+        console.error('Error updating newsroom wire feed status:', saveError);
+        return Response.json({ error: 'Could not update wire feed status.' }, { status: 500 });
+      }
 
       return Response.json({
         success: true,
         status: enabled ? 'active' : 'disabled',
       });
+    }
+
+    if (body.action === 'update_wire') {
+      const wireId = typeof body.wire_id === 'string' ? body.wire_id.trim() : '';
+      const wireName = typeof body.name === 'string' ? body.name.trim() : '';
+      const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+      const region = typeof body.region === 'string' ? body.region.trim() : '';
+      const category = typeof body.category === 'string' ? body.category.trim() : '';
+      const priorityTier = getPriorityTier(body.priorityTier);
+      if (!wireId || !wireName || !rawUrl || !region || !category ||
+        wireName.length > 200 || region.length > 100 || category.length > 100) {
+        return Response.json({ error: 'All wire feed fields are required and must be within length limits.' }, { status: 400 });
+      }
+      if (priorityTier === null) {
+        return Response.json({ error: 'Wire feed priority must be from 1 to 4.' }, { status: 400 });
+      }
+      const urlValidation = validateSourceUrl(rawUrl);
+      if (!urlValidation.isValid || !urlValidation.normalizedUrl) {
+        return Response.json({ error: `Invalid wire feed URL: ${urlValidation.error || 'Invalid URL.'}` }, { status: 400 });
+      }
+
+      const { data: settingsRow, error: settingsError } = await auth.service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+      if (settingsError) {
+        console.error('Error reading newsroom wire feed settings:', settingsError);
+        return Response.json({ error: 'Could not load wire feed settings.' }, { status: 500 });
+      }
+
+      const currentSettings = getSettingsRecord(settingsRow?.value);
+      const feeds = getConfiguredWireFeeds(currentSettings, OFFICIAL_NEWS_FEEDS);
+      const index = feeds.findIndex((feed) => feed.id === wireId);
+      if (index < 0) {
+        return Response.json({ error: 'Wire feed not found.' }, { status: 404 });
+      }
+      if (feeds.some((feed) => feed.id !== wireId && feed.url === urlValidation.normalizedUrl)) {
+        return Response.json({ error: 'A wire feed with this URL already exists.' }, { status: 409 });
+      }
+
+      const previousFeed = feeds[index];
+      const updatedFeed: ManagedWireFeed = {
+        ...previousFeed,
+        name: wireName,
+        url: urlValidation.normalizedUrl,
+        region,
+        category,
+        priorityTier,
+      };
+      const nextFeeds = feeds.map((feed) => feed.id === wireId ? updatedFeed : feed);
+      const previousDisabled = getDisabledWireFeeds(currentSettings);
+      const wasDisabled = previousDisabled.includes(previousFeed.id) ||
+        previousDisabled.includes(previousFeed.url) ||
+        previousDisabled.includes(previousFeed.name);
+      const nextDisabled = withoutDisabledFeed(previousDisabled, previousFeed);
+      if (wasDisabled) nextDisabled.push(updatedFeed.url);
+
+      const { error: saveError } = await auth.service.from('site_settings').upsert({
+        key: 'newsroom_auto_pilot',
+        value: {
+          ...currentSettings,
+          managed_wire_feeds: nextFeeds,
+          disabled_wire_feeds: nextDisabled,
+        },
+        updated_at: new Date().toISOString(),
+        updated_by: auth.profile.id,
+      });
+      if (saveError) {
+        console.error('Error updating newsroom wire feed:', saveError);
+        return Response.json({ error: 'Could not update the wire feed.' }, { status: 500 });
+      }
+
+      return Response.json({ success: true, message: `Wire feed "${wireName}" updated.` });
     }
 
     const { id, is_active, channel_name, category, region, language, country } = body;
@@ -306,70 +420,85 @@ export async function DELETE(request: Request) {
     const id = searchParams.get('id');
     const wireUrl = searchParams.get('wire_url');
     const wireName = searchParams.get('wire_name');
+    const wireId = searchParams.get('wire_id');
     const resetWires = searchParams.get('reset_wires');
     const { service } = auth;
 
     // 1. Reset all wire feeds to default
     if (resetWires === 'true') {
-      const { data: curSettings } = await service
+      const { data: curSettings, error: settingsError } = await service
         .from('site_settings')
         .select('value')
         .eq('key', 'newsroom_auto_pilot')
         .maybeSingle();
+      if (settingsError) {
+        console.error('Error reading newsroom wire feed settings:', settingsError);
+        return Response.json({ error: 'Could not load wire feed settings.' }, { status: 500 });
+      }
 
-      await service.from('site_settings').upsert({
+      const currentSettings = getSettingsRecord(curSettings?.value);
+      const currentFeeds = getConfiguredWireFeeds(currentSettings, OFFICIAL_NEWS_FEEDS);
+      const defaultUrls = new Set(OFFICIAL_NEWS_FEEDS.map((feed) => feed.url));
+      const restoredFeeds = [
+        ...OFFICIAL_NEWS_FEEDS.map((feed) => ({ ...feed, id: feed.url })),
+        ...currentFeeds.filter((feed) => !defaultUrls.has(feed.url)),
+      ];
+      const { error: saveError } = await service.from('site_settings').upsert({
         key: 'newsroom_auto_pilot',
         value: {
-          ...(curSettings?.value || {}),
+          ...currentSettings,
+          managed_wire_feeds: restoredFeeds,
           disabled_wire_feeds: [],
         },
         updated_at: new Date().toISOString(),
+        updated_by: auth.profile.id,
       });
+      if (saveError) {
+        console.error('Error restoring newsroom wire feeds:', saveError);
+        return Response.json({ error: 'Could not restore default wire feeds.' }, { status: 500 });
+      }
 
       return Response.json({ success: true, message: 'All default wire feeds restored successfully.' });
     }
 
     // 2. Delete / remove a wire feed from monitoring
-    if (wireUrl || wireName) {
-      const { data: curSettings } = await service
+    if (wireId || wireUrl || wireName) {
+      const { data: curSettings, error: settingsError } = await service
         .from('site_settings')
         .select('value')
         .eq('key', 'newsroom_auto_pilot')
         .maybeSingle();
-
-      const existingDisabled: string[] = Array.isArray(curSettings?.value?.disabled_wire_feeds)
-        ? curSettings.value.disabled_wire_feeds
-        : [];
-
-      const customFeeds: any[] = Array.isArray(curSettings?.value?.custom_wire_feeds)
-        ? curSettings.value.custom_wire_feeds
-        : [];
-
-      const targetUrl = wireUrl || '';
-      const targetName = wireName || '';
-
-      if (targetUrl && !existingDisabled.includes(targetUrl)) {
-        existingDisabled.push(targetUrl);
-      }
-      if (targetName && !existingDisabled.includes(targetName)) {
-        existingDisabled.push(targetName);
+      if (settingsError) {
+        console.error('Error reading newsroom wire feed settings:', settingsError);
+        return Response.json({ error: 'Could not load wire feed settings.' }, { status: 500 });
       }
 
-      const updatedCustom = customFeeds.filter(
-        (f) => f.url !== targetUrl && f.name !== targetName
-      );
-
-      await service.from('site_settings').upsert({
+      const currentSettings = getSettingsRecord(curSettings?.value);
+      const feeds = getConfiguredWireFeeds(currentSettings, OFFICIAL_NEWS_FEEDS);
+      const target = feeds.find((feed) => feed.id === wireId) ||
+        feeds.find((feed) => feed.url === wireUrl) ||
+        feeds.find((feed) => feed.name === wireName);
+      if (!target) {
+        return Response.json({ error: 'Wire feed not found.' }, { status: 404 });
+      }
+      const nextFeeds = feeds.filter((feed) => feed.id !== target.id);
+      const nextDisabled = withoutDisabledFeed(getDisabledWireFeeds(currentSettings), target);
+      const { error: saveError } = await service.from('site_settings').upsert({
         key: 'newsroom_auto_pilot',
         value: {
-          ...(curSettings?.value || {}),
-          disabled_wire_feeds: existingDisabled,
-          custom_wire_feeds: updatedCustom,
+          ...currentSettings,
+          managed_wire_feeds: nextFeeds,
+          disabled_wire_feeds: nextDisabled,
         },
         updated_at: new Date().toISOString(),
+        updated_by: auth.profile.id,
       });
+      if (saveError) {
+        console.error('Error deleting newsroom wire feed:', saveError);
+        return Response.json({ error: 'Could not delete the wire feed.' }, { status: 500 });
+      }
 
-      return Response.json({ success: true, message: 'Wire feed removed from autonomous monitoring.' });
+      return Response.json({ success: true, message: 'Wire feed deleted from newsroom monitoring.' });
     }
 
     // 3. Delete YouTube source

@@ -16,6 +16,7 @@ import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy
 import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthesizer';
 import { generateSlug } from './gemini-drafter';
 import { selectThematicSocialImage } from '../social/thematic-images';
+import { getConfiguredWireFeeds } from './wire-feeds';
 
 export interface NewsIntelItem {
   id?: string;
@@ -41,6 +42,27 @@ export interface OfficialNewsFeed {
   priorityTier: 1 | 2 | 3 | 4;
   region: string;
   category: string;
+}
+
+export function normalizeNewsFreshnessHours(value: unknown, fallbackHours = 6): number {
+  const parsed = typeof value === 'number'
+    ? value
+    : typeof value === 'string' && value.trim()
+    ? Number(value)
+    : NaN;
+  return Number.isFinite(parsed) ? Math.max(0.08, Math.min(72, parsed)) : fallbackHours;
+}
+
+export function isNewsWithinFreshnessWindow(
+  publishedAt: string | Date | null | undefined,
+  maxAgeHours: number,
+  nowMs = Date.now()
+): boolean {
+  if (!publishedAt || !Number.isFinite(maxAgeHours) || maxAgeHours <= 0) return false;
+  const publishedAtMs = publishedAt instanceof Date ? publishedAt.getTime() : Date.parse(publishedAt);
+  if (!Number.isFinite(publishedAtMs)) return false;
+  const ageMs = nowMs - publishedAtMs;
+  return ageMs >= -5 * 60 * 1000 && ageMs <= maxAgeHours * 60 * 60 * 1000;
 }
 
 export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
@@ -328,7 +350,7 @@ export async function askOpenRouter(
 ): Promise<string | null> {
   // 1. First attempt Google Gemini cascade using managed key cascade
   const geminiKeys = getOrderedKeyCascade();
-  const geminiModels = ['gemini-1.5-flash-8b', 'gemini-1.5-flash'];
+  const geminiModels = ['gemini-2.0-flash', 'gemini-1.5-flash-latest'];
 
   for (const model of geminiModels) {
     for (const key of geminiKeys) {
@@ -436,16 +458,22 @@ export async function runNewsIntelCycle(
 
   // Check if offline auto-approval mode is enabled in site_settings
   let autoPublishEnabled = false;
+  let newsroomSettings: Record<string, any> = {};
   try {
     const { data: stRow } = await sb
       .from('site_settings')
       .select('value')
       .eq('key', 'newsroom_auto_pilot')
       .maybeSingle();
+    newsroomSettings = stRow?.value && typeof stRow.value === 'object' ? stRow.value : {};
     autoPublishEnabled = Boolean(stRow?.value?.auto_publish_enabled);
   } catch (err: any) {
     console.warn('[NewsIntel] Could not query auto_publish_enabled:', err?.message);
   }
+  const configuredFreshnessHours = Number(newsroomSettings.freshness_hours);
+  const freshnessHours = Number.isFinite(configuredFreshnessHours)
+    ? Math.max(0.08, Math.min(72, configuredFreshnessHours))
+    : 6;
 
   const parser = new Parser({
     timeout: 10000,
@@ -497,24 +525,14 @@ export async function runNewsIntelCycle(
 
   const autoApprovedCycleBatch: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
 
-  // Query disabled wire feeds from site settings to respect user feed removals
-  const { data: pilotSettings } = await sb
-    .from('site_settings')
-    .select('value')
-    .eq('key', 'newsroom_auto_pilot')
-    .maybeSingle();
-
-  const disabledFeeds: string[] = Array.isArray(pilotSettings?.value?.disabled_wire_feeds)
-    ? pilotSettings.value.disabled_wire_feeds
+  // Respect feed removals and use the same freshness window as the newsroom Radar.
+  const disabledFeeds: string[] = Array.isArray(newsroomSettings.disabled_wire_feeds)
+    ? newsroomSettings.disabled_wire_feeds
     : [];
 
-  const customFeeds: any[] = Array.isArray(pilotSettings?.value?.custom_wire_feeds)
-    ? pilotSettings.value.custom_wire_feeds
-    : [];
-
-  const allCandidateFeeds = [...OFFICIAL_NEWS_FEEDS, ...customFeeds];
+  const allCandidateFeeds = getConfiguredWireFeeds(newsroomSettings, OFFICIAL_NEWS_FEEDS);
   const activeFeeds = allCandidateFeeds.filter(
-    (f) => !disabledFeeds.includes(f.url) && !disabledFeeds.includes(f.name)
+    (f) => !disabledFeeds.includes(f.id) && !disabledFeeds.includes(f.url) && !disabledFeeds.includes(f.name)
   );
 
   // Strictly enforce 4-tier editorial priority hierarchy:
@@ -545,12 +563,13 @@ export async function runNewsIntelCycle(
       const title = (it.title || '').trim();
       if (!link || !title) continue;
 
-      // Skip stale items (> 48h) unless force
-      const pubDate = new Date(it.isoDate || it.pubDate || Date.now());
-      if (!options.force && Date.now() - pubDate.getTime() > 48 * 3600 * 1000) {
+      // Unknown or older feed dates cannot qualify as fresh news, even during a forced scan.
+      const rawPublicationDate = it.isoDate || it.pubDate;
+      if (!rawPublicationDate || !isNewsWithinFreshnessWindow(rawPublicationDate, freshnessHours)) {
         skipped++;
         continue;
       }
+      const pubDate = new Date(rawPublicationDate);
 
       // Check duplicates in ai_drafts
       const { data: seenDraft, error: seenErr } = await sb
@@ -684,6 +703,14 @@ Text: ${snippet || title}`;
         }
       }
 
+      const aiRewriteSucceeded = Boolean(
+        aiText &&
+        parsed?.headline &&
+        parsed?.summary &&
+        parsed.headline.trim().length >= 20 &&
+        parsed.summary.trim().length >= 120
+      );
+
       if (!parsed) {
         // Fallback journalistic formulation: transform headline & synthesize full multi-paragraph article
         const rawFeedScope = classifyNewsGeographicalScope(title, snippet || '', feed.name, undefined, link);
@@ -755,7 +782,7 @@ Text: ${snippet || title}`;
         status: 'pending',
       };
 
-      const isGeminiRewritten = Boolean(aiText && parsed && parsed.headline && parsed.summary);
+      const isGeminiRewritten = aiRewriteSucceeded;
 
       // Run 3-Tier Automatic AI Checks (Quality, Copyright, Relevance) + Strict AI Originality Guard
       const aiEvaluation = runAutomaticAiChecks({
@@ -777,6 +804,7 @@ Text: ${snippet || title}`;
 
         payload.claims = {
           auto_approved: true,
+          ai_rewrite_success: true,
           scheduled_live_at: scheduledLiveAt.toISOString(),
           delay_minutes: 5,
           editorial_priority: aiEvaluation.editorialPriority,
@@ -810,6 +838,7 @@ Text: ${snippet || title}`;
         // Routed to Manual: Editor Reviews (either failed automatic check or auto-publish disabled)
         payload.claims = {
           auto_approved: false,
+          ai_rewrite_success: aiRewriteSucceeded,
           manual_review_required: true,
           editorial_priority: aiEvaluation.editorialPriority,
           priority_label: aiEvaluation.priorityLabel,
@@ -867,10 +896,22 @@ export async function processDueAiDrafts(
   let published = 0;
 
   try {
+    const { data: newsroomSettings, error: settingsError } = await sb
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'newsroom_auto_pilot')
+      .maybeSingle();
+    if (settingsError) {
+      return { published: 0, errors: [`Could not read newsroom freshness settings: ${settingsError.message}`] };
+    }
+    const freshnessHours = normalizeNewsFreshnessHours(newsroomSettings?.value?.freshness_hours);
+
     const { data: pendingDrafts, error: fetchErr } = await sb
       .from('ai_drafts')
       .select('*')
       .eq('status', 'pending')
+      .filter('claims->>auto_approved', 'eq', 'true')
+      .order('created_at', { ascending: true })
       .limit(50);
 
     if (fetchErr || !pendingDrafts || pendingDrafts.length === 0) {
@@ -893,10 +934,34 @@ export async function processDueAiDrafts(
       const claims = d.claims;
       if (!claims || typeof claims !== 'object' || Array.isArray(claims)) continue;
       if (!claims.auto_approved || !claims.scheduled_live_at) continue;
+      if (claims.ai_rewrite_success !== true) {
+        errors.push(`Draft ${d.id} is missing verified AI rewrite provenance.`);
+        continue;
+      }
+      if (claims.auto_approval_email_required === true && claims.auto_approval_email_sent !== true) {
+        errors.push(`Draft ${d.id} is held because its required auto-approval email was not confirmed.`);
+        continue;
+      }
 
       const scheduledTime = new Date(claims.scheduled_live_at);
       if (scheduledTime > now) {
         // Not due yet; still within the 5-minute countdown buffer
+        continue;
+      }
+
+      if (!isNewsWithinFreshnessWindow(d.published_at || d.created_at, freshnessHours)) {
+        const { error: staleDraftError } = await sb
+          .from('ai_drafts')
+          .update({
+            status: 'rejected',
+            reviewed_by: `Auto-Skipped (>${freshnessHours}h Freshness Window)`,
+          })
+          .eq('id', d.id);
+        if (staleDraftError) {
+          errors.push(`Could not reject stale scheduled draft ${d.id}: ${staleDraftError.message}`);
+        } else {
+          errors.push(`Scheduled draft ${d.id} was rejected because it is outside the ${freshnessHours}-hour freshness window.`);
+        }
         continue;
       }
 
@@ -908,19 +973,11 @@ export async function processDueAiDrafts(
         let summary = stripExternalSourcesFromText((d.summary || headline).trim());
         const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name, d.source_url);
 
-        // Guarantee an in-depth multi-paragraph article body before publishing live
-        if (summary.split(/\s+/).filter(Boolean).length < 65) {
-          summary = synthesizeFullOriginalBody({
-            headline,
-            rawSnippet: summary,
-            category: canonicalCat.name,
-            district: d.district ? String(d.district) : null,
-            dateline: geoResult.dateline,
-            scope: geoResult.scope,
-          });
-        } else {
-          summary = sanitizeDateline(summary, geoResult.dateline, geoResult.scope);
+        if (headline.length < 20 || summary.split(/\s+/).filter(Boolean).length < 45) {
+          errors.push(`Draft ${d.id} has insufficient AI-rewritten content.`);
+          continue;
         }
+        summary = sanitizeDateline(summary, geoResult.dateline, geoResult.scope);
 
         // Strict Anti-Copy Gate: Check against original raw wire title (not the AI draft headline)
         const rawWire = (claims.raw_source_title || claims.ai_evaluation?.rawSourceTitle || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -996,6 +1053,7 @@ export async function processDueAiDrafts(
             status: 'draft',
             author_id: defaultAuthorId,
             author_display_name: defaultAuthorName,
+            ai_assisted: true,
             source_name: null,
             source_url: null,
           })

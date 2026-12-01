@@ -9,7 +9,11 @@ import { toast } from '@/components/Toast';
 import { CATEGORY_OPTIONS, DISTRICT_GROUPS } from '@/lib/taxonomy-options';
 import { MachineInspectorModal } from '@/components/newsroom/MachineInspectorModal';
 import { InstantNewsModal } from '@/components/newsroom/InstantNewsModal';
-import { YouTubeMonitorWorkspace } from '@/components/newsroom/YouTubeMonitorWorkspace';
+import { RawSourcesWorkspace } from '@/components/newsroom/RawSourcesWorkspace';
+import { SourceManagerWorkspace } from '@/components/newsroom/SourceManagerWorkspace';
+
+const AUTO_FETCH_INTERVAL_OPTIONS: number[] = [0, 1, 2, 3, 4, 5, 10, 60, 120, 180, 240, 300, 600];
+const DRAFT_CACHE_STORAGE_KEY = 'kjcpl_ai_drafts_cache_v2';
 
 interface AIDraft {
   id: string;
@@ -31,6 +35,7 @@ interface AIDraft {
 
 interface DraftCounts {
   pending: number;
+  rewrite_news?: number;
   auto_approving?: number;
   ready: number;
   approved: number;
@@ -95,7 +100,7 @@ export default function AIDraftsApprovalPage() {
   const [copiedSql, setCopiedSql] = useState(false);
 
   // Filters & Search (Work-Order Tabs: Pending -> Approving in 5m -> Ready -> Approved -> Rejected -> Wire & Sources)
-  const [activeTab, setActiveTab] = useState<'pending' | 'auto_approving' | 'ready' | 'approved' | 'rejected' | 'wire'>('pending');
+  const [activeTab, setActiveTab] = useState<'latest' | 'pending' | 'auto_approving' | 'ready' | 'approved' | 'rejected' | 'wire'>('latest');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -120,20 +125,31 @@ export default function AIDraftsApprovalPage() {
     message?: string;
   } | null>(null);
 
-  // Auto-Fetch Interval (in minutes: 5, 15, 30, 45, 60, 120, or 0 for manual/off)
+  // Auto-fetch interval refreshes only the News Latest feed list; 0 disables it.
   const [autoFetchInterval, setAutoFetchInterval] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('kjin_auto_fetch_interval');
         if (saved !== null) {
-          const parsed = parseInt(saved, 10);
-          if (!isNaN(parsed)) return parsed;
+          const parsed = Number(saved);
+          if (AUTO_FETCH_INTERVAL_OPTIONS.includes(parsed)) return parsed;
         }
       } catch (e) {}
     }
-    return 0; // Default to OFF to prevent excessive Vercel CPU usage
+    return 10;
   });
   const [currentTime, setCurrentTime] = useState<number>(Date.now());
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get('tab');
+    if (requestedTab === 'auto_approving' || requestedTab === 'pending') {
+      if (requestedTab === 'pending') invalidateDraftCache('pending');
+      setActiveTab(requestedTab);
+      const requestedQuery = params.get('q');
+      if (requestedQuery) setSearchQuery(requestedQuery);
+    }
+  }, []);
 
   // Rural Facebook & Ground Ingest State
   const [showRuralIngest, setShowRuralIngest] = useState(false);
@@ -165,23 +181,14 @@ export default function AIDraftsApprovalPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Configurable background auto-fetch (5m, 15m, 30m, 45m, 1h, 2h, or Off)
-  useEffect(() => {
-    if (autoFetchInterval <= 0) return;
-    const ms = autoFetchInterval * 60 * 1000;
-    const interval = setInterval(() => {
-      console.log(`[Auto-Fetch] Refreshing pending drafts from database...`);
-      loadDrafts();
-    }, ms);
-    return () => clearInterval(interval);
-  }, [autoFetchInterval]);
+  const syncInProgressRef = useRef(false);
 
   const autoBatchRunningRef = useRef(false);
 
   // Autonomous Queue Drainer: when Auto-approve is ON and drafts are waiting, process 5 stories every 30s
   useEffect(() => {
     if (!autoApprovalEnabled) return;
-    if (counts.pending === 0 && counts.ready === 0) return;
+    if (counts.pending === 0 && counts.ready === 0 && (counts.auto_approving || 0) === 0) return;
 
     let cancelled = false;
     async function runBatchTick() {
@@ -199,9 +206,10 @@ export default function AIDraftsApprovalPage() {
           body: JSON.stringify({ action: 'run_auto_approve_batch', limit: 5 }),
         });
         const json = await res.json().catch(() => ({}));
-        if (!cancelled && res.ok && (json.publishedCount > 0 || json.skippedCount > 0)) {
-          if (json.publishedCount > 0) {
-            toast.success(json.message || `⚡ AI generated & published ${json.publishedCount} stories live!`);
+        if (!cancelled && res.ok && (json.publishedCount > 0 || json.duePublishedCount > 0 || json.skippedCount > 0)) {
+          const publishedCount = (json.publishedCount || 0) + (json.duePublishedCount || 0);
+          if (publishedCount > 0) {
+            toast.success(json.message || `⚡ AI generated & published ${publishedCount} stories live!`);
           }
           invalidateDraftCache();
           await loadDrafts(true);
@@ -219,7 +227,7 @@ export default function AIDraftsApprovalPage() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [autoApprovalEnabled, counts.pending, counts.ready]);
+  }, [autoApprovalEnabled, counts.pending, counts.ready, counts.auto_approving]);
 
   const draftsCacheRef = useRef<
     Record<
@@ -249,7 +257,7 @@ export default function AIDraftsApprovalPage() {
     }
     if (typeof window !== 'undefined') {
       try {
-        sessionStorage.removeItem('kjcpl_ai_drafts_cache');
+        sessionStorage.removeItem(DRAFT_CACHE_STORAGE_KEY);
       } catch {
         // ignore
       }
@@ -262,8 +270,9 @@ export default function AIDraftsApprovalPage() {
 
   useEffect(() => {
     if (activeTab === 'wire') return;
-    loadDrafts(false);
-  }, [activeTab, page, pageSize]);
+    const timer = setTimeout(() => loadDrafts(false), searchQuery ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [activeTab, page, pageSize, searchQuery]);
 
   async function loadDrafts(forceRefresh = false) {
     const cacheKey = `${activeTab}:${page}:${pageSize}:${searchQuery.trim()}`;
@@ -272,7 +281,7 @@ export default function AIDraftsApprovalPage() {
     // Hydrate in-memory cache from sessionStorage on first mount if available
     if (Object.keys(draftsCacheRef.current).length === 0 && typeof window !== 'undefined') {
       try {
-        const raw = sessionStorage.getItem('kjcpl_ai_drafts_cache');
+        const raw = sessionStorage.getItem(DRAFT_CACHE_STORAGE_KEY);
         if (raw) {
           draftsCacheRef.current = JSON.parse(raw);
         }
@@ -313,7 +322,7 @@ export default function AIDraftsApprovalPage() {
       }
 
       const params = new URLSearchParams();
-      params.set('status', activeTab);
+      params.set('status', activeTab === 'latest' ? 'pending' : activeTab);
       params.set('page', String(page));
       params.set('limit', String(pageSize));
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
@@ -334,6 +343,11 @@ export default function AIDraftsApprovalPage() {
       const nextTotal = typeof data.total === 'number' ? data.total : nextDrafts.length;
       const nextTotalPages = typeof data.totalPages === 'number' ? data.totalPages : 1;
       const nextCounts = data.counts || counts;
+
+      if (page > nextTotalPages) {
+        setPage(nextTotalPages);
+        return;
+      }
 
       setTableReady(true);
       setDrafts(nextDrafts);
@@ -367,7 +381,7 @@ export default function AIDraftsApprovalPage() {
       };
       if (typeof window !== 'undefined') {
         try {
-          sessionStorage.setItem('kjcpl_ai_drafts_cache', JSON.stringify(draftsCacheRef.current));
+          sessionStorage.setItem(DRAFT_CACHE_STORAGE_KEY, JSON.stringify(draftsCacheRef.current));
         } catch {
           // ignore quota errors
         }
@@ -379,6 +393,18 @@ export default function AIDraftsApprovalPage() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    const handleDraftsUpdated = () => {
+      invalidateDraftCache('pending');
+      if (activeTab !== 'wire') {
+        void loadDrafts(true);
+      }
+    };
+
+    window.addEventListener('ai-drafts-updated', handleDraftsUpdated);
+    return () => window.removeEventListener('ai-drafts-updated', handleDraftsUpdated);
+  }, [activeTab]);
 
   async function handleConvertWithGemini(draftId: string) {
     try {
@@ -424,7 +450,6 @@ export default function AIDraftsApprovalPage() {
         if (editingDraftId === draftId) {
           setEditingDraftId(null);
         }
-        // If the drawer is open on this draft and status changed (e.g. pending -> ready), switch tab to keep it visible
         if (json.draft) {
           setDrafts((prev) => {
             const exists = prev.some((d) => d.id === draftId);
@@ -432,10 +457,10 @@ export default function AIDraftsApprovalPage() {
           });
           setSelectedDraftId(draftId);
         }
-        if (isDrawerOpen && json.status && json.status !== activeTab) {
+        if (json.status && json.status !== 'ready' && json.status !== activeTab) {
           setActiveTab(json.status);
         } else {
-          await loadDrafts();
+          await loadDrafts(true);
         }
       }
     } catch (err: any) {
@@ -467,8 +492,9 @@ export default function AIDraftsApprovalPage() {
       if (!res.ok) {
         toast.error(json.error || 'Failed to reopen story.');
       } else {
-        toast.success('Story reopened and moved to Ready for approval.');
-        await loadDrafts();
+        toast.success('Story reopened in Rewrite News for editorial review.');
+        invalidateDraftCache('pending');
+        setActiveTab('pending');
       }
     } catch (err: any) {
       toast.error(err.message || 'Reopen request failed.');
@@ -478,6 +504,12 @@ export default function AIDraftsApprovalPage() {
   }
 
   async function handleSync(silent: boolean = false) {
+    if (syncInProgressRef.current) {
+      if (!silent) toast.info('A wire scan is already running.');
+      return;
+    }
+
+    syncInProgressRef.current = true;
     try {
       if (!silent) setSyncing(true);
       const { data: sessionData } = await supabase.auth.getSession();
@@ -494,18 +526,22 @@ export default function AIDraftsApprovalPage() {
 
       const json = await res.json();
       if (!res.ok) {
-        if (!silent) toast.error(json.error || 'Failed to trigger news sync.');
+        const message = json.error || 'Failed to trigger news sync.';
+        if (!silent) toast.error(message);
+        else console.error('[Auto-Fetch] Wire scan failed:', message);
       } else {
         if (!silent) {
           toast.success(json.message || 'RSS feeds checked and new drafts generated!');
         } else if (json.result?.made > 0) {
-          toast.info(`🔄 Auto-Fetch: Ingested ${json.result.made} new wire dispatches.`);
+          toast.info(`🔄 Auto-Rewrite: Added ${json.result.made} new stories to Rewrite News.`);
         }
         await loadDrafts();
       }
     } catch (err) {
       if (!silent) toast.error('Sync network request failed.');
+      else console.error('[Auto-Fetch] Wire scan request failed:', err);
     } finally {
+      syncInProgressRef.current = false;
       if (!silent) setSyncing(false);
     }
   }
@@ -682,14 +718,8 @@ export default function AIDraftsApprovalPage() {
         toast.error(json.error || 'Failed to reject draft.');
       } else {
         toast.info('Story removed from queue.');
-        setDrafts((prev) => prev.filter((d) => d.id !== draftId));
-        setCounts((c) => ({
-          ...c,
-          pending: activeTab === 'pending' ? Math.max(0, c.pending - 1) : c.pending,
-          ready: activeTab === 'ready' ? Math.max(0, c.ready - 1) : c.ready,
-          rejected: c.rejected + 1,
-        }));
         invalidateDraftCache();
+        await loadDrafts(true);
       }
     } catch (err) {
       toast.error('Reject request failed.');
@@ -869,8 +899,19 @@ export default function AIDraftsApprovalPage() {
       if (!res.ok) {
         toast.error(json.error || 'Failed to rewrite pending drafts.');
       } else {
-        toast.success(json.message || `Rewrote and expanded ${json.count} stories into original journalism!`);
-        await loadDrafts();
+        if (json.rewriteFailureCount > 0) {
+          json.count > 0
+            ? toast.warning(json.message || `Rewrote ${json.count} stories; some rewrites failed.`)
+            : toast.error(json.message || 'Gemini could not rewrite the pending stories.');
+        } else if (json.staleCount > 0) {
+          toast.warning(json.message);
+        } else if (json.count > 0) {
+          toast.success(json.message || `Rewrote and expanded ${json.count} stories into original journalism!`);
+        } else {
+          toast.info(json.message || 'No recent pending stories were available to rewrite.');
+        }
+        invalidateDraftCache();
+        await loadDrafts(true);
       }
     } catch (err) {
       toast.error('Error during rewriting drafts.');
@@ -929,13 +970,24 @@ export default function AIDraftsApprovalPage() {
 
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json.error || 'Failed to synthesize instant news.');
+        toast.error(json.error || 'Failed to rewrite pending stories.');
       } else {
-        toast.success(json.message || `⚡ Synthesized ${json.count || 0} stories with Instant News!`);
-        await loadDrafts();
+        if (json.rewriteFailureCount > 0) {
+          json.count > 0
+            ? toast.warning(json.message || `Gemini rewrote ${json.count} stories; some rewrites failed.`)
+            : toast.error(json.message || 'Gemini could not rewrite the pending stories.');
+        } else if (json.staleCount > 0) {
+          toast.warning(json.message);
+        } else if (json.count > 0) {
+          toast.success(json.message || `⚡ Rewrote ${json.count} stories with Gemini AI.`);
+        } else {
+          toast.info(json.message || 'No recent pending stories were available to rewrite.');
+        }
+        invalidateDraftCache();
+        await loadDrafts(true);
       }
     } catch (err: any) {
-      toast.error(err.message || 'Error during Instant News synthesis.');
+      toast.error(err.message || 'Error during AI rewriting.');
     } finally {
       setIsSynthesizingInstant(false);
     }
@@ -962,15 +1014,45 @@ export default function AIDraftsApprovalPage() {
         }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(json.error || 'Failed to update auto-approval mode.');
         return;
       }
+      if (Boolean(json.enabled) !== nextState) {
+        throw new Error('The server did not confirm the requested auto-approval mode.');
+      }
 
       setAutoApprovalEnabled(Boolean(json.enabled));
+      window.dispatchEvent(new Event('newsroom:auto-approval-changed'));
       if (json.enabled) {
         toast.info('⚡ Auto-Approve ON — processing queued drafts now...');
+        try {
+          const latestRes = await fetch('/api/newsroom/ai-drafts', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${sessionData.session.access_token}`,
+            },
+            body: JSON.stringify({ action: 'process_news_latest_auto_approval', limit: 1 }),
+          });
+          const latestJson = await latestRes.json().catch(() => ({}));
+          if (!latestRes.ok) {
+            toast.error(latestJson.error || 'Auto-approve is on, but News Latest could not be processed.');
+          } else if (latestJson.queued > 0) {
+            toast.success(latestJson.messages?.[latestJson.messages.length - 1] || 'A fresh News Latest story entered Auto-approving.');
+          } else if (latestJson.emailFailures > 0) {
+            toast.error(latestJson.messages?.[latestJson.messages.length - 1] || 'The story was held because its email alert could not be sent.');
+          } else if (latestJson.failed > 0) {
+            toast.warning(latestJson.messages?.[latestJson.messages.length - 1] || 'No story was auto-approved; check the rewrite result.');
+          } else if (latestJson.messages?.[0]) {
+            toast.info(latestJson.messages[0]);
+          }
+        } catch (error) {
+          console.error('Could not automatically process News Latest:', error);
+          toast.error('Auto-approve is on, but News Latest could not be processed.');
+        }
+
         const batchRes = await fetch('/api/newsroom/ai-drafts', {
           method: 'POST',
           headers: {
@@ -980,10 +1062,12 @@ export default function AIDraftsApprovalPage() {
           body: JSON.stringify({ action: 'run_auto_approve_batch', limit: 10 }),
         });
         const batchJson = await batchRes.json().catch(() => ({}));
-        if (batchRes.ok && batchJson.publishedCount > 0) {
+        if (!batchRes.ok) {
+          toast.error(batchJson.error || 'Auto-approve is on, but the queue could not be processed.');
+        } else if (batchJson.publishedCount > 0) {
           toast.success(batchJson.message || `⚡ Auto-approved ${batchJson.publishedCount} stories live!`);
         } else {
-          toast.success('⚡ Auto-Approval ENABLED and queue checked.');
+          toast.info(batchJson.message || 'Auto-approve is enabled. No stories were published in this queue check.');
         }
         invalidateDraftCache();
         await loadDrafts(true);
@@ -992,7 +1076,8 @@ export default function AIDraftsApprovalPage() {
         toast.info('✋ Manual Review Mode ENABLED: Stories wait in queue for your review.');
       }
     } catch (err) {
-      toast.error('Failed to change auto-approval mode.');
+      console.error('Failed to change auto-approval mode:', err);
+      toast.error(err instanceof Error ? err.message : 'Failed to change auto-approval mode.');
     } finally {
       setIsTogglingAutoApproval(false);
     }
@@ -1093,16 +1178,13 @@ export default function AIDraftsApprovalPage() {
       const claims = d.claims;
       return Boolean(claims && typeof claims === 'object' && !Array.isArray(claims) && claims.auto_approved && claims.scheduled_live_at);
     }
-    if (d.status !== activeTab) return false;
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      (d.source_title && d.source_title.toLowerCase().includes(q)) ||
-      (d.source_name && d.source_name.toLowerCase().includes(q)) ||
-      (d.summary && d.summary.toLowerCase().includes(q)) ||
-      (d.district && d.district.toLowerCase().includes(q)) ||
-      (d.tags && d.tags.some((t) => t.toLowerCase().includes(q)))
-    );
+    if (activeTab === 'pending') {
+      if (d.status !== 'pending' && d.status !== 'ready') return false;
+      if (d.status === 'pending' && d.claims?.auto_approved) return false;
+    } else if (d.status !== activeTab) {
+      return false;
+    }
+    return true;
   });
 
   const activeDraft = drafts.find((d) => d.id === selectedDraftId) || filteredDrafts[0] || null;
@@ -1112,7 +1194,7 @@ export default function AIDraftsApprovalPage() {
       {/* 1. Compact Single-Row AI Action Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800/80 pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Instant News Button (Zero API Cost, Guaranteed Broadsheet Synthesizer) */}
+          {/* AI rewrite button; approval is blocked if Gemini cannot complete the rewrite. */}
           <button
             type="button"
             onClick={() => setShowInstantNewsModal(true)}
@@ -1121,7 +1203,7 @@ export default function AIDraftsApprovalPage() {
                 ? 'bg-amber-100 dark:bg-amber-950/80 border-amber-300 dark:border-amber-500/60 text-amber-900 dark:text-amber-300 hover:bg-amber-200'
                 : 'bg-gradient-to-r from-cyan-50 via-white to-emerald-50 dark:from-cyan-950/90 dark:via-slate-900 dark:to-emerald-950/90 border-cyan-400 dark:border-cyan-500/50 hover:border-cyan-500'
             }`}
-            title="Instant News: Synthesize verified broadsheet news with live step-by-step AI activity visualizer"
+            title="Rewrite pending stories with Gemini before approval"
           >
             <span className="relative flex h-2 w-2 shrink-0">
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
@@ -1131,11 +1213,11 @@ export default function AIDraftsApprovalPage() {
                 geminiStatus?.isWorking === false ? 'bg-amber-500' : 'bg-cyan-400'
               }`}></span>
             </span>
-            <span className="font-extrabold text-slate-950 dark:text-cyan-200">⚡ Instant News</span>
+            <span className="font-extrabold text-slate-950 dark:text-cyan-200">⚡ AI Rewrite</span>
             <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono uppercase font-black ${
               geminiStatus?.isWorking === false ? 'bg-amber-200/80 dark:bg-amber-900/80 text-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60' : 'bg-cyan-100 dark:bg-cyan-900/60 text-cyan-950 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-700/60'
             }`}>
-              {geminiStatus?.isWorking === false ? 'In-House' : '0% API'}
+              {geminiStatus?.isWorking === false ? 'Unavailable' : 'Gemini'}
             </span>
           </button>
 
@@ -1220,15 +1302,50 @@ export default function AIDraftsApprovalPage() {
           </button>
         </div>
 
-        {/* More Actions Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowMoreMenu((prev) => !prev)}
-            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-2xs"
+        <div className="flex items-center gap-2">
+          <label htmlFor="auto-fetch-wire-interval" className="hidden sm:inline text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            Auto-Fetch Wire
+          </label>
+          <select
+            id="auto-fetch-wire-interval"
+            value={autoFetchInterval}
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              setAutoFetchInterval(val);
+              try {
+                localStorage.setItem('kjin_auto_fetch_interval', String(val));
+              } catch {}
+              toast.info(val === 0
+                ? 'Automatic News Latest refresh is off.'
+                : `News Latest will refresh every ${val >= 60 ? `${val / 60} hour(s)` : `${val} minute(s)`}. This does not rewrite or approve stories.`);
+            }}
+            title="Refresh only the News Latest feed list. Stories are not rewritten, approved, or rejected automatically."
+            className="rounded-lg border border-cyan-300 dark:border-cyan-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shadow-2xs"
           >
-            <span>••• More</span>
-          </button>
+            <option value={1}>Every 1 minute</option>
+            <option value={2}>Every 2 minutes</option>
+            <option value={3}>Every 3 minutes</option>
+            <option value={4}>Every 4 minutes</option>
+            <option value={5}>Every 5 minutes</option>
+            <option value={10}>Every 10 minutes (Default)</option>
+            <option value={60}>Every 1 hour</option>
+            <option value={120}>Every 2 hours</option>
+            <option value={180}>Every 3 hours</option>
+            <option value={240}>Every 4 hours</option>
+            <option value={300}>Every 5 hours</option>
+            <option value={600}>Every 10 hours</option>
+            <option value={0}>Off</option>
+          </select>
+
+          {/* More Actions Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowMoreMenu((prev) => !prev)}
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-2xs"
+            >
+              <span>••• More</span>
+            </button>
 
             {showMoreMenu && (
               <div
@@ -1288,34 +1405,6 @@ export default function AIDraftsApprovalPage() {
                 >
                   <span>📥</span> Move All to Pending Drafts
                 </button>
-                <div className="px-3.5 py-2.5 border-t border-slate-800/80 space-y-1.5">
-                  <div className="flex items-center justify-between text-slate-300 text-xs font-medium">
-                    <span className="flex items-center gap-1.5">⏱️ Auto-Fetch Wire</span>
-                    <span className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded ${autoFetchInterval > 0 ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/50' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}>
-                      {autoFetchInterval === 0 ? 'OFF' : autoFetchInterval >= 60 ? `${autoFetchInterval / 60}h` : `${autoFetchInterval}m`}
-                    </span>
-                  </div>
-                  <select
-                    value={autoFetchInterval}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      setAutoFetchInterval(val);
-                      try {
-                        localStorage.setItem('kjin_auto_fetch_interval', String(val));
-                      } catch (err) {}
-                      toast.info(val === 0 ? 'Auto-Fetch turned Off (Manual wire sync only).' : `Auto-Fetch set to every ${val >= 60 ? `${val / 60} hour(s)` : `${val} minutes`}.`);
-                    }}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer font-medium shadow-2xs"
-                  >
-                    <option value={5}>Every 5 minutes (Default / Fast)</option>
-                    <option value={15}>Every 15 minutes</option>
-                    <option value={30}>Every 30 minutes</option>
-                    <option value={45}>Every 45 minutes</option>
-                    <option value={60}>Every 1 hour (Reduced Load)</option>
-                    <option value={120}>Every 2 hours (Quiet Mode)</option>
-                    <option value={0}>Manual / Off (No Auto-Fetch)</option>
-                  </select>
-                </div>
                 {counts.pending > 0 && (
                   <button
                     type="button"
@@ -1332,6 +1421,7 @@ export default function AIDraftsApprovalPage() {
             )}
           </div>
         </div>
+      </div>
 
       {/* 1.1 Gemini Status Alert Banner (Shown when Gemini is in cooldown or quota limited) */}
       {geminiStatus && !geminiStatus.isWorking && (
@@ -1351,7 +1441,7 @@ export default function AIDraftsApprovalPage() {
                 ) : null}
               </p>
               <p className="mt-1 text-amber-800 dark:text-amber-200/90 text-xs leading-relaxed">
-                <strong>Instant News is fully operational.</strong> All stories continue to synthesize into complete 4-paragraph broadsheet journalism with authentic district photography and 0 duplicate copies using our in-house engine ($0 API cost, zero downtime).
+                <strong>AI rewriting is unavailable.</strong> Stories will remain out of approval and publication until Gemini is available.
               </p>
             </div>
           </div>
@@ -1443,28 +1533,47 @@ export default function AIDraftsApprovalPage() {
       )}
 
       {/* 2. Tabs in Autonomous Work Order */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        {/* Tab 1: Pending AI drafts */}
+      <div className="flex flex-wrap gap-2.5">
+        {/* Tab 0: Latest News */}
         <button
           type="button"
-          onClick={() => setActiveTab('pending')}
-          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
+          onClick={() => setActiveTab('latest')}
+          className={`flex-1 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-[140px] ${
+            activeTab === 'latest'
+              ? 'bg-white dark:bg-slate-800 border-cyan-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-cyan-400/30'
+              : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-cyan-500 shrink-0">📡</span>
+            <span className="text-xs sm:text-sm font-semibold truncate">News Latest</span>
+          </div>
+        </button>
+
+        {/* Tab 1: Rewrite News */}
+        <button
+          type="button"
+          onClick={() => {
+            invalidateDraftCache('pending');
+            setActiveTab('pending');
+          }}
+          className={`flex-1 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-[140px] ${
             activeTab === 'pending'
               ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-400/30'
               : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
           }`}
         >
-          <span className="text-xs sm:text-sm font-semibold truncate">Pending AI Queue</span>
+          <span className="text-xs sm:text-sm font-semibold truncate">Rewrite News</span>
           <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0">
-            {counts.pending}
+            {counts.rewrite_news ?? counts.pending + counts.ready}
           </span>
         </button>
 
-        {/* Tab 2: Auto-approving (5m countdown) */}
+        {/* Tab 2: Scheduled auto-approval countdown */}
         <button
           type="button"
           onClick={() => setActiveTab('auto_approving')}
-          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
+          className={`flex-1 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-[140px] ${
             activeTab === 'auto_approving'
               ? 'bg-white dark:bg-slate-800 border-amber-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-amber-500/50'
               : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
@@ -1472,7 +1581,7 @@ export default function AIDraftsApprovalPage() {
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-amber-500 shrink-0">⏱️</span>
-            <span className="text-xs sm:text-sm font-semibold truncate">Auto-approving (5m)</span>
+            <span className="text-xs sm:text-sm font-semibold truncate">Auto-approving</span>
           </div>
           <span className={`rounded-lg px-2 py-0.5 font-mono text-xs font-bold border shrink-0 ${
             (counts.auto_approving || 0) > 0
@@ -1487,7 +1596,7 @@ export default function AIDraftsApprovalPage() {
         <button
           type="button"
           onClick={() => setActiveTab('approved')}
-          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
+          className={`flex-1 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-[140px] ${
             activeTab === 'approved'
               ? 'bg-white dark:bg-slate-800 border-emerald-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-emerald-500/50'
               : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
@@ -1503,7 +1612,7 @@ export default function AIDraftsApprovalPage() {
         <button
           type="button"
           onClick={() => setActiveTab('rejected')}
-          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
+          className={`flex-1 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-[140px] ${
             activeTab === 'rejected'
               ? 'bg-white dark:bg-slate-800 border-rose-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-rose-500/50'
               : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
@@ -1515,11 +1624,11 @@ export default function AIDraftsApprovalPage() {
           </span>
         </button>
 
-        {/* Tab 5: Wire & Sources (Radar) */}
+        {/* Tab 5: Wire & Sources */}
         <button
           type="button"
           onClick={() => setActiveTab('wire')}
-          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-0 ${
+          className={`flex-1 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left transition border cursor-pointer min-w-[140px] ${
             activeTab === 'wire'
               ? 'bg-white dark:bg-slate-800 border-cyan-500 text-slate-900 dark:text-white shadow-xs ring-1 ring-cyan-500/50'
               : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/70'
@@ -1530,7 +1639,7 @@ export default function AIDraftsApprovalPage() {
             <span className="text-xs sm:text-sm font-semibold truncate">Wire &amp; Sources</span>
           </div>
           <span className="rounded-lg bg-cyan-50 dark:bg-cyan-950/80 text-cyan-700 dark:text-cyan-300 px-2 py-0.5 font-mono text-xs font-bold border border-cyan-200 dark:border-cyan-800 shrink-0">
-            Radar
+            Sources
           </span>
         </button>
       </div>
@@ -1538,14 +1647,15 @@ export default function AIDraftsApprovalPage() {
       {/* 3. Subtext below tabs & Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
         <p className="italic">
-          {activeTab === 'pending' && 'Incoming source dispatches awaiting AI Check → AI Magic Rewrite (0% Copy) → Auto-Publish.'}
-          {activeTab === 'auto_approving' && 'Stories checked & rewritten by AI, scheduled to publish live in 5 minutes.'}
+          {activeTab === 'latest' && 'Live dispatches from source website feeds before AI check.'}
+          {activeTab === 'pending' && 'Research and rewritten stories, including stories ready for editorial approval.'}
+          {activeTab === 'auto_approving' && 'Stories are scheduled to publish live when their countdown expires.'}
           {activeTab === 'approved' && 'AI History: Stories checked, rewritten (0% copy), and published live by AI.'}
           {activeTab === 'rejected' && 'Dismissed or skipped stories.'}
-          {activeTab === 'wire' && 'Live Autonomous Radar, video feeds, RSS wire channels, & scanning controls.'}
+          {activeTab === 'wire' && 'Register news sources and assign districts. This page does not search for or generate news.'}
         </p>
 
-        {activeTab !== 'wire' && (
+        {(activeTab !== 'wire' && activeTab !== 'latest') && (
           <div className="relative w-full sm:w-72">
             <input
               type="text"
@@ -1570,9 +1680,9 @@ export default function AIDraftsApprovalPage() {
 
       {/* 4. Story Cards List or Wire & Sources Workspace */}
       {activeTab === 'wire' ? (
-        <div className="pt-2">
-          <YouTubeMonitorWorkspace hideHeaderSwitcher={true} />
-        </div>
+        <SourceManagerWorkspace embedded />
+      ) : activeTab === 'latest' ? (
+        <RawSourcesWorkspace autoFetchInterval={autoFetchInterval} />
       ) : loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
@@ -1583,13 +1693,13 @@ export default function AIDraftsApprovalPage() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-12 text-center text-slate-500 dark:text-slate-400 space-y-2">
           <p className="text-2xl">📭</p>
           <p className="text-sm font-semibold text-slate-300">
-            No stories in {activeTab === 'pending' ? 'Pending AI Queue' : activeTab === 'auto_approving' ? 'Auto-approving queue (5m)' : activeTab === 'approved' ? 'AI History' : 'Rejected'}
+            No stories in             {activeTab === 'pending' ? 'Rewrite News' : activeTab === 'auto_approving' ? 'Auto-approving queue' : activeTab === 'approved' ? 'AI History' : 'Rejected'}
           </p>
           <p className="text-xs text-slate-500">
             {activeTab === 'pending'
-              ? 'New wire stories will arrive automatically or click ••• More to scan wires.'
+              ? 'New research and wire stories appear here for rewriting or editorial approval.'
               : activeTab === 'auto_approving'
-              ? 'When stories are scheduled for automatic approval, they count down here for 5 minutes before going live.'
+              ? 'Eligible rewritten stories publish automatically after a 3-minute countdown.'
               : 'AI-processed stories will appear here.'}
           </p>
         </div>
@@ -1639,6 +1749,11 @@ export default function AIDraftsApprovalPage() {
                     <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                       {draft.source_name || 'KJCPL Wire'}
                     </span>
+                    {draft.status === 'ready' && (
+                      <span className="rounded-md bg-cyan-50 dark:bg-cyan-950/70 px-2 py-0.5 font-semibold text-cyan-800 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/60">
+                        Researched · Ready for review
+                      </span>
+                    )}
                     {draft.district && (
                       <span className="rounded-md bg-cyan-50 dark:bg-cyan-950/80 text-cyan-800 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/60 px-2 py-0.5 font-medium capitalize">
                         📍 {draft.district}
@@ -1726,7 +1841,7 @@ export default function AIDraftsApprovalPage() {
 
                   {/* Actions (One Primary per Tab) */}
                   <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                    {activeTab === 'pending' && (
+                    {draft.status === 'pending' && activeTab === 'pending' && (
                       <>
                         <button
                           type="button"
@@ -1770,7 +1885,7 @@ export default function AIDraftsApprovalPage() {
                       );
                     })()}
 
-                    {activeTab === 'ready' && (
+                    {draft.status === 'ready' && activeTab === 'pending' && (
                       <>
                         <button
                           type="button"

@@ -1,6 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { runYouTubeHourlySync } from './youtube-monitor';
-import { runAutonomousNewsDiscovery, processPendingAutoPublishes, getCivicProblemsDailyStatus } from './autonomous-discovery';
+import { refreshRawNewsFeedCache } from './raw-feed-cache';
 
 let hasStarted = false;
 let timerId: NodeJS.Timeout | null = null;
@@ -41,6 +40,7 @@ async function recordScanTimestamp(service: any, intervalMinutes: number) {
       value: {
         ...(existing?.value || {}),
         last_scan_at: now.toISOString(),
+        last_news_latest_refresh_at: now.toISOString(),
         next_scan_at: nextScan.toISOString(),
         interval_minutes: intervalMinutes,
       },
@@ -58,28 +58,10 @@ function scheduleNextRun(service: any, delayMs: number) {
     try {
       const settings = await getSavedIntervalMinutes(service);
       if (settings.enabled) {
-        console.log(`[AutoNewsWorker] Running autonomous news discovery & sync (interval: ${settings.intervalMinutes}m)...`);
+        console.log(`[AutoNewsWorker] Refreshing News Latest RSS feeds (interval: ${settings.intervalMinutes}m)...`);
+        const result = await refreshRawNewsFeedCache(service);
         await recordScanTimestamp(service, settings.intervalMinutes);
-        // 1. Run Grounded Google Search Discovery (deposits straight into Pending Approval)
-        await runAutonomousNewsDiscovery(service).catch((err) =>
-          console.error('[AutoNewsWorker] Autonomous news discovery error:', err)
-        );
-        // 2. Check if today's civic grievances slot is ready (max 2/day, 6h interval)
-        const civicStatus = await getCivicProblemsDailyStatus(service).catch(() => null);
-        if (civicStatus?.canDiscoverNow) {
-          console.log(`[AutoNewsWorker] 🚨 Civic problem window open (today: ${civicStatus.currentToday}/2). Triggering ground report discovery...`);
-          await runAutonomousNewsDiscovery(service, { topic: 'civic_problems' }).catch((err) =>
-            console.error('[AutoNewsWorker] Civic problem discovery error:', err)
-          );
-        }
-        // 3. Run Broadcast Surveillance (deposits into Pending Review)
-        await runYouTubeHourlySync(service, { autoPublish: false }).catch((err) =>
-          console.error('[AutoNewsWorker] Broadcast surveillance sync error:', err)
-        );
-        // 4. Process any pending auto-publishes whose 5-min grace window has completed
-        await processPendingAutoPublishes(service).catch((err) =>
-          console.error('[AutoNewsWorker] Auto-publish processor error:', err)
-        );
+        console.log(`[AutoNewsWorker] Cached ${result.items.length} raw RSS stories for News Latest.`);
       }
       const nextDelay = Math.max(60_000, settings.intervalMinutes * 60_000);
       scheduleNextRun(service, nextDelay);
@@ -104,31 +86,17 @@ export function initBackgroundNewsWorker() {
 
   const service = createClient(url, key, { auth: { persistSession: false } });
 
-  console.log('[AutoNewsWorker] Initialized autonomous news discovery & surveillance worker.');
+  console.log('[AutoNewsWorker] Initialized RSS-only News Latest feed worker.');
 
-  // Run initial discovery & sync shortly after boot (15 seconds)
+  // Populate News Latest shortly after boot.
   setTimeout(async () => {
     try {
       const settings = await getSavedIntervalMinutes(service);
       if (settings.enabled) {
-        console.log(`[AutoNewsWorker] Running initial discovery & sync (interval: ${settings.intervalMinutes}m)...`);
+        console.log(`[AutoNewsWorker] Running initial News Latest RSS refresh (interval: ${settings.intervalMinutes}m)...`);
+        const result = await refreshRawNewsFeedCache(service);
         await recordScanTimestamp(service, settings.intervalMinutes);
-        await runAutonomousNewsDiscovery(service).catch((err) =>
-          console.error('[AutoNewsWorker] Initial news discovery error:', err)
-        );
-        const initCivic = await getCivicProblemsDailyStatus(service).catch(() => null);
-        if (initCivic?.canDiscoverNow) {
-          console.log(`[AutoNewsWorker] 🚨 Initial civic problem window open. Triggering ground report discovery...`);
-          await runAutonomousNewsDiscovery(service, { topic: 'civic_problems' }).catch((err) =>
-            console.error('[AutoNewsWorker] Initial civic discovery error:', err)
-          );
-        }
-        await runYouTubeHourlySync(service, { autoPublish: false }).catch((err) =>
-          console.error('[AutoNewsWorker] Initial broadcast sync error:', err)
-        );
-        await processPendingAutoPublishes(service).catch((err) =>
-          console.error('[AutoNewsWorker] Initial auto-publish processor error:', err)
-        );
+        console.log(`[AutoNewsWorker] Cached ${result.items.length} raw RSS stories for News Latest.`);
       }
       const nextDelay = Math.max(60_000, settings.intervalMinutes * 60_000);
       scheduleNextRun(service, nextDelay);

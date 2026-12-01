@@ -1,9 +1,9 @@
-name: Autonomous News Intelligence Cron
+name: News Latest Feed Radar & Publish Timer
 
 on:
   schedule:
-    # Hourly surveillance interval to preserve free tier CPU while ensuring continuous news coverage
-    - cron: '0 * * * *'
+    # Refresh the raw-feed cache and process the separate scheduled publish timer.
+    - cron: '*/5 * * * *'
   # Allows triggering manually from the GitHub Actions tab anytime
   workflow_dispatch:
 
@@ -14,22 +14,22 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Ping News Intelligence Endpoint
+      - name: Ping News Latest Feed Radar
         id: ping
         continue-on-error: true
         run: |
-          TARGETS=("${{ vars.ADMIN_URL }}" "${{ vars.NEXT_PUBLIC_SITE_URL }}" "https://admin.kjcpl.site" "https://www.kjcpl.site" "https://kjcpl.site" "https://jk-mda-admin.vercel.app")
+          TARGETS=("${{ vars.ADMIN_URL }}" "https://admin.kjcpl.site" "https://jk-mda-admin.vercel.app")
           SUCCESS=false
 
           for BASE_URL in "${TARGETS[@]}"; do
             [ -z "$BASE_URL" ] && continue
             ENDPOINT="${BASE_URL%/}/api/cron/news-intelligence"
-            echo "Attempting Autonomous News Intelligence cron at: ${ENDPOINT}"
+            echo "Attempting News Latest RSS feed refresh at: ${ENDPOINT}"
 
             HTTP_CODE=$(curl --silent --show-error --location --write-out "%{http_code}" --output response.json --request POST \
               --max-time 30 \
               -H "Content-Type: application/json" \
-              -H "User-Agent: GitHub-Actions-Newsroom-Cron/1.0" \
+              -H "User-Agent: GitHub-Actions-News-Latest-Feed-Radar/1.0" \
               -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
               -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
               "${ENDPOINT}" || echo "000")
@@ -38,8 +38,8 @@ jobs:
             cat response.json || true
             echo ""
 
-            if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ]; then
-              echo "✅ Successfully pinged newsroom cron at ${ENDPOINT} with HTTP ${HTTP_CODE}."
+            if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ] && jq -e '.success == true and .worker == "News Latest RSS Feed Radar"' response.json >/dev/null 2>&1; then
+              echo "✅ News Latest backend completed auto-approval at ${ENDPOINT}."
               SUCCESS=true
               echo "success=true" >> "$GITHUB_OUTPUT"
               break
@@ -49,7 +49,7 @@ jobs:
           done
 
           if [ "$SUCCESS" != "true" ]; then
-            echo "⚠️ Remote Vercel endpoint paused or unreachable. Engaging direct GitHub Actions runner fallback..."
+            echo "⚠️ No News Latest backend endpoint returned a valid worker response. Running the complete worker directly..."
             echo "success=false" >> "$GITHUB_OUTPUT"
             exit 1
           fi
@@ -75,13 +75,56 @@ jobs:
         if: steps.ping.outcome != 'success' || steps.ping.outputs.success != 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Execute Autonomous In-House News Intelligence ($0 Stack)
+      - name: Run News Latest Auto-Approval Worker (Direct Runner Fallback)
         if: steps.ping.outcome != 'success' || steps.ping.outputs.success != 'true'
-        run: node scripts/news-intel.mjs
+        run: pnpm --filter @kjin/admin exec tsx scripts/news-latest-auto-approval.mts
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          OPENROUTER_KEY: ${{ secrets.OPENROUTER_KEY || secrets.OPENROUTER_API_KEY }}
-          AI_MODELS: ${{ secrets.AI_MODELS || 'openrouter/free,nvidia/nemotron-3.5-lightning:free' }}
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://www.kjcpl.site' }}
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+
+      - name: Ping Separate Auto-Publish Timer
+        if: steps.ping.outcome == 'success' && steps.ping.outputs.success == 'true'
+        run: |
+          TARGETS=("${{ vars.ADMIN_URL }}" "https://admin.kjcpl.site" "https://jk-mda-admin.vercel.app")
+          SUCCESS=false
+
+          for BASE_URL in "${TARGETS[@]}"; do
+            [ -z "$BASE_URL" ] && continue
+            ENDPOINT="${BASE_URL%/}/api/cron/newsroom-auto-publish"
+            echo "Attempting separate auto-publish timer at: ${ENDPOINT}"
+
+            HTTP_CODE=$(curl --silent --show-error --location --write-out "%{http_code}" --output response-auto-publish.json --request POST \
+              --max-time 30 \
+              -H "Content-Type: application/json" \
+              -H "User-Agent: GitHub-Actions-Newsroom-Auto-Publish/1.0" \
+              -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+              -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+              "${ENDPOINT}" || echo "000")
+
+            echo "Response HTTP Status from ${BASE_URL}: ${HTTP_CODE}"
+            cat response-auto-publish.json || true
+            echo ""
+
+            if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ] && jq -e '.success == true and has("dueDrafts")' response-auto-publish.json >/dev/null 2>&1; then
+              echo "✅ Successfully ran separate auto-publish timer at ${ENDPOINT}."
+              SUCCESS=true
+              break
+            fi
+            echo "⚠️ Endpoint ${BASE_URL} responded with ${HTTP_CODE}. Checking next fallback..."
+          done
+
+          if [ "$SUCCESS" != "true" ]; then
+            echo "⚠️ Separate auto-publish timer could not reach any configured app endpoint."
+            exit 1
+          fi

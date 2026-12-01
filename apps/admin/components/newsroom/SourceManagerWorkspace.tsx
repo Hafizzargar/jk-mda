@@ -1,0 +1,853 @@
+'use client';
+
+import { useState, useEffect, useCallback, FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import { DISTRICT_GROUPS } from '@/lib/taxonomy-options';
+import { Button } from '@/components/Button';
+
+interface SourceItem {
+  id: string;
+  name: string;
+  authority: string;
+  feed_url: string;
+  source_type: 'rss' | 'official_portal' | 'api' | 'youtube_channel';
+  division: string | null;
+  district_slug: string | null;
+  topics: string[];
+  collection_frequency_minutes: number;
+  is_active: boolean;
+  last_successful_check: string | null;
+  last_error: string | null;
+  collection_status: 'idle' | 'checking' | 'healthy' | 'error' | 'unreachable';
+  attribution_terms: string | null;
+  youtube_channel_id: string | null;
+  is_owner_approved: boolean;
+  created_at: string;
+}
+
+interface WireFeedItem {
+  id: string;
+  name: string;
+  url: string;
+  region: string;
+  category: string;
+  priorityTier: 1 | 2 | 3 | 4;
+  status: 'active' | 'disabled';
+}
+
+export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolean }) {
+  const router = useRouter();
+  const [sources, setSources] = useState<SourceItem[]>([]);
+  const [wireFeeds, setWireFeeds] = useState<WireFeedItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showWireModal, setShowWireModal] = useState(false);
+  const [editingWireId, setEditingWireId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [wireName, setWireName] = useState('');
+  const [wireUrl, setWireUrl] = useState('');
+  const [wireRegion, setWireRegion] = useState('Chenab Valley');
+  const [wireCategory, setWireCategory] = useState('Local News');
+  const [wirePriority, setWirePriority] = useState<1 | 2 | 3 | 4>(1);
+  const [wireBusyId, setWireBusyId] = useState<string | null>(null);
+
+  // Form State
+  const [formName, setFormName] = useState('');
+  const [formAuthority, setFormAuthority] = useState('');
+  const [formUrl, setFormUrl] = useState('');
+  const [formType, setFormType] = useState<'rss' | 'official_portal' | 'api' | 'youtube_channel'>('official_portal');
+  const [formDistrict, setFormDistrict] = useState('');
+  const [formDivision, setFormDivision] = useState('');
+  const [formFrequency, setFormFrequency] = useState(60);
+  const [formAttribution, setFormAttribution] = useState('');
+  const [formYoutubeId, setFormYoutubeId] = useState('');
+  const [formOwnerApproved, setFormOwnerApproved] = useState(false);
+  const [formTopics, setFormTopics] = useState<string[]>(['administration']);
+
+  const loadSources = useCallback(async () => {
+    try {
+      setLoading(true);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        router.push('/login');
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role_key')
+        .eq('id', sessionData.session.user.id)
+        .single();
+
+      if (!profile || ['editor', 'author'].includes(profile.role_key)) {
+        router.push('/');
+        return;
+      }
+
+      const headers = { Authorization: `Bearer ${sessionData.session.access_token}` };
+      const [sourcesResponse, wiresResponse] = await Promise.all([
+        fetch('/api/newsroom/sources', { headers }),
+        fetch('/api/newsroom/youtube/channels', { headers }),
+      ]);
+      const [sourcesResult, wiresResult] = await Promise.all([
+        sourcesResponse.json(),
+        wiresResponse.json(),
+      ]);
+
+      const failures: string[] = [];
+      if (!sourcesResponse.ok) {
+        failures.push(sourcesResult.error || 'Failed to load source registry.');
+      } else {
+        setSources(sourcesResult.sources || []);
+      }
+      if (!wiresResponse.ok) {
+        failures.push(wiresResult.error || 'Failed to load newsroom wire feeds.');
+      } else {
+        setWireFeeds(wiresResult.wireFeeds || []);
+      }
+      if (failures.length > 0) throw new Error(failures.join(' '));
+    } catch (err) {
+      console.error(err);
+      setMessage({
+        text: err instanceof Error ? err.message : 'Network failure loading newsroom sources.',
+        type: 'error',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    void loadSources();
+  }, [loadSources]);
+
+  async function handleToggleSource(source: SourceItem) {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const nextActive = !source.is_active;
+      const res = await fetch('/api/newsroom/sources', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ id: source.id, is_active: nextActive }),
+      });
+
+      if (res.ok) {
+        setSources((prev) =>
+          prev.map((s) => (s.id === source.id ? { ...s, is_active: nextActive } : s))
+        );
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleDeleteSource(id: string) {
+    if (!confirm('Are you sure you want to remove this source from monitoring?')) return;
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch(`/api/newsroom/sources?id=${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+      });
+
+      if (res.ok) {
+        setSources((prev) => prev.filter((s) => s.id !== id));
+        setMessage({ text: 'Source deleted successfully.', type: 'success' });
+      } else {
+        setMessage({ text: 'Failed to delete source.', type: 'error' });
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleCreateSource(e: FormEvent) {
+    e.preventDefault();
+    try {
+      setSubmitting(true);
+      setMessage(null);
+
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/sources', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          name: formName,
+          authority: formAuthority,
+          feed_url: formUrl,
+          source_type: formType,
+          district_slug: formDistrict || null,
+          division: formDivision || null,
+          topics: formTopics,
+          collection_frequency_minutes: formFrequency,
+          attribution_terms: formAttribution,
+          youtube_channel_id: formYoutubeId,
+          is_owner_approved: formOwnerApproved,
+        }),
+      });
+
+      const result = await res.json();
+      if (res.ok) {
+        setMessage({ text: 'Source successfully registered and validated!', type: 'success' });
+        setShowAddModal(false);
+        // Reset form
+        setFormName('');
+        setFormAuthority('');
+        setFormUrl('');
+        setFormYoutubeId('');
+        await loadSources();
+      } else {
+        setMessage({ text: result.error || 'Failed to create source.', type: 'error' });
+      }
+    } catch (err) {
+      console.error(err);
+      setMessage({ text: 'Network error saving source.', type: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function openWireModal(feed?: WireFeedItem) {
+    setEditingWireId(feed?.id || null);
+    setWireName(feed?.name || '');
+    setWireUrl(feed?.url || '');
+    setWireRegion(feed?.region || 'Chenab Valley');
+    setWireCategory(feed?.category || 'Local News');
+    setWirePriority(feed?.priorityTier || 1);
+    setShowWireModal(true);
+    setMessage(null);
+  }
+
+  async function handleSaveWireFeed(e: FormEvent) {
+    e.preventDefault();
+    try {
+      setSubmitting(true);
+      setMessage(null);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+      const editing = editingWireId !== null;
+      const res = await fetch('/api/newsroom/youtube/channels', {
+        method: editing ? 'PATCH' : 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify(editing ? {
+          action: 'update_wire',
+          wire_id: editingWireId,
+          name: wireName,
+          url: wireUrl,
+          region: wireRegion,
+          category: wireCategory,
+          priorityTier: wirePriority,
+        } : {
+          type: 'wire',
+          wire_name: wireName,
+          wire_url: wireUrl,
+          region: wireRegion,
+          category: wireCategory,
+          priorityTier: wirePriority,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Failed to save wire feed.');
+
+      setShowWireModal(false);
+      setMessage({ text: result.message || 'Wire feed saved.', type: 'success' });
+      await loadSources();
+    } catch (err) {
+      console.error(err);
+      setMessage({
+        text: err instanceof Error ? err.message : 'Network error saving wire feed.',
+        type: 'error',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleWireFeed(feed: WireFeedItem) {
+    try {
+      setWireBusyId(feed.id);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+      const res = await fetch('/api/newsroom/youtube/channels', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'toggle_wire',
+          wire_id: feed.id,
+          wire_url: feed.url,
+          wire_name: feed.name,
+          enabled: feed.status === 'disabled',
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Failed to update wire feed status.');
+
+      setWireFeeds((previous) => previous.map((item) =>
+        item.id === feed.id ? { ...item, status: feed.status === 'disabled' ? 'active' : 'disabled' } : item
+      ));
+      setMessage({ text: `${feed.name} is now ${result.status}.`, type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setMessage({
+        text: err instanceof Error ? err.message : 'Network error updating wire feed.',
+        type: 'error',
+      });
+    } finally {
+      setWireBusyId(null);
+    }
+  }
+
+  async function handleDeleteWireFeed(feed: WireFeedItem) {
+    if (!confirm(`Delete "${feed.name}" from news intake? It will no longer be fetched.`)) return;
+
+    try {
+      setWireBusyId(feed.id);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+      const res = await fetch(
+        `/api/newsroom/youtube/channels?wire_id=${encodeURIComponent(feed.id)}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+        }
+      );
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Failed to delete wire feed.');
+
+      setWireFeeds((previous) => previous.filter((item) => item.id !== feed.id));
+      setMessage({ text: result.message || 'Wire feed deleted.', type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setMessage({
+        text: err instanceof Error ? err.message : 'Network error deleting wire feed.',
+        type: 'error',
+      });
+    } finally {
+      setWireBusyId(null);
+    }
+  }
+
+  return (
+    <div className={embedded ? 'w-full py-1' : 'mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8'}>
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-5 dark:border-slate-800">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-2xl">🔗</span>
+            <h1 className={`font-black text-slate-900 dark:text-white ${embedded ? 'text-lg' : 'text-2xl'}`}>
+              {embedded ? 'Source and district registry' : 'Official Government & News Source Registry'}
+            </h1>
+          </div>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Manage the RSS feeds used for news intake and register sources by district. Registry entries do not automatically generate articles.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {!embedded && (
+            <Button
+              href="/articles?view=ai"
+              variant="secondary"
+              size="md"
+              icon="🤖"
+            >
+              Back to AI Queue
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            icon="+"
+            onClick={() => setShowAddModal(true)}
+          >
+            Add Source
+          </Button>
+        </div>
+      </div>
+
+      {/* Message Banner */}
+      {message && (
+        <div
+          className={`mt-4 rounded-xl border p-4 text-xs font-semibold flex items-center justify-between ${
+            message.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+              : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
+          }`}
+        >
+          <span>{message.text}</span>
+          <button
+            type="button"
+            onClick={() => setMessage(null)}
+            className="text-slate-500 hover:text-slate-900 dark:hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <section className="mt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">News intake RSS &amp; wire feeds</h2>
+            <p className="mt-1 text-xs text-slate-500">Changes here control which feeds the newsroom collector reads.</p>
+          </div>
+          <Button type="button" variant="primary" size="sm" onClick={() => openWireModal()}>
+            Add Wire Feed
+          </Button>
+        </div>
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <table className="min-w-[900px] divide-y divide-slate-200 text-left text-xs dark:divide-slate-800 w-full">
+            <thead className="bg-slate-50 font-mono text-[11px] font-bold uppercase text-slate-500 dark:bg-slate-800/60">
+              <tr>
+                <th className="px-4 py-3">Feed</th>
+                <th className="px-4 py-3">Region &amp; Category</th>
+                <th className="px-4 py-3">Priority</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {loading ? (
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Loading news intake feeds...</td></tr>
+              ) : wireFeeds.length === 0 ? (
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">No wire feeds configured. Add a feed to start monitoring it.</td></tr>
+              ) : wireFeeds.map((feed) => (
+                <tr key={feed.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                  <td className="px-4 py-3">
+                    <p className="font-bold text-slate-900 dark:text-white">{feed.name}</p>
+                    <a href={feed.url} target="_blank" rel="noopener noreferrer" className="mt-1 block max-w-lg truncate font-mono text-[10px] text-cyan-600 hover:underline dark:text-cyan-400">
+                      {feed.url}
+                    </a>
+                  </td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                    <p>{feed.region}</p>
+                    <p className="text-[10px] text-slate-500">{feed.category}</p>
+                  </td>
+                  <td className="px-4 py-3">Tier {feed.priorityTier}</td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
+                      feed.status === 'active'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    }`}>{feed.status}</span>
+                  </td>
+                  <td className="space-x-1 px-4 py-3 text-right">
+                    <Button type="button" size="sm" variant="secondary" disabled={wireBusyId === feed.id} onClick={() => openWireModal(feed)}>
+                      Edit
+                    </Button>
+                    <Button type="button" size="sm" variant={feed.status === 'active' ? 'amber' : 'secondary'} disabled={wireBusyId === feed.id} onClick={() => void handleToggleWireFeed(feed)}>
+                      {wireBusyId === feed.id ? 'Saving...' : feed.status === 'active' ? 'Disable' : 'Enable'}
+                    </Button>
+                    <Button type="button" size="sm" variant="danger" disabled={wireBusyId === feed.id} onClick={() => void handleDeleteWireFeed(feed)}>
+                      Delete
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Registered source table */}
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <table className="min-w-[900px] divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs w-full">
+          <thead className="bg-slate-50 dark:bg-slate-800/60 font-mono text-[11px] font-bold text-slate-500 uppercase">
+            <tr>
+              <th className="px-4 py-3.5">Source &amp; Authority</th>
+              <th className="px-4 py-3.5">Type &amp; Region</th>
+              <th className="px-4 py-3.5">Topics</th>
+              <th className="px-4 py-3.5">Collection Status</th>
+              <th className="px-4 py-3.5">Last Checked</th>
+              <th className="px-4 py-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500 font-semibold">
+                  Loading source registry...
+                </td>
+              </tr>
+            ) : sources.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  No sources registered. Click &quot;Add Source&quot; to begin.
+                </td>
+              </tr>
+            ) : (
+              sources.map((src) => (
+                <tr key={src.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                  {/* Name & URL */}
+                  <td className="px-4 py-3.5">
+                    <p className="font-extrabold text-slate-900 dark:text-white">{src.name}</p>
+                    <p className="text-[11px] text-slate-500">{src.authority}</p>
+                    <a
+                      href={src.feed_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-cyan-600 hover:underline dark:text-cyan-400 font-mono truncate max-w-xs block"
+                    >
+                      {src.feed_url}
+                    </a>
+                  </td>
+
+                  {/* Type & District */}
+                  <td className="px-4 py-3.5">
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-bold uppercase text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {src.source_type.replace(/_/g, ' ')}
+                    </span>
+                    <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {src.district_slug ? `📍 ${src.district_slug.toUpperCase()}` : src.division || 'All Regions'}
+                    </p>
+                    {src.source_type === 'youtube_channel' && (
+                      <span className={`inline-block mt-1 text-[10px] font-bold ${src.is_owner_approved ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        {src.is_owner_approved ? '✓ Owner Approved' : '⚠️ Pending Approval'}
+                      </span>
+                    )}
+                  </td>
+
+                  {/* Topics */}
+                  <td className="px-4 py-3.5">
+                    <div className="flex flex-wrap gap-1 max-w-xs">
+                      {src.topics.map((t, idx) => (
+                        <span
+                          key={idx}
+                          className="rounded-full bg-slate-100 px-1.5 py-0.2 text-[9px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                        >
+                          {t.replace(/_/g, ' ')}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+
+                  {/* Health status */}
+                  <td className="px-4 py-3.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                        src.collection_status === 'healthy'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : src.collection_status === 'error'
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      <span>{src.collection_status}</span>
+                    </span>
+                    {src.last_error && (
+                      <p className="mt-1 text-[10px] text-rose-600 truncate max-w-xs">{src.last_error}</p>
+                    )}
+                  </td>
+
+                  {/* Last Checked */}
+                  <td className="px-4 py-3.5 text-slate-500 font-mono text-[11px]">
+                    {src.last_successful_check
+                      ? new Date(src.last_successful_check).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                      : 'Never'}
+                  </td>
+
+                  {/* Actions */}
+                  <td className="px-4 py-3.5 text-right space-x-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={src.is_active ? 'secondary' : 'amber'}
+                      onClick={() => handleToggleSource(src)}
+                    >
+                      {src.is_active ? 'Active' : 'Disabled'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      onClick={() => handleDeleteSource(src.id)}
+                    >
+                      Delete
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Add Source Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Add Official or News Source
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateSource} className="mt-4 space-y-4 text-xs font-semibold">
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1">Source Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. District Doda Administration"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1">Authority / Department</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. District Magistrate Doda / J&K Police"
+                  value={formAuthority}
+                  onChange={(e) => setFormAuthority(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1">Source Type</label>
+                  <select
+                    value={formType}
+                    onChange={(e) => setFormType(e.target.value as 'rss' | 'official_portal' | 'api' | 'youtube_channel')}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    <option value="official_portal">Official Government Portal</option>
+                    <option value="rss">RSS Feed</option>
+                    <option value="api">API Endpoint</option>
+                    <option value="youtube_channel">YouTube Channel</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1">Applicable District</label>
+                  <select
+                    value={formDistrict}
+                    onChange={(e) => {
+                      const dist = e.target.value;
+                      setFormDistrict(dist);
+                      if (dist === 'doda' || dist === 'kishtwar' || dist === 'ramban') {
+                        setFormDivision('Chenab Valley');
+                      } else if (dist === 'rajouri' || dist === 'poonch') {
+                        setFormDivision('Pir Panjal');
+                      } else if (dist === 'leh' || dist === 'kargil') {
+                        setFormDivision('Leh & Ladakh');
+                      } else {
+                        setFormDivision('National');
+                      }
+                    }}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    <option value="">State / National / All</option>
+                    {DISTRICT_GROUPS.map((grp) => (
+                      <optgroup key={grp.region} label={grp.region}>
+                        {grp.districts.map((d) => (
+                          <option key={d.slug} value={d.slug}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1">
+                    Check Frequency (mins)
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={1440}
+                    value={formFrequency}
+                    onChange={(e) => setFormFrequency(Number(e.target.value) || 60)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1">
+                    Attribution Terms
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Official Government Notice"
+                    value={formAttribution}
+                    onChange={(e) => setFormAttribution(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1">
+                  Primary Topics (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. road_closures, accidents, weather_disaster"
+                  value={formTopics.join(', ')}
+                  onChange={(e) =>
+                    setFormTopics(
+                      e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                    )
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1">
+                  Feed / Portal URL (Strict SSRF Checked)
+                </label>
+                <input
+                  type="url"
+                  required
+                  placeholder="https://doda.gov.in/ or https://pib.gov.in/..."
+                  value={formUrl}
+                  onChange={(e) => setFormUrl(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+
+              {formType === 'youtube_channel' && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-950/20 space-y-2">
+                  <div>
+                    <label className="block text-amber-900 dark:text-amber-200 mb-1 font-bold">
+                      YouTube Channel ID
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="UC..."
+                      value={formYoutubeId}
+                      onChange={(e) => setFormYoutubeId(e.target.value)}
+                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-mono text-xs dark:bg-slate-900 dark:border-amber-800"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formOwnerApproved}
+                      onChange={(e) => setFormOwnerApproved(e.target.checked)}
+                      className="rounded text-amber-600"
+                    />
+                    <span className="text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                      I confirm this channel is explicitly owner-approved for KJCPL monitoring.
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              {showWireModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+                  <form onSubmit={handleSaveWireFeed} className="w-full max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                      <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                        {editingWireId ? 'Edit news intake feed' : 'Add news intake feed'}
+                      </h2>
+                      <button type="button" onClick={() => setShowWireModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-slate-700 dark:text-slate-300">Feed Name</label>
+                      <input required maxLength={200} value={wireName} onChange={(event) => setWireName(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-slate-700 dark:text-slate-300">RSS Feed URL</label>
+                      <input required type="url" value={wireUrl} onChange={(event) => setWireUrl(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="mb-1 block text-slate-700 dark:text-slate-300">Region</label>
+                        <input required maxLength={100} value={wireRegion} onChange={(event) => setWireRegion(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-slate-700 dark:text-slate-300">Category</label>
+                        <input required maxLength={100} value={wireCategory} onChange={(event) => setWireCategory(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-slate-700 dark:text-slate-300">Priority</label>
+                        <select value={wirePriority} onChange={(event) => setWirePriority(Number(event.target.value) as 1 | 2 | 3 | 4)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                          <option value={1}>Tier 1 — Regional</option>
+                          <option value={2}>Tier 2 — National</option>
+                          <option value={3}>Tier 3 — Strategic</option>
+                          <option value={4}>Tier 4 — International</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <Button type="button" variant="secondary" size="md" onClick={() => setShowWireModal(false)}>Cancel</Button>
+                      <Button type="submit" variant="primary" size="md" disabled={submitting} isLoading={submitting}>
+                        {submitting ? 'Saving...' : editingWireId ? 'Save Feed' : 'Add Feed'}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setShowAddModal(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={submitting}
+                  isLoading={submitting}
+                >
+                  {submitting ? 'Validating URL...' : 'Register Source'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
