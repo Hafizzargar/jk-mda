@@ -9,9 +9,24 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPA
 if (!supabaseUrl || !serviceRoleKey) {
   throw new Error('SUPABASE_URL and SUPABASE_SERVICE_KEY are required for News Latest auto-approval.');
 }
+if (!process.env.SMTP_USER?.trim() || !process.env.SMTP_PASS?.trim()) {
+  throw new Error('SMTP_USER and SMTP_PASS are required before the direct auto-approval worker can run.');
+}
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = supabaseUrl;
 const service = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+
+const { data: administrators, error: administratorsError } = await service
+  .from('profiles')
+  .select('email, role_key, role')
+  .eq('status', 'active')
+  .in('role_key', ['owner', 'superadmin']);
+if (administratorsError) {
+  throw new Error(`Could not resolve owner/superadmin email: ${administratorsError.message}`);
+}
+if (!(administrators || []).some((profile) => typeof profile.email === 'string' && profile.email.includes('@'))) {
+  throw new Error('No active owner or superadmin email is configured for approval alerts.');
+}
 
 const { data: settingsRow, error: settingsError } = await service
   .from('site_settings')
