@@ -185,7 +185,7 @@ const DEFAULT_BEAT_QUOTAS: Record<string, BeatDefinition> = {
 
 export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHeaderSwitcher?: boolean }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'radar' | 'drafts' | 'channels' | 'approved'>('radar');
+  const [activeTab, setActiveTab] = useState<'radar' | 'drafts' | 'channels' | 'approved' | 'pending_review'>('radar');
   const [draftSubFilter, setDraftSubFilter] = useState<'pending' | 'fresh' | 'approved' | 'all'>('pending');
   const [channels, setChannels] = useState<YouTubeSource[]>([]);
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
@@ -574,18 +574,18 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
       const tabParam = urlParams.get('tab');
-      if (tabParam === 'drafts' || tabParam === 'channels' || tabParam === 'radar' || tabParam === 'approved') {
-        setActiveTab(tabParam);
+      if (tabParam === 'drafts' || tabParam === 'channels' || tabParam === 'radar' || tabParam === 'approved' || tabParam === 'pending_review') {
+        setActiveTab(tabParam as any);
       } else {
         const savedTab = localStorage.getItem('kjin_newsroom_active_tab');
-        if (savedTab === 'drafts' || savedTab === 'channels' || savedTab === 'radar' || savedTab === 'approved') {
+        if (savedTab === 'drafts' || savedTab === 'channels' || savedTab === 'radar' || savedTab === 'approved' || savedTab === 'pending_review') {
           setActiveTab(savedTab as any);
         }
       }
     }
   }, []);
 
-  const handleTabChange = (tab: 'radar' | 'drafts' | 'channels' | 'approved') => {
+  const handleTabChange = (tab: 'radar' | 'drafts' | 'channels' | 'approved' | 'pending_review') => {
     setActiveTab(tab);
     setCurrentPage(1);
     if (typeof window !== 'undefined') {
@@ -1027,6 +1027,75 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
       setTimeout(() => setFeedback(null), 5000);
     } finally {
       setIsTogglingAutoPublish(false);
+    }
+  };
+
+  const handlePublishNow = async (articleId: string) => {
+    setPublishingArticleId(articleId);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Not authenticated.');
+
+      const res = await fetch('/api/newsroom/auto-publish', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'publish_now',
+          article_id: articleId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to publish story.');
+      }
+
+      setDiscoveredArticles((prev) =>
+        prev.map((item) => (item.id === articleId ? { ...item, status: 'published' } : item))
+      );
+      setFeedback({
+        type: 'success',
+        text: '🚀 Breaking story approved & published live to the public website immediately!',
+      });
+      setTimeout(() => setFeedback(null), 4000);
+      await loadData();
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Publish now failed.',
+      });
+      setTimeout(() => setFeedback(null), 4000);
+    } finally {
+      setPublishingArticleId(null);
+    }
+  };
+
+  const handleDismissArticle = async (articleId: string) => {
+    try {
+      const art = discoveredArticles.find((a) => a.id === articleId);
+      if (art?.isAiDraft) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (token) {
+          fetch('/api/newsroom/ai-drafts', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ draft_id: articleId, action: 'reject' }),
+          }).catch(() => {});
+        }
+      }
+      setDiscoveredArticles((prev) => prev.filter((a) => a.id !== articleId));
+      setFeedback({
+        type: 'success',
+        text: 'Story dismissed from pending review queue.',
+      });
+      setTimeout(() => setFeedback(null), 3000);
+    } catch {
+      setDiscoveredArticles((prev) => prev.filter((a) => a.id !== articleId));
     }
   };
 
@@ -1925,6 +1994,7 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
   const approvedVideosCount = approvedVideos.length;
   const pendingDraftsCount = pendingVideos.length;
   const freshVideosCount = freshVideos.length;
+  const pendingReviewArticles = discoveredArticles.filter((a) => a.status === 'review' || a.status === 'draft' || a.isAiDraft);
 
   const filteredVideos = videos.filter((v) => {
     if (draftSubFilter === 'pending' && v.processing_status !== 'draft_proposed') return false;
@@ -2128,6 +2198,25 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
         >
           <span>Approved articles</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabChange('pending_review')}
+          className={`flex items-center gap-2 pb-3 text-sm transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === 'pending_review'
+              ? 'border-b-2 border-amber-500 dark:border-amber-400 text-slate-900 dark:text-white font-bold'
+              : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
+          }`}
+        >
+          <span>⏳ Pending approval</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-bold border ${
+            pendingReviewArticles.length > 0
+              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border-amber-300 dark:border-amber-700 animate-pulse'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
+          }`}>
+            {pendingReviewArticles.length}
+          </span>
+        </button>
       </div>
 
       {/* Tab 1: Ground Radar */}
@@ -2158,6 +2247,90 @@ export function YouTubeMonitorWorkspace({ hideHeaderSwitcher = false }: { hideHe
           </div>
         </div>
       </div>
+      )}
+
+      {/* Tab: Pending Approval Queue */}
+      {activeTab === 'pending_review' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span>⏳ Pending Approval Queue ({pendingReviewArticles.length})</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Discovered breaking stories from autonomous radar dispatches &amp; wire feeds awaiting editorial review.
+              </p>
+            </div>
+          </div>
+
+          {pendingReviewArticles.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-12 text-center text-slate-500 space-y-2">
+              <p className="text-3xl">📭</p>
+              <p className="text-sm font-semibold text-slate-300">No stories in Pending Approval queue</p>
+              <p className="text-xs text-slate-500">
+                When new breaking events are discovered by the radar, they appear here for your review.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {pendingReviewArticles.map((art) => (
+                <div
+                  key={art.id}
+                  className="rounded-xl border border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/20 p-4.5 space-y-3 flex flex-col justify-between shadow-xs"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-amber-700 dark:text-amber-400">
+                        📍 {art.district ? art.district.toUpperCase() : art.category}
+                      </span>
+                      <span className="text-slate-400">{formatTimeAgo(art.created_at)}</span>
+                    </div>
+
+                    <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
+                      {art.title}
+                    </h4>
+
+                    {art.summary && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-3">
+                        {art.summary}
+                      </p>
+                    )}
+
+                    <div className="text-[11px] text-slate-400 truncate">
+                      Source: {art.source_name || 'Ground Radar Wire'}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-amber-200/50 dark:border-amber-900/40 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      disabled={publishingArticleId === art.id}
+                      onClick={() => handlePublishNow(art.id)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                      {publishingArticleId === art.id ? 'Publishing...' : '⚡ Publish Live Now'}
+                    </button>
+
+                    <Link
+                      href={`/articles/${art.id}`}
+                      className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline"
+                    >
+                      Edit →
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDismissArticle(art.id)}
+                      className="text-xs text-rose-500 hover:text-rose-400 font-semibold cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
