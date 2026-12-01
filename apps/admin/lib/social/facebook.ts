@@ -100,6 +100,12 @@ export async function testFacebookConnection(pageId: string, token: string): Pro
           error: 'This Meta Access Token has EXPIRED. Please generate a Never-Expiring Page Access Token (see guide below).',
         };
       }
+      if (rawMsg.toLowerCase().includes('application has been deleted') || rawMsg.toLowerCase().includes('error validating application')) {
+        return {
+          success: false,
+          error: 'Meta App Deleted or Invalid: The Meta Developer App associated with this Page Access Token was deleted or unlinked on Meta for Developers (developers.facebook.com). Please generate a fresh Page Access Token in Meta Graph API Explorer and update it in Settings ➔ Facebook Broadcast.',
+        };
+      }
       return {
         success: false,
         error: rawMsg,
@@ -299,6 +305,8 @@ export async function postArticleToFacebook(
         let errMsg = feedData.error?.message || photoData.error?.message || `Failed to post to Facebook Page (status ${photoRes.status})`;
         if (errMsg.toLowerCase().includes('expired') || errMsg.toLowerCase().includes('session has expired')) {
           errMsg = 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Page Access Token in Settings ➔ Facebook.';
+        } else if (errMsg.toLowerCase().includes('application has been deleted') || errMsg.toLowerCase().includes('error validating application')) {
+          errMsg = 'Meta App Deleted or Invalid: The Meta Developer App linked to this token was deleted or unlinked on Meta for Developers. Please generate a fresh Page Access Token at developers.facebook.com and update it in Settings ➔ Facebook Broadcast.';
         } else if (errMsg.toLowerCase().includes('request limit') || errMsg.toLowerCase().includes('rate limit')) {
           errMsg = 'Facebook Page API rate limit reached. Meta temporarily throttles when many requests are made in an hour. Please wait a few minutes before broadcasting again.';
         } else if (errMsg.toLowerCase().includes('pages_read_engagement') || errMsg.toLowerCase().includes('pages_manage_metadata') || errMsg.toLowerCase().includes('impersonating a user') || errMsg.toLowerCase().includes('permission(s) must be granted')) {

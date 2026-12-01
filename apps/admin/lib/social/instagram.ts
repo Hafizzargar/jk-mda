@@ -148,6 +148,13 @@ export function formatMetaInstagramError(errorObj: any, status: number): string 
     return 'Meta Instagram publishing limit reached: Meta enforces a strict daily limit of 25 posts per 24 hours per Instagram account and an hourly API request limit. Your Facebook page is unaffected because Facebook uses separate, higher limits. Please wait for Meta\'s rate limit window to reset (typically 30–60 minutes for call spikes, or rolling 24h for post quota).';
   }
 
+  if (
+    rawMsg.toLowerCase().includes('application has been deleted') ||
+    rawMsg.toLowerCase().includes('error validating application')
+  ) {
+    return 'Meta Developer App Deleted or Invalid: The Meta Developer App linked to this token was deleted or unlinked on Meta for Developers. Please generate a fresh Access Token at developers.facebook.com and update it in Settings ➔ Instagram.';
+  }
+
   if (rawMsg.toLowerCase().includes('expired') || rawMsg.toLowerCase().includes('session has expired') || code === 190) {
     return 'Meta Access Token has EXPIRED. Please generate a Never-Expiring Token in Settings ➔ Instagram.';
   }
@@ -170,6 +177,12 @@ export async function testInstagramConnection(accountId: string, token: string):
 
     if (!res.ok || data.error) {
       const rawMsg = data.error?.message || `Meta Graph API returned HTTP ${res.status}`;
+      if (rawMsg.toLowerCase().includes('application has been deleted') || rawMsg.toLowerCase().includes('error validating application')) {
+        return {
+          success: false,
+          error: 'Meta Developer App Deleted or Invalid: The Meta App associated with this Access Token was deleted or unlinked on Meta for Developers. Please generate a fresh Access Token and paste it in Settings ➔ Instagram.',
+        };
+      }
       if (rawMsg.toLowerCase().includes('expired') || rawMsg.toLowerCase().includes('session has expired')) {
         return {
           success: false,
