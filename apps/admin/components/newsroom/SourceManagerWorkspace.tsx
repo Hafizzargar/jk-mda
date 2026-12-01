@@ -36,14 +36,35 @@ interface WireFeedItem {
   status: 'active' | 'disabled';
 }
 
+interface FamousPersonItem {
+  id: string;
+  name: string;
+  title: string;
+  region: string;
+  district: string;
+  defaultDateline: string;
+  category: string;
+  topics: string[];
+  searchQuery?: string;
+  bio?: string;
+  isMonitored?: boolean;
+  priority?: 'high' | 'normal';
+  trackingMode?: 'auto' | 'manual';
+  approvalPolicy?: 'mandatory_review' | 'auto_publish';
+}
+
 export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
+  const [activeRegistryTab, setActiveRegistryTab] = useState<'feeds' | 'sources' | 'famous'>('feeds');
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [wireFeeds, setWireFeeds] = useState<WireFeedItem[]>([]);
+  const [famousPersons, setFamousPersons] = useState<FamousPersonItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showWireModal, setShowWireModal] = useState(false);
+  const [showFamousModal, setShowFamousModal] = useState(false);
   const [editingWireId, setEditingWireId] = useState<string | null>(null);
+  const [editingFamousId, setEditingFamousId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [wireName, setWireName] = useState('');
@@ -52,6 +73,20 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
   const [wireCategory, setWireCategory] = useState('Local News');
   const [wirePriority, setWirePriority] = useState<1 | 2 | 3 | 4>(1);
   const [wireBusyId, setWireBusyId] = useState<string | null>(null);
+  const [famousBusyId, setFamousBusyId] = useState<string | null>(null);
+
+  // Famous Person modal form state
+  const [famousName, setFamousName] = useState('');
+  const [famousTitle, setFamousTitle] = useState('');
+  const [famousRegion, setFamousRegion] = useState('Chenab Valley');
+  const [famousDistrict, setFamousDistrict] = useState('Doda');
+  const [famousDateline, setFamousDateline] = useState('DODA —');
+  const [famousCategory, setFamousCategory] = useState('Politics');
+  const [famousTopics, setFamousTopics] = useState('Healthcare, Public Works, Roads, Electricity, Assembly');
+  const [famousSearchQuery, setFamousSearchQuery] = useState('');
+  const [famousBio, setFamousBio] = useState('');
+  const [famousTrackingMode, setFamousTrackingMode] = useState<'auto' | 'manual'>('auto');
+  const [famousApprovalPolicy, setFamousApprovalPolicy] = useState<'mandatory_review' | 'auto_publish'>('mandatory_review');
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -87,13 +122,15 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
       }
 
       const headers = { Authorization: `Bearer ${sessionData.session.access_token}` };
-      const [sourcesResponse, wiresResponse] = await Promise.all([
+      const [sourcesResponse, wiresResponse, famousResponse] = await Promise.all([
         fetch('/api/newsroom/sources', { headers }),
         fetch('/api/newsroom/youtube/channels', { headers }),
+        fetch('/api/newsroom/public-figures', { headers }),
       ]);
-      const [sourcesResult, wiresResult] = await Promise.all([
+      const [sourcesResult, wiresResult, famousResult] = await Promise.all([
         sourcesResponse.json(),
         wiresResponse.json(),
+        famousResponse.json().catch(() => ({ figures: [] })),
       ]);
 
       const failures: string[] = [];
@@ -106,6 +143,9 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
         failures.push(wiresResult.error || 'Failed to load newsroom wire feeds.');
       } else {
         setWireFeeds(wiresResult.wireFeeds || []);
+      }
+      if (famousResponse.ok && Array.isArray(famousResult.figures)) {
+        setFamousPersons(famousResult.figures);
       }
       if (failures.length > 0) throw new Error(failures.join(' '));
     } catch (err) {
@@ -351,6 +391,227 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
     }
   }
 
+  function openFamousModal(person?: FamousPersonItem) {
+    setEditingFamousId(person?.id || null);
+    setFamousName(person?.name || '');
+    setFamousTitle(person?.title || '');
+    setFamousRegion(person?.region || 'Chenab Valley');
+    setFamousDistrict(person?.district || 'Doda');
+    setFamousDateline(person?.defaultDateline || 'DODA —');
+    setFamousCategory(person?.category || 'Politics');
+    setFamousTopics(person?.topics?.join(', ') || 'Healthcare, Public Works, Roads, Electricity, Assembly');
+    setFamousSearchQuery(person?.searchQuery || '');
+    setFamousBio(person?.bio || '');
+    setFamousTrackingMode(person?.trackingMode || 'auto');
+    setFamousApprovalPolicy(person?.approvalPolicy || 'mandatory_review');
+    setShowFamousModal(true);
+    setMessage(null);
+  }
+
+  async function persistFamousPersons(nextList: FamousPersonItem[], successText: string) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+    const res = await fetch('/api/newsroom/public-figures', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sessionData.session.access_token}`,
+      },
+      body: JSON.stringify({ figures: nextList }),
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to save Famous Person registry.');
+
+    setFamousPersons(nextList);
+    setMessage({ text: successText, type: 'success' });
+  }
+
+  async function handleSaveFamousPerson(e: FormEvent) {
+    e.preventDefault();
+    if (!famousName.trim() || !famousTitle.trim()) {
+      setMessage({ text: 'Name and designation are required.', type: 'error' });
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setMessage(null);
+      const topicsArray = famousTopics
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      let nextList: FamousPersonItem[];
+      if (editingFamousId) {
+        nextList = famousPersons.map((p) =>
+          p.id === editingFamousId
+            ? {
+                ...p,
+                name: famousName.trim(),
+                title: famousTitle.trim(),
+                region: famousRegion,
+                district: famousDistrict,
+                defaultDateline: famousDateline.trim() || `${famousDistrict.toUpperCase()} —`,
+                category: famousCategory,
+                topics: topicsArray,
+                searchQuery: famousSearchQuery.trim() || undefined,
+                bio: famousBio.trim() || undefined,
+                trackingMode: famousTrackingMode,
+                approvalPolicy: famousApprovalPolicy,
+              }
+            : p
+        );
+      } else {
+        const baseId = famousName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || `person-${Date.now()}`;
+        const uniqueId = famousPersons.some((p) => p.id === baseId) ? `${baseId}-${Date.now().toString(36)}` : baseId;
+        const created: FamousPersonItem = {
+          id: uniqueId,
+          name: famousName.trim(),
+          title: famousTitle.trim(),
+          region: famousRegion,
+          district: famousDistrict,
+          defaultDateline: famousDateline.trim() || `${famousDistrict.toUpperCase()} —`,
+          category: famousCategory,
+          topics: topicsArray,
+          searchQuery: famousSearchQuery.trim() || `"${famousName.trim()}" ${famousDistrict}`,
+          bio: famousBio.trim() || undefined,
+          isMonitored: true,
+          priority: 'high',
+          trackingMode: famousTrackingMode,
+          approvalPolicy: famousApprovalPolicy,
+        };
+        nextList = [created, ...famousPersons];
+      }
+
+      await persistFamousPersons(
+        nextList,
+        editingFamousId ? `Updated ${famousName.trim()} in Famous Person registry.` : `Added ${famousName.trim()} to Famous Person registry.`
+      );
+      setShowFamousModal(false);
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to save famous person.',
+        type: 'error',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleFamousTracking(person: FamousPersonItem) {
+    try {
+      setFamousBusyId(person.id);
+      const nextMode: 'auto' | 'manual' = person.trackingMode === 'manual' ? 'auto' : 'manual';
+      const nextList = famousPersons.map((p) =>
+        p.id === person.id ? { ...p, trackingMode: nextMode, isMonitored: nextMode === 'auto' } : p
+      );
+      await persistFamousPersons(
+        nextList,
+        `${person.name} tracking switched to ${nextMode === 'auto' ? 'Auto' : 'Manual'}.`
+      );
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to update famous person status.',
+        type: 'error',
+      });
+    } finally {
+      setFamousBusyId(null);
+    }
+  }
+
+  async function handleDeleteFamousPerson(person: FamousPersonItem) {
+    if (!confirm(`Remove "${person.name}" from the Famous Person list?`)) return;
+    try {
+      setFamousBusyId(person.id);
+      const nextList = famousPersons.filter((p) => p.id !== person.id);
+      await persistFamousPersons(nextList, `Removed ${person.name} from Famous Person registry.`);
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to remove famous person.',
+        type: 'error',
+      });
+    } finally {
+      setFamousBusyId(null);
+    }
+  }
+
+  async function handleAddFamousToWireFeeds(person: FamousPersonItem) {
+    try {
+      setFamousBusyId(person.id);
+      setMessage(null);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+      const feedUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(person.searchQuery || person.name)}+when:2d&hl=en-IN&gl=IN&ceid=IN:en`;
+      const res = await fetch('/api/newsroom/youtube/channels', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          type: 'wire',
+          wire_name: `${person.name} (Google News)`,
+          wire_url: feedUrl,
+          region: person.region || 'Jammu & Kashmir',
+          category: person.category || 'Local News',
+          priorityTier: 1,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Could not add RSS feed for this person.');
+
+      setMessage({ text: `Added "${person.name} (Google News)" to Feeds! Live news will flow into News Latest.`, type: 'success' });
+      await loadSources();
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to add RSS feed for famous person.',
+        type: 'error',
+      });
+    } finally {
+      setFamousBusyId(null);
+    }
+  }
+
+  async function handleDraftFamousStory(person: FamousPersonItem) {
+    try {
+      setFamousBusyId(person.id);
+      setMessage(null);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+      const res = await fetch('/api/newsroom/public-figures/synthesize', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          figureId: person.id,
+          autoPublish: false,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Gemini could not synthesize a story.');
+
+      setMessage({
+        text: `Drafted story for ${person.name}: "${result.article?.title || 'Queued for Review'}"`,
+        type: 'success',
+      });
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to draft story with Gemini.',
+        type: 'error',
+      });
+    } finally {
+      setFamousBusyId(null);
+    }
+  }
+
   return (
     <div className={embedded ? 'w-full py-1' : 'mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8'}>
       {/* Header */}
@@ -367,7 +628,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {!embedded && (
             <Button
               href="/articles?view=ai"
@@ -378,16 +639,100 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
               Back to AI Queue
             </Button>
           )}
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            icon="+"
-            onClick={() => setShowAddModal(true)}
-          >
-            Add Source
-          </Button>
+          {activeRegistryTab === 'feeds' && (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              icon="+"
+              onClick={() => openWireModal()}
+            >
+              Add Wire Feed
+            </Button>
+          )}
+          {activeRegistryTab === 'sources' && (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              icon="+"
+              onClick={() => setShowAddModal(true)}
+            >
+              Add Source
+            </Button>
+          )}
+          {activeRegistryTab === 'famous' && (
+            <>
+              <Button
+                href="/newsroom/public-figures"
+                variant="secondary"
+                size="md"
+              >
+                Full Speech Desk
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                icon="+"
+                onClick={() => openFamousModal()}
+              >
+                Add Famous Person
+              </Button>
+            </>
+          )}
         </div>
+      </div>
+
+      {/* 3 Sub-Tabs: 1. Feeds | 2. Source & Authority | 3. Famous Person */}
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => setActiveRegistryTab('feeds')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+            activeRegistryTab === 'feeds'
+              ? 'border-cyan-500 bg-cyan-50 text-cyan-900 shadow-2xs dark:bg-cyan-950/60 dark:text-cyan-200'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <span>📡</span>
+          <span>1. Feeds</span>
+          <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] dark:bg-slate-800">
+            {wireFeeds.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveRegistryTab('sources')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+            activeRegistryTab === 'sources'
+              ? 'border-emerald-500 bg-emerald-50 text-emerald-900 shadow-2xs dark:bg-emerald-950/60 dark:text-emerald-200'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <span>🏛️</span>
+          <span>2. Source &amp; Authority</span>
+          <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] dark:bg-slate-800">
+            {sources.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveRegistryTab('famous')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+            activeRegistryTab === 'famous'
+              ? 'border-amber-500 bg-amber-50 text-amber-900 shadow-2xs dark:bg-amber-950/60 dark:text-amber-200'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <span>🌟</span>
+          <span>3. Famous Person</span>
+          <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] dark:bg-slate-800">
+            {famousPersons.length}
+          </span>
+        </button>
       </div>
 
       {/* Message Banner */}
@@ -410,6 +755,8 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
         </div>
       )}
 
+      {/* Tab 1: RSS & Wire Feeds */}
+      {activeRegistryTab === 'feeds' && (
       <section className="mt-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -473,9 +820,21 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           </table>
         </div>
       </section>
+      )}
 
-      {/* Registered source table */}
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+      {/* Tab 2: Source & Authority (District Registry) */}
+      {activeRegistryTab === 'sources' && (
+      <section className="mt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Source &amp; Authority Registry</h2>
+            <p className="mt-1 text-xs text-slate-500">Official portals, district administrations, and authorities registered by district.</p>
+          </div>
+          <Button type="button" variant="primary" size="sm" onClick={() => setShowAddModal(true)}>
+            Add Source
+          </Button>
+        </div>
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <table className="min-w-[900px] divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs w-full">
           <thead className="bg-slate-50 dark:bg-slate-800/60 font-mono text-[11px] font-bold text-slate-500 uppercase">
             <tr>
@@ -597,6 +956,157 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           </tbody>
         </table>
       </div>
+      </section>
+      )}
+
+      {/* Tab 3: Famous Person Registry (Mehraj Malik & Monitored Leaders) */}
+      {activeRegistryTab === 'famous' && (
+      <section className="mt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Famous Person &amp; Public Figures Registry</h2>
+            <p className="mt-1 text-xs text-slate-500">Prominent leaders, MLAs, and civic figures tracked for statements, Google News feeds, and Gemini drafting.</p>
+          </div>
+          <Button type="button" variant="primary" size="sm" onClick={() => openFamousModal()}>
+            Add Famous Person
+          </Button>
+        </div>
+
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <table className="min-w-[900px] divide-y divide-slate-200 text-left text-xs dark:divide-slate-800 w-full">
+            <thead className="bg-slate-50 font-mono text-[11px] font-bold uppercase text-slate-500 dark:bg-slate-800/60">
+              <tr>
+                <th className="px-4 py-3.5">Famous Person &amp; Role</th>
+                <th className="px-4 py-3.5">Region &amp; District</th>
+                <th className="px-4 py-3.5">Topics &amp; Search Query</th>
+                <th className="px-4 py-3.5">Tracking</th>
+                <th className="px-4 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500 font-semibold">
+                    Loading famous person registry...
+                  </td>
+                </tr>
+              ) : famousPersons.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                    No famous persons registered yet. Click &quot;Add Famous Person&quot; to add one.
+                  </td>
+                </tr>
+              ) : (
+                famousPersons.map((person) => {
+                  const hasFeed = wireFeeds.some((feed) =>
+                    feed.name.toLowerCase().includes(person.name.toLowerCase()) ||
+                    feed.url.toLowerCase().includes(encodeURIComponent(person.name.toLowerCase()).toLowerCase())
+                  );
+                  return (
+                    <tr key={person.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3.5">
+                        <p className="font-extrabold text-slate-900 dark:text-white">{person.name}</p>
+                        <p className="text-[11px] text-slate-500">{person.title}</p>
+                        {person.bio && (
+                          <p className="mt-1 max-w-xs truncate text-[10px] text-slate-400">{person.bio}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">{person.region}</p>
+                        <p className="text-[11px] text-cyan-700 dark:text-cyan-400 font-semibold">
+                          📍 {person.district} · {person.category}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-wrap gap-1 max-w-xs">
+                          {(person.topics || []).slice(0, 4).map((topic, idx) => (
+                            <span
+                              key={idx}
+                              className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              {topic}
+                            </span>
+                          ))}
+                        </div>
+                        {person.searchQuery && (
+                          <p className="mt-1 max-w-xs truncate font-mono text-[10px] text-slate-400">
+                            Query: {person.searchQuery}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
+                            person.trackingMode === 'manual'
+                              ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          }`}
+                        >
+                          {person.trackingMode === 'manual' ? 'Manual' : 'Auto Active'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
+                        {!hasFeed ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={famousBusyId === person.id}
+                            onClick={() => void handleAddFamousToWireFeeds(person)}
+                          >
+                            + Add Feed
+                          </Button>
+                        ) : (
+                          <span className="inline-block rounded-md bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-700 border border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800">
+                            ✓ In Feeds
+                          </span>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          disabled={famousBusyId === person.id}
+                          onClick={() => void handleDraftFamousStory(person)}
+                        >
+                          {famousBusyId === person.id ? 'Drafting...' : 'Draft Story'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={famousBusyId === person.id}
+                          onClick={() => openFamousModal(person)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={person.trackingMode === 'manual' ? 'secondary' : 'amber'}
+                          disabled={famousBusyId === person.id}
+                          onClick={() => void handleToggleFamousTracking(person)}
+                        >
+                          {person.trackingMode === 'manual' ? 'Enable Auto' : 'Pause'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          disabled={famousBusyId === person.id}
+                          onClick={() => void handleDeleteFamousPerson(person)}
+                        >
+                          Delete
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      )}
 
       {/* Add Source Modal */}
       {showAddModal && (
@@ -779,52 +1289,6 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                 </div>
               )}
 
-              {showWireModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-                  <form onSubmit={handleSaveWireFeed} className="w-full max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                      <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                        {editingWireId ? 'Edit news intake feed' : 'Add news intake feed'}
-                      </h2>
-                      <button type="button" onClick={() => setShowWireModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-slate-700 dark:text-slate-300">Feed Name</label>
-                      <input required maxLength={200} value={wireName} onChange={(event) => setWireName(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-slate-700 dark:text-slate-300">RSS Feed URL</label>
-                      <input required type="url" value={wireUrl} onChange={(event) => setWireUrl(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                    </div>
-                    <div className="grid grid-cols-3 gap-3">
-                      <div>
-                        <label className="mb-1 block text-slate-700 dark:text-slate-300">Region</label>
-                        <input required maxLength={100} value={wireRegion} onChange={(event) => setWireRegion(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-slate-700 dark:text-slate-300">Category</label>
-                        <input required maxLength={100} value={wireCategory} onChange={(event) => setWireCategory(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-slate-700 dark:text-slate-300">Priority</label>
-                        <select value={wirePriority} onChange={(event) => setWirePriority(Number(event.target.value) as 1 | 2 | 3 | 4)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                          <option value={1}>Tier 1 — Regional</option>
-                          <option value={2}>Tier 2 — National</option>
-                          <option value={3}>Tier 3 — Strategic</option>
-                          <option value={4}>Tier 4 — International</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                      <Button type="button" variant="secondary" size="md" onClick={() => setShowWireModal(false)}>Cancel</Button>
-                      <Button type="submit" variant="primary" size="md" disabled={submitting} isLoading={submitting}>
-                        {submitting ? 'Saving...' : editingWireId ? 'Save Feed' : 'Add Feed'}
-                      </Button>
-                    </div>
-                  </form>
-                </div>
-              )}
-
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <Button
                   type="button"
@@ -846,6 +1310,180 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Add / Edit Wire Feed Modal */}
+      {showWireModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <form onSubmit={handleSaveWireFeed} className="w-full max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 text-xs font-semibold">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                {editingWireId ? 'Edit news intake feed' : 'Add news intake feed'}
+              </h2>
+              <button type="button" onClick={() => setShowWireModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+            </div>
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">Feed Name</label>
+              <input required maxLength={200} value={wireName} onChange={(event) => setWireName(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+            </div>
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">RSS Feed URL</label>
+              <input required type="url" value={wireUrl} onChange={(event) => setWireUrl(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Region</label>
+                <input required maxLength={100} value={wireRegion} onChange={(event) => setWireRegion(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Category</label>
+                <input required maxLength={100} value={wireCategory} onChange={(event) => setWireCategory(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Priority</label>
+                <select value={wirePriority} onChange={(event) => setWirePriority(Number(event.target.value) as 1 | 2 | 3 | 4)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                  <option value={1}>Tier 1 — Regional</option>
+                  <option value={2}>Tier 2 — National</option>
+                  <option value={3}>Tier 3 — Strategic</option>
+                  <option value={4}>Tier 4 — International</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <Button type="button" variant="secondary" size="md" onClick={() => setShowWireModal(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting} isLoading={submitting}>
+                {submitting ? 'Saving...' : editingWireId ? 'Save Feed' : 'Add Feed'}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Add / Edit Famous Person Modal */}
+      {showFamousModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <form onSubmit={handleSaveFamousPerson} className="w-full max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto text-xs font-semibold">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                {editingFamousId ? 'Edit Famous Person' : 'Add Famous Person'}
+              </h2>
+              <button type="button" onClick={() => setShowFamousModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Full Name</label>
+                <input
+                  required
+                  placeholder="e.g. Mehraj Malik"
+                  value={famousName}
+                  onChange={(e) => setFamousName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Designation / Role</label>
+                <input
+                  required
+                  placeholder="e.g. MLA Doda"
+                  value={famousTitle}
+                  onChange={(e) => setFamousTitle(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Region</label>
+                <input
+                  required
+                  value={famousRegion}
+                  onChange={(e) => setFamousRegion(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">District</label>
+                <input
+                  required
+                  value={famousDistrict}
+                  onChange={(e) => setFamousDistrict(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Default Dateline</label>
+                <input
+                  required
+                  placeholder="DODA —"
+                  value={famousDateline}
+                  onChange={(e) => setFamousDateline(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Category</label>
+                <input
+                  required
+                  value={famousCategory}
+                  onChange={(e) => setFamousCategory(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Monitoring Mode</label>
+                <select
+                  value={famousTrackingMode}
+                  onChange={(e) => setFamousTrackingMode(e.target.value as 'auto' | 'manual')}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  <option value="auto">Auto Active</option>
+                  <option value="manual">Manual Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">Key Topics (comma-separated)</label>
+              <input
+                value={famousTopics}
+                onChange={(e) => setFamousTopics(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">News Search Query</label>
+              <input
+                placeholder="e.g. Mehraj Malik Doda statement OR speech OR assembly"
+                value={famousSearchQuery}
+                onChange={(e) => setFamousSearchQuery(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">Brief Profile / Bio (optional)</label>
+              <textarea
+                rows={2}
+                value={famousBio}
+                onChange={(e) => setFamousBio(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <Button type="button" variant="secondary" size="md" onClick={() => setShowFamousModal(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting} isLoading={submitting}>
+                {submitting ? 'Saving...' : editingFamousId ? 'Save Changes' : 'Add Famous Person'}
+              </Button>
+            </div>
+          </form>
         </div>
       )}
     </div>

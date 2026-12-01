@@ -4,7 +4,6 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { authRoles, type AuthRole } from '@kjin/auth';
 import { supabase } from '@/lib/supabase';
-import { requiresMfa } from '@/lib/mfa';
 import { Button } from '@/components/Button';
 import { toast } from '@/components/Toast';
 
@@ -204,7 +203,7 @@ export default function EmployeesPage() {
       return { error: 'Recent authentication required. Redirecting to MFA verification...' };
     }
     if (result.error?.includes('Active employee access is required')) {
-      return { error: 'Two-Factor Authentication (2FA) verification is required for Owner/Superadmin accounts to perform employee operations. Please verify your 2FA code above.' };
+      return { error: 'Employee permissions were denied. Confirm your role has access and the latest employee MFA migration has been applied.' };
     }
     return response.ok ? { data: result.data } : { error: result.error ?? 'Employee operation failed.' };
   };
@@ -241,24 +240,8 @@ export default function EmployeesPage() {
       return;
     }
 
-    // 2. Enforce MFA check before querying protected RPCs
-    const mfaRequired = requiresMfa(sessionUserRole);
-    if (mfaRequired) {
-      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aalData?.currentLevel !== 'aal2') {
-        setStatus('Two-Factor Authentication (AAL2) is required to view the employee directory.');
-        setIsLoading(false);
-        if (aalData?.nextLevel === 'aal2') {
-          window.location.href = '/mfa/challenge?next=/employees';
-          return;
-        } else {
-          window.location.href = '/mfa/enroll';
-          return;
-        }
-      }
-    }
-
-    // 3. Now that MFA is verified (AAL2), load permissions and employee directory
+    // Load employee permissions; employee operations use authenticated role checks,
+    // while high-risk article actions retain their separate MFA requirements.
     const [permissionResult, employeesResult] = await Promise.all([
       supabase.rpc('current_user_permissions'),
       supabase.rpc('list_employees'),
@@ -314,10 +297,6 @@ export default function EmployeesPage() {
 
   const submitInviteRequest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (status.includes('Two-Factor Authentication') || status.includes('Employee directory access is required')) {
-      toast.error('Please complete Two-Factor Authentication (2FA) verification before submitting employee invitations.');
-      return;
-    }
     const formElement = event.currentTarget;
     setIsSubmitting(true);
     const form = new FormData(formElement);
@@ -339,10 +318,6 @@ export default function EmployeesPage() {
 
   const sendInvite = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (status.includes('Two-Factor Authentication') || status.includes('Employee directory access is required')) {
-      toast.error('Please complete Two-Factor Authentication (2FA) verification before sending employee invitations.');
-      return;
-    }
     const formElement = event.currentTarget;
     setIsSubmitting(true);
     const form = new FormData(formElement);
@@ -363,9 +338,12 @@ export default function EmployeesPage() {
     });
     const result = (await response.json()) as { error?: string; temporary_password?: string; email_sent?: boolean; code?: string };
     if (response.ok) {
-      const emailNotice = result.email_sent ? 'Invitation email sent to employee.' : 'Invitation created.';
+      const emailNotice = result.email_sent
+        ? 'Invitation email sent to employee.'
+        : 'Employee account created, but the invitation email was not sent. Check SMTP_USER and SMTP_PASS.';
       const pwdNotice = result.temporary_password ? ` Initial password: ${result.temporary_password}` : '';
-      toast.success(`${emailNotice}${pwdNotice}`);
+      if (result.email_sent) toast.success(`${emailNotice}${pwdNotice}`);
+      else toast.warning(`${emailNotice}${pwdNotice}`);
       setCustomPassword('');
       formElement.reset();
     } else {
@@ -571,9 +549,12 @@ export default function EmployeesPage() {
           setIsSubmitting(false);
           return;
         }
-        const emailNotice = result.email_sent ? 'Invitation email sent.' : 'Invitation created.';
+        const emailNotice = result.email_sent
+          ? 'Invitation email sent.'
+          : 'Employee account created, but the invitation email was not sent. Check SMTP_USER and SMTP_PASS.';
         const pwdNotice = result.temporary_password ? ` Initial password: ${result.temporary_password}` : '';
-        toast.success(`${emailNotice}${pwdNotice}`);
+        if (result.email_sent) toast.success(`${emailNotice}${pwdNotice}`);
+        else toast.warning(`${emailNotice}${pwdNotice}`);
       } else if (actionModal.type === 'reject-invite-request') {
         const { error } = await runEmployeeOperation('reject-invite-request', {
           request_id: actionModal.request.id,
@@ -605,9 +586,12 @@ export default function EmployeesPage() {
           setIsSubmitting(false);
           return;
         }
-        const emailNotice = result.email_sent ? 'Invitation email resent.' : 'Invitation credentials refreshed.';
+        const emailNotice = result.email_sent
+          ? 'Invitation email resent.'
+          : 'Invitation credentials were refreshed, but the email was not sent. Check SMTP_USER and SMTP_PASS.';
         const pwdNotice = result.temporary_password ? ` Initial password: ${result.temporary_password}` : '';
-        toast.success(`${emailNotice}${pwdNotice}`);
+        if (result.email_sent) toast.success(`${emailNotice}${pwdNotice}`);
+        else toast.warning(`${emailNotice}${pwdNotice}`);
       } else if (actionModal.type === 'reset-mfa') {
         const { data } = await supabase.auth.getSession();
         const response = await fetch('/api/employees/mfa/admin-reset', {
@@ -679,28 +663,7 @@ export default function EmployeesPage() {
           </div>
         </header>
 
-        {status.includes('Employee directory access is required') || status.includes('Two-Factor Authentication') ? (
-          <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 p-5 text-sm text-amber-900 dark:text-amber-200 shadow-md">
-            <div className="flex items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-500/20 text-xl">
-                🔐
-              </span>
-              <div>
-                <p className="font-bold text-amber-950 dark:text-amber-100 text-base">Two-Factor Authentication (2FA) Required</p>
-                <p className="text-xs text-amber-800 dark:text-amber-300/80 mt-0.5">
-                  Your account role as <strong>{role || 'Owner'}</strong> requires TOTP Two-Factor verification (AAL2) to view and manage the employee directory.
-                </p>
-              </div>
-            </div>
-            <Button
-              href="/mfa/challenge?next=/employees"
-              variant="amber"
-              size="sm"
-            >
-              Verify 2FA Code →
-            </Button>
-          </div>
-        ) : status && status !== 'Employee data is current.' ? (
+        {status && status !== 'Employee data is current.' ? (
           <div role="status" className="mb-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
             {status}
           </div>

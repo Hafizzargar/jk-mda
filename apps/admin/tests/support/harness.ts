@@ -45,7 +45,7 @@ export class Harness {
   getUserResult: SupabaseResult = ok({ user: { id: ACTOR_ID } });
   rpcErrors: Record<string, { message: string; code?: string }> = {};
   inviteInsert: SupabaseResult = ok({ id: 'invite-fixture-1' });
-  inviteUserResult: SupabaseResult = ok({ user: { id: INVITED_USER_ID } });
+  createUserResult: SupabaseResult = ok({ user: { id: INVITED_USER_ID } });
   banResult: SupabaseResult = ok({});
   mfaFactorStatus: 'verified' | 'unverified' | 'error' = 'verified';
 
@@ -83,7 +83,7 @@ export class Harness {
     this.getUserResult = ok({ user: { id: ACTOR_ID } });
     this.rpcErrors = {};
     this.inviteInsert = ok({ id: 'invite-fixture-1' });
-    this.inviteUserResult = ok({ user: { id: INVITED_USER_ID } });
+    this.createUserResult = ok({ user: { id: INVITED_USER_ID } });
     this.banResult = ok({});
     this.mfaFactorStatus = 'verified';
 
@@ -151,6 +151,16 @@ export class Harness {
             return ok(null);
           }
           if (table === 'employee_invites') return this.inviteInsert;
+          if (table === 'profiles' && state.payload) {
+            const profiles = (this.fixtures.profiles ??= []);
+            const existingIdx = profiles.findIndex((row) => row.id === state.payload?.id);
+            if (existingIdx >= 0) {
+              profiles[existingIdx] = { ...profiles[existingIdx], ...state.payload };
+            } else {
+              profiles.push(state.payload);
+            }
+            return ok(state.payload);
+          }
           if (table === 'site_settings' && state.payload) {
             const settings = (this.fixtures.site_settings ??= []);
             const existingIdx = settings.findIndex(
@@ -253,9 +263,9 @@ export class Harness {
           return ok({ session: { access_token: 'dummy.dummy.dummy', user: { id: this.actor.id } } });
         },
         admin: {
-          inviteUserByEmail: async (email: string) => {
-            recordAuth('inviteUserByEmail', email);
-            return this.inviteUserResult;
+          createUser: async (params: { email: string }) => {
+            recordAuth('createUser', params.email);
+            return this.createUserResult;
           },
           updateUserById: async (id: string) => {
             recordAuth('updateUserById', id);

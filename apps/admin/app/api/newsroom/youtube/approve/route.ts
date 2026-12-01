@@ -103,6 +103,13 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Video record not found.' }, { status: 404 });
     }
 
+    if (videoRecord.ai_analysis?.ai_assisted !== true) {
+      return Response.json(
+        { error: 'This video has no verified AI rewrite. Run AI synthesis before approving it.' },
+        { status: 409 }
+      );
+    }
+
     const finalTitle = cleanEditorialText(headline || videoRecord.proposed_headline || videoRecord.title);
     const rawSummary = cleanEditorialText(summary || videoRecord.proposed_summary || videoRecord.description || '').slice(0, 400);
 
@@ -164,6 +171,7 @@ export async function POST(request: Request) {
         source_name: sourceChannelName,
         source_url: videoRecord.video_url,
         featured_image_url: finalImageUrl,
+        ai_assisted: true,
       })
       .select()
       .single();

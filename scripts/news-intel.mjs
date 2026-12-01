@@ -34,20 +34,21 @@ const parser = new Parser({
 const FEEDS = [
   // --- Priority 1: Leading Jammu & Kashmir Regional Platforms ---
   { name: 'Greater Kashmir', url: 'https://www.greaterkashmir.com/feed/' },
-  { name: 'Daily Excelsior', url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com&hl=en-IN&gl=IN&ceid=IN:en' },
   { name: 'Kashmir Observer', url: 'https://kashmirobserver.net/feed/' },
+  { name: 'Kashmir Times', url: 'https://kashmirtimes.com/feed/' },
+  { name: 'Daily Excelsior', url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com+when:2d&hl=en-IN&gl=IN&ceid=IN:en' },
   { name: 'Kashmir Life', url: 'https://kashmirlife.net/feed/' },
   { name: 'Rising Kashmir', url: 'https://risingkashmir.com/feed/' },
 
-  // --- Priority 1B: Rural J&K Ground & Facebook Wires ---
+  // --- Priority 1B: Rural J&K Ground & Regional Wires ---
   { name: 'The Chenab Times (Rural Ground Bureau)', url: 'https://thechenabtimes.com/feed/' },
-  { name: 'Rural J&K Facebook Wire', url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+%22Chenab+Times%22)+(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Rajouri+OR+Poonch)&hl=en-IN&gl=IN&ceid=IN:en' },
-  { name: 'Cross Town News (Rural Administration & Civic)', url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+(Doda+OR+Kishtwar+OR+Ramban+OR+Poonch+OR+Rajouri)&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name: 'Rural J&K Wire', url: 'https://news.google.com/rss/search?q=(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Rajouri+OR+Poonch)+when:3d&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name: 'Cross Town News (Rural Administration & Civic)', url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+when:7d&hl=en-IN&gl=IN&ceid=IN:en' },
 
   // --- Priority 2: Official Regional & National Desks ---
-  { name: 'AIR News Regional', url: 'https://www.newsonair.gov.in/feed/' },
+  { name: 'AIR News Regional', url: 'https://news.google.com/rss/search?q=site:newsonair.gov.in+when:2d&hl=en-IN&gl=IN&ceid=IN:en' },
   { name: 'PIB National News', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2' },
-  { name: 'DD News National', url: 'https://ddnews.gov.in/en/feed/' },
+  { name: 'DD News National', url: 'https://news.google.com/rss/search?q=site:ddnews.gov.in+when:2d&hl=en-IN&gl=IN&ceid=IN:en' },
   { name: 'The Hindu National', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
 
   // --- Priority 3: International & Global Desks ---
@@ -277,7 +278,18 @@ export async function runNewsIntel() {
 
     let items = [];
     try {
-      const parsed = await parser.parseURL(feed.url);
+      const response = await fetch(feed.url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'application/rss+xml, application/xml, text/xml; q=0.9, */*; q=0.8',
+        },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) {
+        throw new Error(`Status code ${response.status}`);
+      }
+      const xml = await response.text();
+      const parsed = await parser.parseString(xml);
       items = parsed.items || [];
       console.log(`  Found ${items.length} raw feed items.`);
     } catch (err) {

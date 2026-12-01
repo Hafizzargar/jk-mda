@@ -46,7 +46,7 @@ const DEFAULT_PIPELINE_STEPS: InstantNewsTelemetryStep[] = [
     subtitle: 'Checking Gemini API quota & health',
     status: 'idle',
     icon: '⚡',
-    details: 'Evaluates Google Gemini API availability. If rate-limited or in cooldown, immediately routes to In-House Broadsheet Synthesizer ($0 API cost).',
+    details: 'Checks Google Gemini availability. Stories cannot move to approval or publication unless rewriting succeeds.',
   },
   {
     id: 'step-2',
@@ -138,7 +138,7 @@ export function InstantNewsModal({
           ...s,
           status: (isGeminiDown ? 'warning' : 'completed') as any,
           details: isGeminiDown
-            ? `⚠️ Gemini AI rate-limited / cooldown active (${geminiStatus?.remainingMinutes || 15}m remaining). Switched to Instant News (In-House Broadhseet Engine).`
+            ? `⚠️ Gemini is unavailable (${geminiStatus?.remainingMinutes || 15}m cooldown remaining). Approval and publication are blocked.`
             : '✔ Google Gemini 2.5 Flash connected and healthy.',
         };
       }
@@ -156,15 +156,15 @@ export function InstantNewsModal({
           ? 'text-amber-900 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border-amber-300 dark:border-amber-700 font-bold'
           : 'text-emerald-900 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-700 font-bold',
         message: isGeminiDown
-          ? '⚠️ Google Gemini AI is not responding (quota / cooldown). Switched to In-House Broadsheet Synthesizer ($0 API cost, 100% reliable).'
-          : 'Google Gemini AI operational. Hybrid in-house cascade armed.',
+          ? '⚠️ Gemini is unavailable. Stories will not be approved or published.'
+          : 'Google Gemini AI operational. AI rewriting is required before approval.',
       },
       {
         id: 'init-2',
         time: getTimestamp(),
-        tag: 'ZERO_DOWNTIME',
+        tag: 'AI_GATE',
         tagColor: 'text-cyan-900 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-950/80 border-cyan-300 dark:border-cyan-700 font-bold',
-        message: 'Instant News synthesis pipeline ready. Click "⚡ Run Instant Synthesis" to process stories live before your eyes.',
+        message: 'AI rewrite pipeline ready. Click "⚡ Run AI Rewrite" to process pending stories.',
       },
     ];
 
@@ -210,7 +210,7 @@ export function InstantNewsModal({
             time: getTimestamp(),
             tag: 'SYNTHESIS_COMPLETE',
             tagColor: 'text-emerald-900 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-700 font-bold',
-            message: '✔ Instant News synthesis complete! All stories converted into original broadsheets with authentic district photography and zero duplicate copies.',
+            message: 'AI rewrite request completed. Stories without a successful rewrite were left out of approval and publication.',
           },
         ]);
       }
@@ -243,7 +243,7 @@ export function InstantNewsModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                  Instant News AI Engine
+                  Required AI Rewrite
                 </h2>
                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono uppercase ${
                   isGeminiDown 
@@ -254,7 +254,7 @@ export function InstantNewsModal({
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-500 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-cyan-500"></span>
                   </span>
-                  {isGeminiDown ? 'In-House Synthesizer Active' : 'Gemini AI Operational'}
+                  {isGeminiDown ? 'AI Rewrite Blocked' : 'Gemini AI Operational'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -311,7 +311,7 @@ export function InstantNewsModal({
                 Google Gemini AI is currently unavailable or rate-limited {geminiStatus?.remainingMinutes ? `(${geminiStatus.remainingMinutes}m cooldown remaining)` : ''}
               </p>
               <p className="mt-0.5 text-amber-800 dark:text-amber-200/90 text-[11px] leading-relaxed">
-                <strong>No stories will be dropped or delayed.</strong> The system has automatically switched to the <strong>Instant News (In-House Broadhseet Synthesizer)</strong>. It rewrites raw wires into original broadsheet dispatches, assigns authentic district photography, and checks duplicates with $0 external API cost.
+                <strong>Stories will remain pending.</strong> No fallback qualifies as an AI rewrite, so approval and publication remain blocked until Gemini is available.
               </p>
             </div>
           </div>
@@ -380,7 +380,7 @@ export function InstantNewsModal({
                               )}
                               {isWarn && (
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 font-mono font-semibold border border-amber-300 dark:border-transparent">
-                                  In-House Fallback Active
+                                  AI Rewrite Blocked
                                 </span>
                               )}
                             </h4>
@@ -435,7 +435,7 @@ export function InstantNewsModal({
           <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2">
             <span>💡</span>
             <span>
-              Instant News requires <strong className="text-slate-900 dark:text-white">$0 API keys</strong> and guarantees <strong className="text-slate-900 dark:text-white">0% duplicated news</strong>.
+              Gemini must be available; stories without a successful rewrite stay out of approval and publication.
             </span>
           </div>
 
@@ -454,7 +454,7 @@ export function InstantNewsModal({
               className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 text-xs font-black transition cursor-pointer shadow-lg shadow-cyan-950/30 flex items-center gap-2 disabled:opacity-50"
             >
               <span>{isSynthesizing ? '⚙️' : '⚡'}</span>
-              <span>{isSynthesizing ? 'Synthesizing...' : 'Run Instant News Synthesis Now'}</span>
+              <span>{isSynthesizing ? 'Rewriting...' : 'Run AI Rewrite Now'}</span>
             </button>
           </div>
         </div>

@@ -66,6 +66,11 @@ export function MachineInspectorModal({
 
   // Generate seed logs based on system state and drafts
   const generateInitialLogs = useCallback(() => {
+    const refreshCadence = autoFetchInterval === 0
+      ? 'Off'
+      : autoFetchInterval >= 60
+      ? `every ${autoFetchInterval / 60}h`
+      : `every ${autoFetchInterval}m`;
     const logs: TerminalLogEntry[] = [
       {
         id: 'init-1',
@@ -79,7 +84,7 @@ export function MachineInspectorModal({
         time: getTimestamp(),
         tag: 'CONFIG',
         tagColor: 'text-indigo-400 bg-indigo-950/60 border-indigo-800/60',
-        message: `Model: gemini-2.0-flash | Cadence: ${autoFetchInterval === 0 ? 'Manual/Off' : `${autoFetchInterval}m`} | Safe Dual-Track: ${autoApprovalEnabled ? 'ENABLED (5m buffer)' : 'DISABLED (Manual)'}`,
+        message: `News Latest refresh: ${refreshCadence} | Auto-approve: ${autoApprovalEnabled ? 'On' : 'Off'}`,
       },
       {
         id: 'init-3',
@@ -154,7 +159,7 @@ export function MachineInspectorModal({
         time: getTimestamp(),
         tag: 'HEARTBEAT',
         tagColor: 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60',
-        message: 'Pipeline heartbeat nominal. Waiting for next cron scan or click "Run Diagnostic Test".',
+        message: 'News Latest refreshes only the feed list. AI rewriting and approval run separately.',
       });
     }
 
@@ -417,7 +422,7 @@ export function MachineInspectorModal({
         <div className="px-6 py-2.5 bg-slate-900/30 border-b border-slate-800/50 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-500">Cadence:</span>
+              <span className="text-slate-500">News Latest:</span>
               <span className="font-mono font-semibold text-cyan-400">
                 {autoFetchInterval === 0 ? 'Manual / Off' : `Every ${autoFetchInterval >= 60 ? `${autoFetchInterval / 60}h` : `${autoFetchInterval}m`}`}
               </span>

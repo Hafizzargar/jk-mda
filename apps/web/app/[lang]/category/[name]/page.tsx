@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Metadata } from 'next';
@@ -59,7 +59,8 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
 
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/category/${categorySlug}`;
+  const baseCanonicalUrl = `${SITE_URL}/en/category/${categorySlug}`;
+  const canonicalUrl = page > 1 ? `${baseCanonicalUrl}?page=${page}` : baseCanonicalUrl;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -73,7 +74,7 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
       },
     },
     robots: {
-      index: page === 1,
+      index: true,
       follow: true,
     },
     openGraph: {
@@ -119,19 +120,22 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   // Dedicated section routing for International, National, and Science desks
   const pageQuery = resolvedSearchParams.page ? `?page=${resolvedSearchParams.page}` : '';
   if (categorySlug.includes('&') || categorySlug === 'science-&-technology' || categorySlug === 'science-technology') {
-    redirect(`${langPrefix}/category/science${pageQuery}`);
+    permanentRedirect(`${langPrefix}/category/science${pageQuery}`);
+  }
+  if (categorySlug === 'local-news') {
+    permanentRedirect(`${langPrefix}/category/local${pageQuery}`);
   }
   if (categorySlug === 'international') {
-    redirect(`${langPrefix}/international${pageQuery}`);
+    permanentRedirect(`${langPrefix}/international${pageQuery}`);
   }
   if (categorySlug === 'india' || categorySlug === 'national') {
-    redirect(`${langPrefix}/india${pageQuery}`);
+    permanentRedirect(`${langPrefix}/india${pageQuery}`);
   }
   if (categorySlug === 'problem') {
-    redirect(`${langPrefix}/category/problems${pageQuery}`);
+    permanentRedirect(`${langPrefix}/category/problems${pageQuery}`);
   }
   if (categorySlug === 'articles') {
-    redirect(`${langPrefix}/latest${pageQuery}`);
+    permanentRedirect(`${langPrefix}/latest${pageQuery}`);
   }
 
   const supabase = createServerAnonClient();
@@ -154,7 +158,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
         description: dbCat.description || `${dbCat.name_en} news and dispatches across Jammu and Kashmir.`,
       };
     } else {
-      redirect(langPrefix || '/');
+      notFound();
     }
   }
 
@@ -205,7 +209,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   ]);
 
   const breadcrumbs = [
-    { label: 'Home', href: `${langPrefix}/` },
+    { label: 'Home', href: langPrefix },
     { label: 'Categories', href: `${langPrefix}/latest` },
     { label: categoryName, current: true },
   ];

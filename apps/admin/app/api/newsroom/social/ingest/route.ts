@@ -172,7 +172,7 @@ Output strictly valid JSON with keys:
 `;
 
     const response = await generateText({
-      model: google('gemini-1.5-flash-8b'),
+      model: google('gemini-2.0-flash'),
       prompt,
       temperature: 0.2,
     });
@@ -227,7 +227,7 @@ Output strictly valid JSON with keys:
             title: finalHeadline,
             slug: finalSlug,
             excerpt: finalSummary,
-            content: parsed.content || finalSummary,
+            content: parsed.articleBodyMarkdown || parsed.content || finalSummary,
             category: canonical.name,
             district: parsed.district ? String(parsed.district).toLowerCase() : null,
             status: 'draft',
@@ -235,6 +235,7 @@ Output strictly valid JSON with keys:
             author_display_name: (auth.profile as any)?.display_name || 'KJCPL Ground Bureau',
             source_name: source_name || `${detectedPlatform.toUpperCase()} Monitor`,
             source_url: url || null,
+            ai_assisted: true,
           })
           .select()
           .single();

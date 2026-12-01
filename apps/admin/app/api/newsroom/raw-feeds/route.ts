@@ -21,6 +21,20 @@ export async function GET(request: Request) {
     const requestedLimit = Number.parseInt(url.searchParams.get('limit') || '10', 10);
     const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1;
     const limit = Number.isFinite(requestedLimit) ? Math.min(50, Math.max(1, requestedLimit)) : 10;
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    let customRange: { fromMs: number; toMs: number } | undefined;
+    if (from !== null || to !== null) {
+      const fromMs = from ? Date.parse(from) : NaN;
+      const toMs = to ? Date.parse(to) : NaN;
+      if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs > toMs) {
+        return Response.json(
+          { error: 'Custom News Latest ranges need valid start and end times, with the start before the end.' },
+          { status: 400 }
+        );
+      }
+      customRange = { fromMs, toMs };
+    }
 
     const { data: settings, error: settingsError } = await auth.service
       .from('site_settings')
@@ -66,7 +80,7 @@ export async function GET(request: Request) {
 
     return Response.json({
       success: true,
-      ...paginateFreshRawNews(result.items, page, limit, freshnessHours),
+      ...paginateFreshRawNews(result.items, page, limit, freshnessHours, Date.now(), customRange),
       errors: result.errors,
       fetchedAt: result.fetchedAt,
       freshnessHours,

@@ -52,6 +52,13 @@ export async function POST(request: Request) {
       transcript: videoRecord?.transcript_snippet || null,
     });
 
+    if (!synthesized.ai_assisted) {
+      return Response.json(
+        { error: 'AI could not rewrite this story. It was not sent for approval.' },
+        { status: 502 }
+      );
+    }
+
     // If video_id exists, persist the updated AI analysis and English draft to Supabase
     if (video_id && videoRecord) {
       await service
@@ -69,6 +76,7 @@ export async function POST(request: Request) {
             division: synthesized.division,
             articleBodyMarkdown: synthesized.body_markdown,
             featured_image_url: synthesized.featured_image_url,
+            ai_assisted: synthesized.ai_assisted,
           },
           processing_status: 'draft_proposed',
           updated_at: new Date().toISOString(),

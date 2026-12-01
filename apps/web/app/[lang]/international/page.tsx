@@ -28,7 +28,8 @@ export async function generateMetadata({ params, searchParams }: InternationalPa
   const resolvedSearchParams = await searchParams;
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/international`;
+  const baseCanonicalUrl = `${SITE_URL}/en/international`;
+  const canonicalUrl = page > 1 ? `${baseCanonicalUrl}?page=${page}` : baseCanonicalUrl;
   const supabase = createServerAnonClient();
   const brandSettings = await getBrandSettings(supabase);
 
@@ -44,7 +45,7 @@ export async function generateMetadata({ params, searchParams }: InternationalPa
       },
     },
     robots: {
-      index: page === 1,
+      index: true,
       follow: true,
     },
     openGraph: {

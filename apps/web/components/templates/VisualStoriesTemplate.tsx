@@ -28,7 +28,7 @@ export function VisualStoriesTemplate({
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
-              href={`${langPrefix}/`}
+              href={langPrefix || '/en'}
               className="text-2xl font-black tracking-tight text-white flex items-center gap-2"
             >
               <span className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-400 via-rose-500 to-purple-600 flex items-center justify-center text-sm shadow-lg shadow-rose-500/20">

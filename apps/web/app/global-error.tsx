@@ -33,7 +33,7 @@ export default function GlobalError({
                 Try again
               </button>
               <Link 
-                href="/"
+                href="/en"
                 className="bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-white px-4 py-2 rounded hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
               >
                 Go Home

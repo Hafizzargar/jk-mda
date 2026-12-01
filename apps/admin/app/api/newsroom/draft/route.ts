@@ -69,6 +69,13 @@ export async function POST(request: Request) {
       officialResponse,
     });
 
+    if (!draftResult.ai_assisted) {
+      return Response.json(
+        { error: 'Gemini could not rewrite this story. It was not sent for approval.' },
+        { status: 503 }
+      );
+    }
+
     const slug = generateSlug(draftResult.title);
 
     // 4. Save into public.articles via RPC create_article or fallback service insert as draft
@@ -127,6 +134,7 @@ export async function POST(request: Request) {
           status: 'draft',
           author_id: user.id,
           author_display_name: authorDisplayName,
+          ai_assisted: true,
         })
         .select('id')
         .single();
@@ -149,6 +157,19 @@ export async function POST(request: Request) {
         content: draftResult.content,
         edited_by: user.id,
       });
+    }
+
+    if (!createdArticleId) {
+      return Response.json({ error: 'The rewritten article was not saved.' }, { status: 500 });
+    }
+
+    const { error: aiMarkerError } = await service
+      .from('articles')
+      .update({ ai_assisted: true })
+      .eq('id', createdArticleId);
+    if (aiMarkerError) {
+      console.error('[DraftAPI] Could not mark Gemini-rewritten article:', aiMarkerError);
+      return Response.json({ error: 'The article rewrite succeeded but AI provenance could not be saved.' }, { status: 500 });
     }
 
     // 5. Insert claims to verify into public.newsroom_fact_checks

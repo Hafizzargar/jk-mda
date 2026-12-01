@@ -181,8 +181,11 @@ export function evaluateNewsFreshness(
     return { isFresh: true, ageHours: input.hoursAgo };
   }
 
-  // Default fresh for newly grounded items without explicit older timestamps
-  return { isFresh: true, ageHours: 0 };
+  return {
+    isFresh: false,
+    ageHours: null,
+    reason: 'Publication time could not be verified; undated news is rejected.',
+  };
 }
 
 export interface RegionalTarget {
@@ -1269,7 +1272,7 @@ async function findDuplicateArticleInDatabase(
     .from('articles')
     .select('id, title, slug, excerpt, content, category, district, status, source_name, source_url, author_id')
     .gte('created_at', sevenDaysAgo)
-    .in('status', ['draft', 'review', 'published'])
+    .in('status', ['draft', 'review', 'published', 'archived'])
     .order('created_at', { ascending: false })
     .limit(160);
 
@@ -1406,7 +1409,7 @@ export async function executeAutoPublishArticle(
 
     const { data: article, error: fetchErr } = await service
       .from('articles')
-      .select('id, title, status, author_id')
+      .select('id, title, status, author_id, ai_assisted')
       .eq('id', articleId)
       .single();
 
@@ -1417,6 +1420,10 @@ export async function executeAutoPublishArticle(
     if (article.status === 'published') {
       await markScheduledQueueStatus(service, articleId, 'published');
       return { success: true, articleId };
+    }
+
+    if (article.ai_assisted !== true) {
+      return { success: false, articleId, error: 'Article is missing verified AI rewrite provenance.' };
     }
 
     let finalPublisherId = publisherId || article.author_id;
@@ -1827,9 +1834,9 @@ export async function runAutonomousNewsDiscovery(
     }
   }
 
-  // 0. Circuit Breaker Check: if Gemini is in cooldown, we seamlessly fallback to In-House Broadsheet Engine ($0 cost, 0 downtime)
+  // Pause article generation while Gemini is unavailable; deterministic text is not an AI rewrite.
   const breaker = await isGeminiInCooldown(service);
-  const useInHouseSynthesizer = breaker.inCooldown;
+  const geminiUnavailable = breaker.inCooldown;
 
   const candidateApiKeys: string[] = [];
   const rawKeySources = [
@@ -2219,12 +2226,10 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
   "isBreakingPriority": boolean
 }`;
 
-  // 4. Call Gemini API with Google Search Grounding, model cascade, and quota-key rotation.
+  // 4. Call the configured Gemini model with Google Search Grounding and quota-key rotation.
   const candidateModels = Array.from(
     new Set([
-      'gemini-1.5-flash-8b',
-      'gemini-1.5-flash',
-      process.env.GEMINI_MODEL,
+      process.env.GEMINI_MODEL?.trim(),
     ].filter(Boolean) as string[])
   );
   let json: any = null;
@@ -2237,8 +2242,8 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
   let groundedTitle: string | null = null;
   let parsed: any = null;
 
-    if (useInHouseSynthesizer) {
-      console.log(`[AutonomousDiscovery] ⚡ Gemini resting/cooldown (${breaker.remainingMinutes}m remaining). Switched to In-House Broadsheet Engine.`);
+    if (geminiUnavailable) {
+      console.log(`[AutonomousDiscovery] Gemini is in cooldown (${breaker.remainingMinutes}m remaining); article generation is paused.`);
     } else {
       modelLoop: for (const model of candidateModels) {
         for (let keyIdx = 0; keyIdx < candidateApiKeys.length; keyIdx++) {
@@ -2273,6 +2278,9 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
 
             const errText = await res.text();
             console.error(`[AutonomousDiscovery] Gemini API error (${res.status}) on model ${model}:`, errText.slice(0, 160));
+            if (res.status === 404) {
+              break modelLoop;
+            }
             if (res.status === 429 || res.status === 503) {
               lastQuotaError = `HTTP ${res.status} on model ${model} (Key ${keyIdx + 1}/${candidateApiKeys.length})`;
               continue;
@@ -2287,49 +2295,21 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
       }
     }
 
-    // Fallback: If Gemini was in cooldown or returned no output, use In-House Broadsheet Engine on freshCandidates
-    if (!rawText && freshCandidates.length > 0) {
-      const cand = freshCandidates[0];
-      const geoResult = classifyNewsGeographicalScope(
-        cand.title,
-        cand.summary || '',
-        cand.link || beat.name,
-        beat.name
-      );
-
-      const inHouseHeadline = rewriteHeadlineOriginal(cand.title, geoResult.category, geoResult.district);
-      const inHouseBody = synthesizeFullOriginalBody({
-        headline: inHouseHeadline,
-        rawSnippet: cand.summary || cand.title,
-        category: geoResult.category,
-        district: geoResult.district,
-        dateline: geoResult.dateline,
-        scope: geoResult.scope,
-      });
-
-      parsed = {
-        hasCredibleNews: true,
-        hoursAgo: 1,
-        reportedTime: new Date().toISOString(),
-        headline: inHouseHeadline,
-        summary: inHouseBody.slice(0, 400),
-        bodyMarkdown: inHouseBody,
-        category: geoResult.category,
-        scope: geoResult.scope,
-        district: geoResult.district,
-        sourceName: cand.title.includes(' - ') ? cand.title.split(' - ').pop()?.trim() : 'Regional Wire Surveillance',
-        sourceUrl: cand.link || 'https://kjin.in',
-        editorialScore: 90,
-        isBreakingPriority: false,
-      };
-
-      groundedUrl = cand.link;
-      groundedTitle = cand.title;
-      rawText = JSON.stringify(parsed);
-      console.log(`[AutonomousDiscovery] ⚡ In-House Broadsheet Engine synthesized breaking story: "${inHouseHeadline}".`);
-    }
-
     if (!rawText) {
+      if (!lastQuotaError) {
+        const modelMessage = candidateModels.length > 0
+          ? `Configured Gemini model "${candidateModels[0]}" was unavailable or returned no usable result.`
+          : 'GEMINI_MODEL is not configured, so no Gemini request was attempted.';
+        const reason = `${modelMessage} No quota cooldown was started.`;
+        const scanLogs = await logScanOutcome({
+          status: 'error',
+          beat: beat.name,
+          district: targetDistrictMeta?.name,
+          reason,
+        });
+        return { success: false, reason, scanLogs };
+      }
+
       const { data: pilotSettings } = await service
         .from('site_settings')
         .select('value')
@@ -2471,11 +2451,29 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
 
     // 5. Clean & Sanitize Discovered Content
     const cleanHeadline = String(parsed.headline || '').replace(/["\\]/g, '').trim().slice(0, 240);
+    const rawReportBody = parsed.bodyMarkdown || parsed.summary || '';
+    if (
+      geminiUnavailable ||
+      cleanHeadline.length < 20 ||
+      String(parsed.summary || '').trim().length < 120 ||
+      String(rawReportBody).trim().length < 120 ||
+      (groundedTitle && cleanHeadline.toLowerCase() === groundedTitle.toLowerCase())
+    ) {
+      const reason = 'Gemini did not produce a complete, original rewrite; no article was queued.';
+      const scanLogs = await logScanOutcome({
+        status: 'error',
+        beat: beat.name,
+        district: targetDistrictMeta?.name,
+        headline: cleanHeadline,
+        reason,
+      });
+      return { success: false, reason, scanLogs };
+    }
+
     const effectiveScope = (parsed.scope || beat.scope) as 'Chenab Valley' | 'State (Jammu & Kashmir)' | 'National' | 'International';
     const resolvedDateline = determineDatelineForScope(effectiveScope, `${cleanHeadline} ${parsed.summary || ''}`);
     const cleanSummary = sanitizeDatelineForScope(parsed.summary || cleanHeadline, effectiveScope, resolvedDateline).slice(0, 500);
 
-    const rawReportBody = parsed.bodyMarkdown || parsed.summary || cleanHeadline;
     const cleanReportBody = sanitizeDatelineForScope(rawReportBody, effectiveScope, resolvedDateline);
     const sourceUrl = groundedUrl || parsed.sourceUrl || 'https://kjin.in';
     const sourceName = groundedTitle || parsed.sourceName || 'Grounded Web Surveillance';
@@ -2499,6 +2497,72 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
       district: finalDistrict,
     });
     if (duplicateArticle) {
+      if (duplicateArticle.status === 'archived') {
+        const reason = `Matching story "${duplicateArticle.title}" is archived; Radar will not recreate or reactivate it.`;
+        console.log(`[AutonomousDiscovery] ${reason}`);
+        const scanLogs = await logScanOutcome({
+          status: 'skipped',
+          beat: beat.name,
+          district: targetDistrictMeta?.name,
+          headline: cleanHeadline,
+          reason,
+        });
+        return {
+          success: true,
+          skipped: true,
+          discovered: false,
+          reason,
+          articleId: duplicateArticle.id,
+          status: duplicateArticle.status,
+          scanLogs,
+        };
+      }
+
+      if (duplicateArticle.status === 'published') {
+        const reason = `Matching story "${duplicateArticle.title}" is already published; Radar will not automatically change published stories or send update alerts.`;
+        console.log(`[AutonomousDiscovery] ${reason}`);
+        const scanLogs = await logScanOutcome({
+          status: 'skipped',
+          beat: beat.name,
+          district: targetDistrictMeta?.name,
+          headline: cleanHeadline,
+          reason,
+        });
+        return {
+          success: true,
+          skipped: true,
+          discovered: false,
+          reason,
+          articleId: duplicateArticle.id,
+          status: duplicateArticle.status,
+          scanLogs,
+        };
+      }
+
+      if (
+        cleanHeadline === duplicateArticle.title &&
+        cleanSummary === (duplicateArticle.excerpt || '') &&
+        cleanReportBody === (duplicateArticle.content || '')
+      ) {
+        const reason = `Duplicate article ${duplicateArticle.id} has identical content. No update needed.`;
+        console.log(`[AutonomousDiscovery] ${reason}`);
+        const scanLogs = await logScanOutcome({
+          status: 'skipped',
+          beat: beat.name,
+          district: targetDistrictMeta?.name,
+          headline: cleanHeadline,
+          reason,
+        });
+        return {
+          success: true,
+          skipped: true,
+          discovered: false,
+          reason,
+          dailyStats: stats,
+          scanLogs,
+        };
+      }
+
       const { data: latestVersion, error: versionLookupError } = await service
         .from('article_versions')
         .select('version_number')
@@ -2549,6 +2613,7 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
           title: cleanHeadline,
           excerpt: cleanSummary,
           content: cleanReportBody,
+          ai_assisted: true,
           source_name: sourceName,
           source_url: sourceUrl,
           updated_at: new Date().toISOString(),
@@ -2583,10 +2648,11 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
           platform: 'Autonomous Web Intelligence Radar — Story Update',
           sourceName,
           sourceUrl,
+          articleId: updatedArticle.id,
           dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001'}/newsroom/youtube`,
           storyUpdate: true,
           articleStatus: updatedArticle.status,
-        })
+        }, { service }),
       ).catch((mailErr) => {
         console.warn('[AutonomousDiscovery] Story update alert dispatch error:', mailErr);
       });
@@ -2673,6 +2739,7 @@ Return your finding strictly as a JSON block inside \`\`\`json ... \`\`\` with k
         source_name: sourceName,
         source_url: sourceUrl,
         featured_image_url: null, // Text-only website articles: images are reserved for FB/IG social broadcasts
+        ai_assisted: true,
       })
       .select('id, title, slug, status, category')
       .single();

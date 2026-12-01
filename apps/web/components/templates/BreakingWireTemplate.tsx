@@ -40,7 +40,7 @@ export function BreakingWireTemplate({
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-4">
             <Link
-              href="/"
+              href={langPrefix || '/en'}
               className="text-2xl md:text-3xl font-black tracking-tight text-white uppercase flex items-center gap-2"
             >
               <span className="bg-red-600 text-white px-2 py-0.5 rounded text-lg font-mono">LIVE</span>

@@ -41,7 +41,8 @@ export async function generateMetadata({ params, searchParams }: RegionPageProps
   const region = getRegion(regionSlug);
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/region/${regionSlug}`;
+  const baseCanonicalUrl = `${SITE_URL}/en/region/${regionSlug}`;
+  const canonicalUrl = page > 1 ? `${baseCanonicalUrl}?page=${page}` : baseCanonicalUrl;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -55,7 +56,7 @@ export async function generateMetadata({ params, searchParams }: RegionPageProps
       },
     },
     robots: {
-      index: page === 1,
+      index: true,
       follow: true,
     },
     openGraph: {

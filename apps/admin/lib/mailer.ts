@@ -53,9 +53,8 @@ export function generateSecurePassword(length = 16): string {
  * Creates a nodemailer SMTP transporter using environment variables.
  */
 export function getMailTransporter() {
-  const isTest = process.env.NODE_ENV === 'test';
-  const user = process.env.SMTP_USER?.trim() || (isTest ? undefined : 'hafezzargar987@gmail.com');
-  const pass = (process.env.SMTP_PASS || (isTest ? undefined : 'bbmv xpip dohp oqsl'))?.replace(/\s+/g, '').trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.replace(/\s+/g, '').trim();
 
   if (!user || !pass) {
     return null;

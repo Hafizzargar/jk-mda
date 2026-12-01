@@ -406,6 +406,50 @@ export function extractCleanArticleText(raw: string | null | undefined): string 
   return text;
 }
 
+const STANDALONE_HTML_DATELINE_RE = /^(?:\s*<p[^>]*>\s*([A-Z][A-Z ,&/]{1,28}[ \t]*[—–-])\s*<\/p>\s*)+<p([^>]*)>/i;
+const BARE_DATELINE_BEFORE_TAG_RE = /^([A-Z][A-Z ,&/]{1,28}[ \t]*[—–-])\s*(?:<p([^>]*)>)/i;
+const LEADING_DATELINE_RE = /^([A-Z][A-Z ,&/]{1,28}[ \t]*[—–-]\s*)/;
+
+function dedupeLeadingDatelinesPlain(value: string): string {
+  let out = value.trim();
+  const matched: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const m = out.match(LEADING_DATELINE_RE);
+    if (!m) break;
+    matched.push(m[1].trim());
+    out = out.slice(m[0].length).trimStart();
+  }
+  if (matched.length === 0) return value.trim();
+  const kept = matched[matched.length - 1].replace(/\s*[—–-]\s*$/, ' —');
+  return out ? `${kept} ${out}` : kept;
+}
+
+function normalizeLeadingHtmlDatelines(value: string): string {
+  let out = value.trim();
+  // Merge bare dateline placed directly before <p>: "SRINAGAR — <p>...</p>" -> "<p>SRINAGAR — ...</p>"
+  const bareMatch = out.match(BARE_DATELINE_BEFORE_TAG_RE);
+  if (bareMatch) {
+    const outerDateline = bareMatch[1].trim().replace(/\s*[—–-]\s*$/, ' —');
+    const pAttrs = bareMatch[2] || '';
+    const rest = out.slice(bareMatch[0].length).trimStart();
+    out = `<p${pAttrs}>${LEADING_DATELINE_RE.test(rest) ? rest : `${outerDateline} ${rest}`}`;
+  }
+  // Merge standalone dateline paragraph: "<p>SRINAGAR —</p><p>...</p>" -> "<p>SRINAGAR — ...</p>"
+  const standaloneMatch = out.match(STANDALONE_HTML_DATELINE_RE);
+  if (standaloneMatch) {
+    const outerDateline = standaloneMatch[1].trim().replace(/\s*[—–-]\s*$/, ' —');
+    const pAttrs = standaloneMatch[2] || '';
+    const rest = out.slice(standaloneMatch[0].length).trimStart();
+    out = `<p${pAttrs}>${LEADING_DATELINE_RE.test(rest) ? rest : `${outerDateline} ${rest}`}`;
+  }
+  // Deduplicate consecutive datelines inside an opening <p>
+  const pOpenMatch = out.match(/^<p([^>]*)>([\s\S]*)$/i);
+  if (pOpenMatch) {
+    return `<p${pOpenMatch[1]}>${dedupeLeadingDatelinesPlain(pOpenMatch[2])}`;
+  }
+  return dedupeLeadingDatelinesPlain(out);
+}
+
 /**
  * Dynamically sanitizes datelines based on the article's category / geographic scope:
  * - National news stories are guaranteed to display "NEW DELHI –" (never local J&K datelines like Srinagar).
@@ -417,7 +461,7 @@ export function sanitizeDatelineByScope(text: string | null | undefined, categor
   const isNational = cat === 'national' || cat.includes('national');
   const isInternational = cat === 'international' || cat.includes('international');
 
-  let sanitized = text.trim();
+  let sanitized = normalizeLeadingHtmlDatelines(text);
 
   // 1. Strip any accidental dateline directly prepended before a markdown heading (e.g. "NEW DELHI – ### Heading" -> "### Heading")
   sanitized = sanitized.replace(/^[A-Z\s,–—-]+(?=#{1,6}\s+)/i, '').trim();
@@ -435,19 +479,65 @@ export function sanitizeDatelineByScope(text: string | null | undefined, categor
     return sanitized;
   }
 
-  if (isInternational) {
-    // Under no circumstances allow Indian local/state datelines on international stories
-    sanitized = sanitized.replace(/^(?:SRINAGAR|JAMMU|DODA|KISHTWAR|LEH|KASHMIR|NEW DELHI|MUMBAI)(?:,\s*[A-Z&]+)?\s*[-–—]\s*/i, 'GLOBAL DESK – ');
-  } else if (isNational) {
-    // Under no circumstances allow J&K local datelines on national stories
-    sanitized = sanitized.replace(/^(?:SRINAGAR|JAMMU|DODA|KISHTWAR|LEH|KASHMIR)(?:,\s*[A-Z&]+)?\s*[-–—]\s*/i, 'NEW DELHI – ');
+  const rewriteScopePrefix = (segment: string): string => {
+    let out = segment;
+    if (isInternational) {
+      out = out.replace(/^(?:SRINAGAR|JAMMU|DODA|KISHTWAR|LEH|KASHMIR|NEW DELHI|MUMBAI)(?:,\s*[A-Z&]+)?\s*[-–—]\s*/i, 'GLOBAL DESK – ');
+    } else if (isNational) {
+      out = out.replace(/^(?:SRINAGAR|JAMMU|DODA|KISHTWAR|LEH|KASHMIR)(?:,\s*[A-Z&]+)?\s*[-–—]\s*/i, 'NEW DELHI – ');
+    }
+    out = out.replace(/^(?:NEW DELHI\s*[-–—]\s*){2,}/i, 'NEW DELHI – ');
+    out = out.replace(/^(?:GLOBAL DESK\s*[-–—]\s*){2,}/i, 'GLOBAL DESK – ');
+    return out;
+  };
+
+  const pOpenMatch = sanitized.match(/^<p([^>]*)>([\s\S]*)$/i);
+  if (pOpenMatch) {
+    return `<p${pOpenMatch[1]}>${rewriteScopePrefix(pOpenMatch[2])}`;
   }
 
-  // 3. Clean up any duplicate dateline repetition (e.g. "NEW DELHI – NEW DELHI –" or "GLOBAL DESK – GLOBAL DESK –")
-  sanitized = sanitized.replace(/^(?:NEW DELHI\s*[-–—]\s*){2,}/i, 'NEW DELHI – ');
-  sanitized = sanitized.replace(/^(?:GLOBAL DESK\s*[-–—]\s*){2,}/i, 'GLOBAL DESK – ');
+  return rewriteScopePrefix(sanitized);
+}
 
-  return sanitized;
+/**
+ * Converts HTML/markdown article text into a clean plain-text excerpt without raw HTML tags or duplicate datelines.
+ */
+export function cleanPlainExcerpt(
+  raw: string | null | undefined,
+  categoryOrScope?: string | null,
+  maxLength?: number
+): string {
+  if (!raw) return '';
+  let text = extractCleanArticleText(raw);
+  text = normalizeLeadingHtmlDatelines(text);
+  text = text
+    .replace(/<\/(?:p|div|h[1-6]|li|blockquote)>\s*/gi, ' ')
+    .replace(/<br\s*\/?>\s*/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&rsquo;/gi, "'")
+    .replace(/&lsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&hellip;/gi, '...')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  text = dedupeLeadingDatelinesPlain(text);
+  if (categoryOrScope) {
+    text = sanitizeDatelineByScope(text, categoryOrScope);
+  }
+  if (maxLength && text.length > maxLength) {
+    const sliced = text.slice(0, maxLength);
+    text = `${sliced.replace(/\s+\S*$/, '').trim()}...`;
+  }
+  return text;
 }
 
 /**
@@ -457,7 +547,7 @@ export function markdownToHtml(raw: string | null | undefined): string {
   if (!raw) return '';
   const cleanedText = extractCleanArticleText(raw);
   if (!cleanedText) return '';
-  const trimmed = cleanedText.trim();
+  const trimmed = normalizeLeadingHtmlDatelines(cleanedText);
 
   // Split into paragraphs / blocks by blank lines
   const rawBlocks = trimmed.split(/\n\s*\n+/);

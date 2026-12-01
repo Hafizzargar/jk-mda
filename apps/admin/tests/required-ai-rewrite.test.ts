@@ -100,3 +100,131 @@ test('required rewrite can preserve the source language', async () => {
     }
   }
 });
+
+test('required rewrite retries incomplete model output once with stricter rewrite guidance', async () => {
+  const previousEnvironment = keyEnvironmentNames.map((name) => [name, process.env[name]] as const);
+  const previousFetch = globalThis.fetch;
+  for (const name of keyEnvironmentNames) delete process.env[name];
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+  const completeRewrite = {
+    title: 'Officials announce revised emergency response plan',
+    excerpt: 'Officials outlined a revised response plan after reviewing verified details from the department.',
+    content: '<p>Officials announced a revised response plan after reviewing verified details. The department said teams will coordinate with local authorities while the next steps are completed. Residents will receive further updates through official channels.</p>',
+    suggestedCategory: 'Local News',
+    suggestedDistrict: 'srinagar',
+  };
+  const prompts: string[] = [];
+  globalThis.fetch = async (_input, init) => {
+    const request = JSON.parse(String(init?.body));
+    prompts.push(request.contents[0].parts[0].text);
+    const result = prompts.length === 1
+      ? {
+          title: 'Emergency response update published after officials review',
+          excerpt: 'Officials reviewed the response plan.',
+          content: '<p>Officials reviewed the response plan.</p>',
+        }
+      : completeRewrite;
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  try {
+    const result = await rewriteNewsWithGemini({
+      title: 'Emergency response update published after officials review',
+      excerpt: 'Officials reviewed the response plan and outlined the next steps for local residents.',
+      content: 'Officials reviewed the response plan and outlined the next steps for local residents.',
+    });
+
+    assert.equal(result.title, completeRewrite.title);
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[1], /previous response did not pass completeness\/originality checks/i);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [name, value] of previousEnvironment) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test('required rewrite reports when source material cannot support a factual rewrite', async () => {
+  const previousEnvironment = keyEnvironmentNames.map((name) => [name, process.env[name]] as const);
+  const previousFetch = globalThis.fetch;
+  for (const name of keyEnvironmentNames) delete process.env[name];
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [{
+            text: JSON.stringify({
+              title: '',
+              excerpt: '',
+              content: '',
+              sourceInsufficient: true,
+            }),
+          }],
+        },
+      }],
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } }
+  );
+
+  try {
+    await assert.rejects(
+      rewriteNewsWithGemini({ title: 'Short alert' }),
+      /source material is insufficient for a factual rewrite/
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [name, value] of previousEnvironment) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test('required rewrite recognizes unchanged article text even when Gemini adds HTML tags', async () => {
+  const previousEnvironment = keyEnvironmentNames.map((name) => [name, process.env[name]] as const);
+  const previousFetch = globalThis.fetch;
+  for (const name of keyEnvironmentNames) delete process.env[name];
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+  const sourceContent = 'Officials announced a revised response plan after reviewing verified details. The department said teams will coordinate with local authorities while the next steps are completed. Residents will receive further updates through official channels.';
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [{
+            text: JSON.stringify({
+              title: 'Officials announce a new emergency response plan',
+              excerpt: 'Officials outlined revised steps for the emergency response after a review of the verified details.',
+              content: `<p>${sourceContent}</p>`,
+            }),
+          }],
+        },
+      }],
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } }
+  );
+
+  try {
+    await assert.rejects(
+      rewriteNewsWithGemini({
+        title: 'Emergency response update published after officials review',
+        excerpt: 'Officials reviewed the response plan and outlined the next steps for local residents.',
+        content: sourceContent,
+      }),
+      /article body unchanged/
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [name, value] of previousEnvironment) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});

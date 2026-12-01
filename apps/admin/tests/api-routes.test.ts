@@ -6,9 +6,11 @@ import { Harness, setHarness, TARGET_ID, EXISTING_SUPERADMIN_ID, ACTOR_ID } from
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:54321';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
+process.env.GEMINI_API_KEY = 'test-gemini-key';
 
 const harness = new Harness();
 setHarness(harness);
+const originalFetch = globalThis.fetch.bind(globalThis);
 
 const inviteRoute = await import('../app/api/employees/invite/route.ts');
 const operationsRoute = await import('../app/api/employees/operations/route.ts');
@@ -59,6 +61,27 @@ const claimIndex = () =>
 const rolesIndex = () => harness.calls.findIndex((call) => call.kind === 'from' && call.table === 'roles');
 
 beforeEach(() => {
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('generativelanguage.googleapis.com/v1beta/models/')) {
+      return Response.json({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                title: 'Freshly Rewritten Newsroom Headline',
+                excerpt: 'A distinct, fact-preserving rewrite prepared for the newsroom review process.',
+                content: '<p>Gemini produced a distinct and careful rewrite that preserves only the information supplied by the editor. The article is now ready for the newsroom workflow, with no unsupported claims added to the report.</p>',
+                suggestedCategory: 'Local News',
+                suggestedDistrict: 'srinagar',
+              }),
+            }],
+          },
+        }],
+      });
+    }
+    return originalFetch(input, init);
+  };
   harness.reset();
 });
 
@@ -125,9 +148,9 @@ test('invite: rate limit returns 429 after rank checks and audits the denial', a
   assert.ok(harness.audits.some((row) => row.action === 'employee.invite_rate_limited'));
 });
 
-test('invite: auth send failure does not leak internal error details', async () => {
+test('invite: account creation failure does not leak internal error details', async () => {
   configure({ role: 'admin', grants: ['employee.invite'] });
-  harness.inviteUserResult = {
+  harness.createUserResult = {
     data: { user: null },
     error: { message: 'duplicate relation "auth.users" already exists', code: '23500' },
   };
@@ -139,7 +162,7 @@ test('invite: auth send failure does not leak internal error details', async () 
   );
   assert.equal(res.status, 400);
   const body = (await res.json()) as { error?: string };
-  assert.equal(body.error, 'Unable to send the invitation email.');
+  assert.equal(body.error, 'Unable to create the employee account.');
   assert.ok(!body.error?.includes('auth.users'), 'internal error text must not reach the browser');
   const audit = harness.audits.find((row) => row.action === 'employee.invite_failed');
   assert.ok(audit, 'the exact failure must be audited');
@@ -177,6 +200,16 @@ test('invite: happy path provisions user with temporary password and returns it'
   assert.equal(body.status, 'invited');
   assert.ok(body.temporary_password, 'temporary password must be returned');
   assert.equal(body.temporary_password.length, 16);
+  assert.ok(harness.calls.some((call) => call.kind === 'auth' && call.op === 'createUser'));
+  assert.ok(!harness.calls.some((call) => call.kind === 'auth' && call.op === 'inviteUserByEmail'));
+  assert.ok(!harness.calls.some((call) => call.kind === 'auth' && call.op === 'updateUserById'));
+  const createdProfile = harness.fixtures.profiles?.find((profile) => profile.id === body.id);
+  assert.equal(createdProfile?.role_key, 'author');
+  assert.equal(createdProfile?.status, 'active');
+  const inviteStatusUpdate = harness.updates.find(
+    (update) => update.table === 'employee_invites' && update.filters.some((filter) => filter.col === 'id')
+  );
+  assert.equal(inviteStatusUpdate?.payload.status, 'accepted');
   assert.ok(harness.audits.some((row) => row.action === 'employee.invited'));
 });
 
@@ -319,20 +352,18 @@ test('operations: recent password but old TOTP is rejected for MFA-protected rol
   assert.equal(body.error, 'Recent authentication required.');
 });
 
-test('operations: editor requests without AAL2 are rejected with MFA required', async () => {
+test('operations: editor can use OTP without AAL2 for employee-role changes', async () => {
   configure({ role: 'editor', grants: ['employee.role.change'] });
-  const aal1Token = 'dummy.eyJzZXNzaW9uX2lkIjoibW9jay1zZXNzaW9uIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoidG9rZW5fcmVmcmVzaCIsInRpbWVzdGFtcCI6OTk5OTk5OTk5OX0seyJtZXRob2QiOiJwYXNzd29yZCIsInRpbWVzdGFtcCI6OTk5OTk5OTk5OX1dfQ.dummy';
+  const otpToken = 'dummy.eyJzZXNzaW9uX2lkIjoibW9jay1zZXNzaW9uIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoidG9rZW5fcmVmcmVzaCIsInRpbWVzdGFtcCI6OTk5OTk5OTk5OX0seyJtZXRob2QiOiJvdHAiLCJ0aW1lc3RhbXAiOjk5OTk5OTk5OTl9XX0.dummy';
   
   const res = await operationsRoute.POST(
     jsonRequest('http://localhost/api/employees/operations', {
-      token: aal1Token,
+      token: otpToken,
       body: { operation: 'change-role', target_id: VALID_UUID, role_key: 'author', reason: 'Testing' },
     })
   );
   
-  assert.equal(res.status, 403);
-  const body = (await res.json()) as { error?: string };
-  assert.equal(body.error, 'Multi-factor authentication is required.');
+  assert.equal(res.status, 200);
 });
 
 test('operations: editor with AAL2 and recent TOTP authentication is allowed', async () => {
@@ -648,22 +679,34 @@ test('contact: valid request stays deferred with 501 and audited intent', async 
 // MFA Enforcement
 // ---------------------------------------------------------------------------
 
-test('mfa: all staff roles (owner, superadmin, admin, editor, author) without AAL2 are rejected with 403', async () => {
+test('employee operations: all staff roles can use OTP-authenticated sessions without TOTP AAL2', async () => {
+  const otpToken = 'dummy.eyJzZXNzaW9uX2lkIjoibW9jay1zZXNzaW9uIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoidG9rZW5fcmVmcmVzaCIsInRpbWVzdGFtcCI6OTk5OTk5OTk5OX0seyJtZXRob2QiOiJvdHAiLCJ0aW1lc3RhbXAiOjk5OTk5OTk5OTl9XX0.dummy';
   for (const role of ['owner', 'superadmin', 'admin', 'editor', 'author']) {
     configure({ role, grants: ['employee.invite', 'employee.basic.update'] });
     const res = await operationsRoute.POST(
       jsonRequest('http://localhost/api/employees/operations', {
-        token: 'dummy.eyJzZXNzaW9uX2lkIjoibW9jay1zZXNzaW9uIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoicGFzc3dvcmQiLCJ0aW1lc3RhbXAiOjk5OTk5OTk5OTl9LHsibWV0aG9kIjoidG90cCIsInRpbWVzdGFtcCI6OTk5OTk5OTk5OX1dfQ.dummy',
+        token: otpToken,
         body: { operation: 'update-basic', target_id: VALID_UUID, display_name: 'Test', reason: 'Test' },
       })
     );
-    assert.equal(res.status, 403, `Role ${role} should be rejected`);
-    const body = (await res.json()) as { error?: string };
-    assert.equal(body.error, 'Multi-factor authentication is required.');
-    assert.ok(harness.audits.some((row) => row.action === 'employee.mfa_denied'));
+    assert.equal(res.status, 200, `Role ${role} should be authorized by its employee permissions`);
+    assert.ok(!harness.audits.some((row) => row.action === 'employee.mfa_denied'));
   }
 });
 
+test('permissions: article publishing still requires AAL2 for admins', async () => {
+  configure({ role: 'admin', grants: ['article.publish'] });
+  const otpToken = 'dummy.eyJzZXNzaW9uX2lkIjoibW9jay1zZXNzaW9uIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoidG9rZW5fcmVmcmVzaCIsInRpbWVzdGFtcCI6OTk5OTk5OTk5OX0seyJtZXRob2QiOiJvdHAiLCJ0aW1lc3RhbXAiOjk5OTk5OTk5OTl9XX0.dummy';
+  const res = await publishRoute.POST(
+    jsonRequest(`http://localhost/api/articles/${VALID_UUID}/publish`, {
+      token: otpToken,
+    }),
+    params(VALID_UUID)
+  );
+  assert.equal(res.status, 403);
+  const body = (await res.json()) as { error?: string };
+  assert.equal(body.error, 'Multi-factor authentication is required.');
+});
 
 test('mfa: verify proxy enforces rate limiting', async () => {
   const { POST } = await import('../app/api/employees/mfa/verify/route.ts');

@@ -30,6 +30,7 @@ export interface SynthesizedDraft {
   featured_image_url: string | null;
   alternative_images: EditorialImageOption[];
   source_language_detected?: string;
+  ai_assisted: boolean;
 }
 
 /**
@@ -927,8 +928,9 @@ export async function synthesizeEnglishNewsDraft(input: {
   region?: string;
   category?: string;
   transcript?: string | null;
+  requireAi?: boolean;
 }): Promise<SynthesizedDraft> {
-  const { rawTitle, rawDescription, channelName, region, category, transcript } = input;
+  const { rawTitle, rawDescription, channelName, region, category, transcript, requireAi = false } = input;
 
   // 1. Translate title & description sequentially to avoid bursting rate limits
   const translatedTitle = await translateToEnglishFree(rawTitle);
@@ -989,6 +991,7 @@ export async function synthesizeEnglishNewsDraft(input: {
 
   // 7. Attempt Gemini AI Live Synthesis with multi-key failover cascade
   let reportBody = '';
+  let aiAssisted = false;
   const keyCascade = getOrderedKeyCascade();
 
   for (const apiKey of keyCascade) {
@@ -1005,6 +1008,7 @@ export async function synthesizeEnglishNewsDraft(input: {
       });
       if (geminiResult && geminiResult.bodyMarkdown) {
         reportBody = geminiResult.bodyMarkdown;
+        aiAssisted = true;
         if (geminiResult.headline) headline = geminiResult.headline;
         if (geminiResult.summary) {
           summary = sanitizeDatelineForScope(geminiResult.summary, scope, targetDateline);
@@ -1020,6 +1024,10 @@ export async function synthesizeEnglishNewsDraft(input: {
 
   // 8. If Gemini was not used or did not produce a report, run our Deterministic Regional Intelligence Engine
   if (!reportBody) {
+    if (requireAi) {
+      throw new Error('Gemini did not successfully rewrite this story. It was not approved.');
+    }
+
     summary = sanitizeDatelineForScope(summary, scope, targetDateline);
     reportBody = generateDeterministicInvestigativeReport({
       headline,
@@ -1044,6 +1052,7 @@ export async function synthesizeEnglishNewsDraft(input: {
     body_markdown: reportBody,
     featured_image_url: null, // Text-only news: no images needed
     alternative_images: [],
+    ai_assisted: aiAssisted,
   };
 }
 

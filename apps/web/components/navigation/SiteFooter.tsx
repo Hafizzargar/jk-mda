@@ -99,7 +99,7 @@ export function SiteFooter({
             <div className="md:col-span-5 space-y-2.5">
               <div className="flex flex-wrap items-baseline gap-2">
                 <Link
-                  href={`${langPrefix}/`}
+                  href={langPrefix}
                   className={`text-2xl sm:text-3xl font-black tracking-tight uppercase ${textPrimary} hover:opacity-85 transition inline-block`}
                   style={{ fontFamily: theme?.id === 'classic-editorial' ? 'Georgia, serif' : 'inherit' }}
                 >
@@ -297,7 +297,7 @@ export function SiteFooter({
           <div className="sm:col-span-2 lg:col-span-4 space-y-3 sm:space-y-4">
             <div>
               <Link
-                href={`${langPrefix}/`}
+                href={langPrefix}
                 className={`text-2xl sm:text-3xl font-black tracking-tight uppercase ${textPrimary} hover:opacity-85 transition inline-block`}
                 style={{ fontFamily: theme?.id === 'classic-editorial' ? 'Georgia, serif' : 'inherit' }}
               >

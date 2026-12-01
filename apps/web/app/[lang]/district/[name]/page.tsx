@@ -46,7 +46,8 @@ export async function generateMetadata({ params, searchParams }: DistrictPagePro
   const dossier = getDistrictDossier(districtSlug);
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/district/${districtSlug}`;
+  const baseCanonicalUrl = `${SITE_URL}/en/district/${districtSlug}`;
+  const canonicalUrl = page > 1 ? `${baseCanonicalUrl}?page=${page}` : baseCanonicalUrl;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -60,7 +61,7 @@ export async function generateMetadata({ params, searchParams }: DistrictPagePro
       },
     },
     robots: {
-      index: page === 1,
+      index: true,
       follow: true,
     },
     openGraph: {
@@ -133,10 +134,18 @@ export default async function DistrictPage({ params, searchParams }: DistrictPag
     getFooterContactSettings(supabase),
   ]);
 
+  const normalizeRegionBreadcrumbSlug = (rawRegion: string) => {
+    const slug = rawRegion.trim().toLowerCase().replace(/\s+/g, '-');
+    if (slug === 'kashmir-valley') return 'kashmir';
+    if (slug === 'jammu-plains') return 'jammu';
+    if (slug === 'ladakh' || slug === 'leh-&-ladakh') return 'leh';
+    return slug;
+  };
+
   const breadcrumbs = [
-    { label: 'Districts', href: `${langPrefix}/` },
+    { label: 'Districts', href: langPrefix },
     ...(districtInfo?.region
-      ? [{ label: districtInfo.region, href: `${langPrefix}/region/${districtInfo.region.toLowerCase()}` }]
+      ? [{ label: districtInfo.region, href: `${langPrefix}/region/${normalizeRegionBreadcrumbSlug(districtInfo.region)}` }]
       : []),
     { label: districtName, current: true },
   ];

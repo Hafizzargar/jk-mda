@@ -36,6 +36,7 @@ type Article = {
   source_name?: string | null;
   source_url?: string | null;
   published_at?: string | null;
+  ai_assisted?: boolean | null;
 };
 
 type TopicMode = 'news' | 'civic' | 'all';
@@ -285,6 +286,15 @@ function ArticlesPageContent() {
 
   useEffect(() => {
     loadArticles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthorized, search, statusFilter, topicFilter, categoryFilter, districtFilter, page, pageSize, deskView]);
+
+  useEffect(() => {
+    const onArticlesUpdated = () => {
+      void loadArticles();
+    };
+    window.addEventListener('articles-updated', onArticlesUpdated);
+    return () => window.removeEventListener('articles-updated', onArticlesUpdated);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthorized, search, statusFilter, topicFilter, categoryFilter, districtFilter, page, pageSize]);
 
@@ -923,6 +933,9 @@ function ArticlesPageContent() {
   }
 
   function isAiAssisted(article: Article): boolean {
+    if (typeof article.ai_assisted === 'boolean') return article.ai_assisted;
+
+    // Keep the existing heuristic only for articles created before AI provenance was recorded.
     if (article.category === 'International') return true;
     const author = article.author_display_name || '';
     const src = article.source_name || '';

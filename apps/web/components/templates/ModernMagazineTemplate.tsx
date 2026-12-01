@@ -22,7 +22,7 @@ export function ModernMagazineTemplate({
       <header className="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 py-4 px-4 md:px-8">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-6">
           <Link
-            href="/"
+            href={langPrefix || '/en'}
             className="text-2xl md:text-3xl font-black tracking-tighter bg-gradient-to-r from-blue-400 via-indigo-300 to-cyan-400 bg-clip-text text-transparent hover:opacity-90 transition"
           >
             {brandName}

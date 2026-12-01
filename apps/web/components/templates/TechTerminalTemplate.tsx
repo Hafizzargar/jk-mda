@@ -32,7 +32,7 @@ export function TechTerminalTemplate({
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <Link
-              href={`${langPrefix}/`}
+              href={langPrefix || '/en'}
               className="text-3xl md:text-4xl font-black tracking-tight text-white flex items-center gap-2"
             >
               <span className="text-[#22c55e]">&gt;_</span>

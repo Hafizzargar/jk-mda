@@ -5,6 +5,8 @@ import {
   stripExternalSourcesFromText,
   normalizeSourceName,
   sanitizeDraftItem,
+  sanitizeDateline,
+  buildPlainTextExcerpt,
   rewriteHeadlineOriginal,
   synthesizeFullOriginalBody,
 } from '../lib/newsroom/source-sanitizer';
@@ -31,6 +33,10 @@ test('Source Sanitizer: Headline Sanitization', () => {
   assert.equal(
     sanitizeHeadline('Chenab Times - Power Restored in Kishtwar Town'),
     'Power Restored in Kishtwar Town'
+  );
+  assert.equal(
+    sanitizeHeadline('Winter Preparedness Reviewed in Srinagar — Kashmir Times'),
+    'Winter Preparedness Reviewed in Srinagar'
   );
 });
 
@@ -247,5 +253,16 @@ test('Source Sanitizer: synthesizeFullOriginalBody creates a complete 4-paragrap
   assert.ok(paragraphs[2].includes('Official bulletins') || paragraphs[2].includes('committees'), 'Third paragraph must detail official procedures');
   assert.ok(paragraphs[3].includes('Looking ahead'), 'Fourth paragraph must provide civic/future outlook');
   assert.ok(fullBody.split(/\s+/).length > 100, 'Article must have over 100 words (no 1-line wire summaries)');
+});
+
+test('Source Sanitizer: sanitizeDateline preserves <p> wrapper without duplicate datelines and buildPlainTextExcerpt strips HTML', () => {
+  const htmlBody = 'SRINAGAR — <p>SRINAGAR — Anantnag Police stepped up anti-drug enforcement.</p><p>More than 600 cases were filed.</p>';
+  const cleanedHtml = sanitizeDateline(htmlBody, 'ANANTNAG —', 'Local News');
+  assert.ok(cleanedHtml.startsWith('<p>ANANTNAG — Anantnag Police'), `Expected dateline inside <p>, got: ${cleanedHtml}`);
+  assert.ok(!cleanedHtml.includes('SRINAGAR —'), 'Duplicate Srinagar dateline should be stripped');
+
+  const excerpt = buildPlainTextExcerpt(htmlBody, 320);
+  assert.ok(!excerpt.includes('<p>') && !excerpt.includes('</p>'), 'Plain-text excerpt must not contain HTML tags');
+  assert.equal(excerpt, 'SRINAGAR — Anantnag Police stepped up anti-drug enforcement. More than 600 cases were filed.');
 });
 

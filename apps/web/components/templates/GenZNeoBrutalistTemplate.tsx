@@ -41,7 +41,7 @@ export function GenZNeoBrutalistTemplate({
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
-              href={`${langPrefix}/`}
+              href={langPrefix || '/en'}
               className="text-4xl md:text-5xl font-black tracking-tight uppercase bg-yellow-300 px-3 py-1 border-3 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition inline-block -rotate-1"
             >
               {brandName} ⚡

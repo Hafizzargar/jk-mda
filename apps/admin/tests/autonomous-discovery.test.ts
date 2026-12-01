@@ -372,6 +372,7 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
       id: 'art-001',
       title: 'Power Grid Infrastructure Upgraded in Kishtwar',
       status: 'review',
+      ai_assisted: true,
       author_id: 'owner-uuid-123',
       published_at: null,
       published_by: null,
@@ -474,11 +475,36 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
     assert.ok(auditLogs.some((l) => l.action === 'article.auto_published'), 'Audit log must record auto-publish');
   });
 
+  it('refuses scheduled publication without verified AI rewrite provenance', async () => {
+    const result = await executeAutoPublishArticle({
+      from: (table: string) => ({
+        select: () => ({
+          eq: () => ({
+            single: async () => ({
+              data: {
+                id: 'art-no-ai',
+                title: 'Unrewritten article',
+                status: 'review',
+                author_id: 'owner-uuid-123',
+                ai_assisted: false,
+              },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    }, 'art-no-ai');
+
+    assert.equal(result.success, false);
+    assert.match(result.error || '', /AI rewrite provenance/);
+  });
+
   it('processPendingAutoPublishes automatically triggers publishing for matured schedule items', async () => {
     let mockArticle = {
       id: 'art-002',
       title: 'Doda Medical College Achieves Milestone',
       status: 'review',
+      ai_assisted: true,
       author_id: 'author-123',
       published_at: null,
       published_by: null,
@@ -665,6 +691,10 @@ describe('P0: KJIN Autonomous News Discovery & Regional Quotas', () => {
     const staleTime = evaluateNewsFreshness({ publishedAt: yesterdayIso }, reference);
     assert.strictEqual(staleTime.isFresh, false);
     assert.ok(staleTime.reason?.includes('exceeds the 6-hour limit'));
+
+    const undated = evaluateNewsFreshness({}, reference);
+    assert.strictEqual(undated.isFresh, false);
+    assert.ok(undated.reason?.includes('could not be verified'));
 
     // Case 5: 30-minute grace window for clock skew (6.3 hours old is within tolerance)
     const withinTolerance = new Date(reference.getTime() - 6.3 * 60 * 60 * 1000).toISOString();

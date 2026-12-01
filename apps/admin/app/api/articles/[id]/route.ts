@@ -2,6 +2,7 @@ import { authenticateEmployeeRequest, authorizeEmployeeRequest, isEmployeeAuthor
 import { validateArticleInput, UUID_PATTERN } from '@/lib/article-validation';
 import { readBoundedJson, MAX_ARTICLE_PAYLOAD_BYTES } from '@/lib/request-utils';
 import { getCanonicalCategory } from '@/lib/taxonomy-options';
+import { rewriteNewsWithGemini } from '@/lib/newsroom/required-ai-rewrite';
 import crypto from 'node:crypto';
 
 export async function PATCH(
@@ -65,15 +66,38 @@ export async function PATCH(
         .trim() ||
       title;
 
+    let rewritten: Awaited<ReturnType<typeof rewriteNewsWithGemini>>;
+    try {
+      rewritten = await rewriteNewsWithGemini({
+        title,
+        excerpt: safeExcerpt,
+        content,
+        category,
+        district,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'AI rewrite failed.';
+      console.error('[ArticlesAPI] Required AI rewrite failed while editing:', error);
+      return Response.json(
+        { error: `Article was not updated because its AI rewrite failed. ${message}` },
+        { status: message.includes('API key is not configured') ? 503 : 502 }
+      );
+    }
+
+    const rewrittenCategory = category === 'General' && rewritten.suggestedCategory
+      ? rewritten.suggestedCategory
+      : category;
+    const rewrittenDistrict = district || rewritten.suggestedDistrict;
+
     // Call the secured database RPC
     const { data, error } = await userClient.rpc('update_article', {
       p_article_id: id,
-      p_title: title,
-      p_excerpt: safeExcerpt,
-      p_content: content,
+      p_title: rewritten.title,
+      p_excerpt: rewritten.excerpt || safeExcerpt,
+      p_content: rewritten.content,
       p_slug: slug,
-      p_district: district,
-      p_category: category,
+      p_district: rewrittenDistrict,
+      p_category: rewrittenCategory,
       p_source_name: source_name,
       p_source_url: source_url,
       p_featured_image_url: featured_image_url,
@@ -148,15 +172,16 @@ export async function PATCH(
           : slug;
 
         const updateFields: Record<string, unknown> = {
-          title,
-          excerpt,
-          content,
+          title: rewritten.title,
+          excerpt: rewritten.excerpt || safeExcerpt,
+          content: rewritten.content,
           slug: finalSlug,
-          district,
-          category,
+          district: rewrittenDistrict,
+          category: rewrittenCategory,
           source_name,
           source_url,
           featured_image_url,
+          ai_assisted: true,
           updated_at: new Date().toISOString(),
         };
         if (validation.data.author_display_name) {
@@ -175,9 +200,9 @@ export async function PATCH(
           await authorization.service.from('article_versions').insert({
             article_id: id,
             version_number: nextVersion,
-            title,
-            excerpt,
-            content,
+            title: rewritten.title,
+            excerpt: rewritten.excerpt || safeExcerpt,
+            content: rewritten.content,
             edited_by: authorization.user.id,
           });
 
@@ -217,13 +242,13 @@ export async function PATCH(
       });
     }
 
-    const extraUpdates: Record<string, unknown> = {};
+    const extraUpdates: Record<string, unknown> = { ai_assisted: true };
     if (validation.data.author_display_name) {
       extraUpdates.author_display_name = validation.data.author_display_name;
     }
 
-    if (category) {
-      const canonical = getCanonicalCategory(category);
+    if (rewrittenCategory) {
+      const canonical = getCanonicalCategory(rewrittenCategory);
       const { data: catRecord } = await authorization.service
         .from('categories')
         .select('id')
@@ -240,12 +265,17 @@ export async function PATCH(
       }
     }
 
-    if (Object.keys(extraUpdates).length > 0) {
-      await authorization.service
-        .from('articles')
-        .update(extraUpdates)
-        .eq('id', id);
-      if (data && validation.data.author_display_name) {
+    const { error: metadataError } = await authorization.service
+      .from('articles')
+      .update(extraUpdates)
+      .eq('id', id);
+    if (metadataError) {
+      console.error('[ArticlesAPI] Could not mark rewritten article as AI-assisted:', metadataError);
+      return Response.json({ error: 'The rewritten article was saved but could not be marked AI-assisted.' }, { status: 500 });
+    }
+    if (data) {
+      data.ai_assisted = true;
+      if (validation.data.author_display_name) {
         data.author_display_name = validation.data.author_display_name;
       }
     }

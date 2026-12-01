@@ -1,10 +1,24 @@
 import Parser from 'rss-parser';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isNewsWithinFreshnessWindow, OFFICIAL_NEWS_FEEDS } from './news-intel';
+import {
+  isNewsWithinFreshnessWindow,
+  OFFICIAL_NEWS_FEEDS,
+  type OfficialNewsFeed,
+} from './news-intel';
 import { getConfiguredWireFeeds } from './wire-feeds';
 
 export const NEWS_LATEST_CACHE_KEY = 'news_latest_feed_cache';
 export const NEWS_LATEST_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
+const MAX_ITEMS_PER_FEED = 25;
+const MAX_CACHED_RAW_ITEMS = 250;
+const FEED_FETCH_TIMEOUT_MS = 10_000;
+const GOOGLE_NEWS_HOST = 'news.google.com';
+const GOOGLE_NEWS_CONCURRENCY = 3;
+const GOOGLE_NEWS_BATCH_DELAY_MS = 100;
+const FEED_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  Accept: 'application/rss+xml, application/xml, text/xml; q=0.9, */*; q=0.8',
+};
 
 export interface RawNewsFeedItem {
   feedName: string;
@@ -20,17 +34,102 @@ export interface RawNewsFeedResult {
   fetchedAt: string;
 }
 
+export interface FeedParserLike {
+  parseURL: (url: string) => Promise<{
+    items?: Array<{
+      title?: string;
+      link?: string;
+      isoDate?: string;
+      pubDate?: string;
+      contentSnippet?: string;
+      content?: string;
+      summary?: string;
+    }>;
+  }>;
+}
+
+function isGoogleNewsFeed(url: string): boolean {
+  try {
+    return new URL(url).hostname.toLowerCase() === GOOGLE_NEWS_HOST;
+  } catch {
+    return false;
+  }
+}
+
+function parseItemTimestamp(pubDate: string): number {
+  const parsed = Date.parse(pubDate);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+async function parseFeedXml(
+  url: string,
+  parser: Parser,
+  parserOverride?: FeedParserLike
+): ReturnType<FeedParserLike['parseURL']> {
+  if (parserOverride) {
+    return parserOverride.parseURL(url);
+  }
+  const response = await fetch(url, {
+    headers: FEED_HEADERS,
+    signal: AbortSignal.timeout(FEED_FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`Status code ${response.status}`);
+  }
+  const xml = await response.text();
+  return parser.parseString(xml);
+}
+
+async function fetchSingleFeed(
+  feed: Pick<OfficialNewsFeed, 'name' | 'url'>,
+  parser: Parser,
+  errors: string[],
+  parserOverride?: FeedParserLike
+): Promise<RawNewsFeedItem[]> {
+  try {
+    const parsed = await parseFeedXml(feed.url, parser, parserOverride);
+    return (parsed.items || [])
+      .flatMap((item) => {
+        const title = item.title?.trim();
+        const link = item.link?.trim();
+        if (!title || !link) return [];
+        const pubDate = item.isoDate || item.pubDate || '';
+        return [{
+          feedName: feed.name,
+          title,
+          link,
+          pubDate,
+          contentSnippet: item.contentSnippet || item.summary || item.content || '',
+        }];
+      })
+      .sort((a, b) => parseItemTimestamp(b.pubDate) - parseItemTimestamp(a.pubDate))
+      .slice(0, MAX_ITEMS_PER_FEED);
+  } catch (error) {
+    const message = `Failed to fetch ${feed.name}: ${error instanceof Error ? error.message : String(error)}`;
+    console.warn(`[RawFeeds] ${message}`);
+    errors.push(message);
+    return [];
+  }
+}
+
 export function paginateFreshRawNews(
   items: RawNewsFeedItem[],
   page: number,
   limit: number,
   freshnessHours: number,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  customRange?: { fromMs: number; toMs: number }
 ): { items: RawNewsFeedItem[]; total: number; page: number; limit: number; totalPages: number } {
   const safeLimit = Math.min(50, Math.max(1, Math.floor(limit) || 10));
-  const freshItems = items.filter((item) =>
-    isNewsWithinFreshnessWindow(item.pubDate, freshnessHours, nowMs)
-  );
+  const freshItems = items.filter((item) => {
+    if (customRange) {
+      const publishedAtMs = Date.parse(item.pubDate);
+      return Number.isFinite(publishedAtMs) &&
+        publishedAtMs >= customRange.fromMs &&
+        publishedAtMs <= customRange.toMs;
+    }
+    return isNewsWithinFreshnessWindow(item.pubDate, freshnessHours, nowMs);
+  });
   const total = freshItems.length;
   const totalPages = Math.max(1, Math.ceil(total / safeLimit));
   const safePage = Math.min(totalPages, Math.max(1, Math.floor(page) || 1));
@@ -46,46 +145,43 @@ export function paginateFreshRawNews(
 }
 
 export async function fetchRawNewsFeeds(
-  feeds = OFFICIAL_NEWS_FEEDS.filter((feed) => feed.priorityTier === 1).slice(0, 5)
+  feeds: Array<Pick<OfficialNewsFeed, 'name' | 'url' | 'priorityTier'>> = OFFICIAL_NEWS_FEEDS,
+  parserOverride?: FeedParserLike
 ): Promise<RawNewsFeedResult> {
-  const parser = new Parser({
-    timeout: 8000,
-    headers: {
-      'User-Agent': 'Mozilla/5.0 KJCPL-NewsIntelligence/1.0',
-      Accept: 'application/rss+xml, application/xml, text/xml; q=0.9, */*; q=0.8',
-    },
-  });
+  const parser = new Parser();
   const errors: string[] = [];
+  const orderedFeeds = [...feeds].sort((a, b) => (a.priorityTier || 3) - (b.priorityTier || 3));
+  const directFeeds = orderedFeeds.filter((feed) => !isGoogleNewsFeed(feed.url));
+  const googleFeeds = orderedFeeds.filter((feed) => isGoogleNewsFeed(feed.url));
 
-  const feedResults = await Promise.all(
-    feeds.map(async (feed) => {
-      try {
-        const parsed = await parser.parseURL(feed.url);
-        return (parsed.items || []).slice(0, 10).flatMap((item) => {
-          const title = item.title?.trim();
-          const link = item.link?.trim();
-          if (!title || !link) return [];
-          return [{
-            feedName: feed.name,
-            title,
-            link,
-            pubDate: item.isoDate || item.pubDate || '',
-            contentSnippet: item.contentSnippet || item.content || '',
-          }];
-        });
-      } catch (error) {
-        const message = `Failed to fetch ${feed.name}: ${error instanceof Error ? error.message : String(error)}`;
-        console.warn(`[RawFeeds] ${message}`);
-        errors.push(message);
-        return [];
-      }
-    })
+  const directResultsPromise = Promise.all(
+    directFeeds.map((feed) => fetchSingleFeed(feed, parser, errors, parserOverride))
   );
-  const items = feedResults.flat().sort((a, b) => {
-    const dateA = new Date(a.pubDate || 0).getTime();
-    const dateB = new Date(b.pubDate || 0).getTime();
-    return dateB - dateA;
-  }).slice(0, 50);
+
+  // Stagger Google News RSS requests to avoid HTTP 429 rate-limit responses.
+  const googleResults: RawNewsFeedItem[][] = [];
+  for (let i = 0; i < googleFeeds.length; i += GOOGLE_NEWS_CONCURRENCY) {
+    const batch = googleFeeds.slice(i, i + GOOGLE_NEWS_CONCURRENCY);
+    const batchResults = await Promise.all(
+      batch.map((feed) => fetchSingleFeed(feed, parser, errors, parserOverride))
+    );
+    googleResults.push(...batchResults);
+    if (i + GOOGLE_NEWS_CONCURRENCY < googleFeeds.length) {
+      await new Promise((resolve) => setTimeout(resolve, GOOGLE_NEWS_BATCH_DELAY_MS));
+    }
+  }
+
+  const directResults = await directResultsPromise;
+  const seenLinks = new Set<string>();
+  const items = [...directResults, ...googleResults]
+    .flat()
+    .sort((a, b) => parseItemTimestamp(b.pubDate) - parseItemTimestamp(a.pubDate))
+    .filter((item) => {
+      if (seenLinks.has(item.link)) return false;
+      seenLinks.add(item.link);
+      return true;
+    })
+    .slice(0, MAX_CACHED_RAW_ITEMS);
 
   return { items, errors, fetchedAt: new Date().toISOString() };
 }
@@ -107,9 +203,7 @@ export async function refreshRawNewsFeedCache(
     ? settings.disabled_wire_feeds
     : [];
   const activeFeeds = getConfiguredWireFeeds(settings, OFFICIAL_NEWS_FEEDS)
-    .filter((feed) => feed.priorityTier === 1)
-    .filter((feed) => !disabledFeeds.includes(feed.id) && !disabledFeeds.includes(feed.url) && !disabledFeeds.includes(feed.name))
-    .slice(0, 5);
+    .filter((feed) => !disabledFeeds.includes(feed.id) && !disabledFeeds.includes(feed.url) && !disabledFeeds.includes(feed.name));
   const result = await fetchRawNewsFeeds(activeFeeds);
   if (activeFeeds.length > 0 && result.errors.length === activeFeeds.length) {
     throw new Error('All configured News Latest RSS feeds failed; the existing cache was not changed.');

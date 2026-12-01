@@ -204,6 +204,7 @@ Return your synthesis strictly as valid JSON inside \`\`\`json ... \`\`\` with s
       author_display_name: 'KJCPL Editorial Bureau',
       source_name: generatedStory.sourceName || `${figure.name} Public Briefing`,
       source_url: generatedStory.sourceUrl || 'https://www.kjcpl.site/en',
+      ai_assisted: true,
       created_at: new Date().toISOString(),
       published_at: shouldAutoPublish ? new Date().toISOString() : null,
       published_by: shouldAutoPublish ? user.id : null,

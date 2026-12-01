@@ -306,7 +306,7 @@ export function SiteNavbar({
       }`}>
         {/* Brand Crest & Name */}
         <div className="flex items-center space-x-2 sm:space-x-3 flex-1 min-w-0">
-          <Link href={`${langPrefix}/`} className="flex items-center space-x-2 sm:space-x-3 group transition-all min-w-0">
+          <Link href={langPrefix} className="flex items-center space-x-2 sm:space-x-3 group transition-all min-w-0">
             {(navSettings.brand.show_logo_image ?? true) && (
               <div className={`relative rounded-full p-0.5 bg-gradient-to-tr from-amber-600 via-amber-200 to-amber-700 shadow-sm flex items-center justify-center shrink-0 group-hover:scale-105 transition-all duration-300 ${
                 isScrolled ? 'w-7 h-7 sm:w-9 sm:h-9' : 'w-9 h-9 sm:w-11 sm:h-11'
@@ -488,7 +488,7 @@ export function SiteNavbar({
               }`}
             >
               <Link
-                href={`${langPrefix}/`}
+                href={langPrefix}
                 onClick={() => handlePillClick('all', !activeRegion)}
                 className={`shrink-0 px-2.5 py-1 rounded-full shadow-xs flex items-center space-x-1.5 transition-all ${
                   !activeRegion
@@ -609,7 +609,7 @@ export function SiteNavbar({
           {/* Drawer Header with Brand Crest & Close Button */}
           <div className="px-3.5 py-3 border-b border-stone-200 bg-white/90 backdrop-blur-md flex items-center justify-between shrink-0">
             <Link
-              href={`${langPrefix}/`}
+              href={langPrefix}
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center space-x-2 min-w-0"
             >

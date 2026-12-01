@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SITE_URL } from '@/lib/config';
 import { type TemplateTheme } from '@/lib/templates';
 import { safeJsonLd } from '@/lib/sanitize';
 
@@ -23,7 +24,7 @@ export function Breadcrumbs({
 }: BreadcrumbsProps) {
   const langPrefix = '/en';
   const allItems: BreadcrumbItem[] = [
-    { label: 'Home', href: `${langPrefix}/` },
+    { label: 'Home', href: langPrefix },
     ...items,
   ];
 
@@ -35,7 +36,7 @@ export function Breadcrumbs({
       '@type': 'ListItem',
       position: index + 1,
       name: item.label,
-      item: item.href ? (item.href.startsWith('http') ? item.href : `https://kjin.org${item.href}`) : undefined,
+      item: item.href ? (item.href.startsWith('http') ? item.href : `${SITE_URL}${item.href}`) : undefined,
     })),
   };
 

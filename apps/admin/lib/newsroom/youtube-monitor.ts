@@ -39,6 +39,7 @@ export interface ExtractedBulletinStory {
 }
 
 export interface GeminiVideoAnalysis {
+  ai_assisted: boolean;
   headline: string;
   summary: string;
   category: string;
@@ -456,7 +457,7 @@ Output your response strictly as valid JSON with keys:
     } else {
       try {
         const response = await generateText({
-          model: google('gemini-1.5-flash-8b'),
+          model: google('gemini-2.0-flash'),
           prompt: contentPrompt,
           temperature: 0.2,
         });
@@ -494,6 +495,7 @@ Output your response strictly as valid JSON with keys:
       const recommendedImage = getRecommendedEditorialImage(effectiveScope, canonical.name, imageContext);
 
       return {
+        ai_assisted: true,
         headline: (parsed.headline || video.title).trim(),
         summary: sanitizedSummary.trim(),
         category: canonical.name,
@@ -526,6 +528,7 @@ Output your response strictly as valid JSON with keys:
   });
 
   return {
+    ai_assisted: synthesized.ai_assisted,
     headline: synthesized.headline,
     summary: synthesized.summary,
     category: synthesized.category,
@@ -596,6 +599,11 @@ async function autoPublishEligibleDraft(
   analysis: GeminiVideoAnalysis
 ): Promise<string | null> {
   try {
+    if (analysis.ai_assisted !== true) {
+      console.warn('[AutoPublish] Refusing to publish a video without verified AI rewrite provenance.');
+      return null;
+    }
+
     const { data: authors } = await service
       .from('profiles')
       .select('id, display_name, role')
@@ -646,6 +654,7 @@ async function autoPublishEligibleDraft(
         source_name: channel.channel_name || 'Broadcast Surveillance',
         source_url: video.videoUrl,
         featured_image_url: finalImageUrl,
+        ai_assisted: true,
       })
       .select()
       .single();
@@ -718,6 +727,7 @@ export async function autoApprovePendingDrafts(service: SupabaseClient): Promise
     if (pendingVideos && pendingVideos.length > 0) {
       for (const video of pendingVideos) {
         const analysis = video.ai_analysis || {
+          ai_assisted: false,
           headline: video.proposed_headline || video.title,
           summary: video.proposed_summary || video.description,
           category: video.proposed_category || 'National',
@@ -902,7 +912,7 @@ export async function runYouTubeHourlySync(
             const analysis = await analyzeVideoWithGemini(video, channel, transcript);
 
             // Enforce 80% J&K / 10% National / 10% International mandate
-            const isEligible = analysis.is_priority_eligible !== false;
+            const isEligible = analysis.ai_assisted === true && analysis.is_priority_eligible !== false;
             const targetStatus = isEligible ? 'draft_proposed' : 'rejected';
 
             await service

@@ -24,7 +24,7 @@ export function BentoGridTemplate({
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Link
-              href="/"
+              href={langPrefix || '/en'}
               className="text-2xl font-black tracking-tight text-white flex items-center gap-2"
             >
               <span className="h-6 w-6 rounded-lg bg-cyan-400 text-slate-950 flex items-center justify-center font-mono font-bold text-xs">

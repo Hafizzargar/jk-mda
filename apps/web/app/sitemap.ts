@@ -37,13 +37,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     }));
 
-  // 2. Controlled Category feeds
-  const categoryUrls: MetadataRoute.Sitemap = Object.keys(NEWS_CATEGORIES).map((cat) => ({
-    url: `${SITE_URL}/en/category/${cat}`,
-    lastModified: new Date(),
-    changeFrequency: 'hourly',
-    priority: 0.9,
-  }));
+  // 2. Controlled Category feeds (exclude alias/duplicate category keys that have dedicated routes)
+  const NON_CANONICAL_SITEMAP_CATEGORY_KEYS = new Set([
+    'local-news',
+    'problem',
+    'science-technology',
+    'national',
+    'india',
+    'international',
+    'articles',
+  ]);
+  const categoryUrls: MetadataRoute.Sitemap = Object.keys(NEWS_CATEGORIES)
+    .filter((cat) => !NON_CANONICAL_SITEMAP_CATEGORY_KEYS.has(cat))
+    .map((cat) => ({
+      url: `${SITE_URL}/en/category/${cat}`,
+      lastModified: new Date(),
+      changeFrequency: 'hourly',
+      priority: 0.9,
+    }));
 
   // 3. Controlled District feeds
   const districtUrls: MetadataRoute.Sitemap = Object.keys(JK_DISTRICTS).map((dist) => ({

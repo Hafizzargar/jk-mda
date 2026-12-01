@@ -80,15 +80,38 @@ export function middleware(request: NextRequest) {
   requestHeaders.set('Content-Security-Policy', cspHeader);
 
   // Check if there is any supported locale in the pathname
+  const normalizedPathname =
+    pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+  const hostHeader = (request.headers.get('host') || request.nextUrl.hostname || '').toLowerCase();
+  const hostname = hostHeader.split(':')[0];
+  const needsCanonicalWwwHost = hostname === 'kjcpl.site';
   const pathnameIsMissingLocale = LOCALES.every(
-    (locale) => !pathname.startsWith(`/${locale}/`) && pathname !== `/${locale}`
+    (locale) => !normalizedPathname.startsWith(`/${locale}/`) && normalizedPathname !== `/${locale}`
   );
 
-  // If missing, 301 redirect to default locale (/en) so search engines index ONE canonical copy
+  // If missing locale (and optionally bare domain / trailing slash), 301 in a single hop to canonical URL
   if (pathnameIsMissingLocale) {
-    const targetPath = pathname === '/' ? `/${DEFAULT_LOCALE}` : `/${DEFAULT_LOCALE}${pathname}`;
+    const targetPath =
+      normalizedPathname === '/' ? `/${DEFAULT_LOCALE}` : `/${DEFAULT_LOCALE}${normalizedPathname}`;
     const redirectUrl = new URL(targetPath, request.url);
     redirectUrl.search = request.nextUrl.search;
+    if (needsCanonicalWwwHost) {
+      redirectUrl.protocol = 'https:';
+      redirectUrl.hostname = 'www.kjcpl.site';
+      redirectUrl.port = '';
+    }
+    return NextResponse.redirect(redirectUrl, 301);
+  }
+
+  // Collapse bare apex domain or trailing slash on localized routes into a single 301 redirect
+  if (needsCanonicalWwwHost || normalizedPathname !== pathname) {
+    const redirectUrl = new URL(normalizedPathname, request.url);
+    redirectUrl.search = request.nextUrl.search;
+    if (needsCanonicalWwwHost) {
+      redirectUrl.protocol = 'https:';
+      redirectUrl.hostname = 'www.kjcpl.site';
+      redirectUrl.port = '';
+    }
     return NextResponse.redirect(redirectUrl, 301);
   }
 

@@ -12,6 +12,7 @@ export const COMPETITOR_OUTLETS = [
   'Greater Kashmir',
   'Daily Excelsior',
   'Kashmir Observer',
+  'Kashmir Times',
   'Kashmir Life',
   'Rising Kashmir',
   'The Chenab Times',
@@ -51,6 +52,7 @@ const COMPETITOR_NAME_REGEX_STR = [
   'Greater\\s+Kashmir(?:\\s+Web\\s+Desk|\\s+Correspondent)?',
   'Daily\\s+Excelsior(?:\\s+Correspondent|\\s+News)?',
   'Kashmir\\s+Observer',
+  'Kashmir\\s+Times',
   'Kashmir\\s+Life',
   'Rising\\s+Kashmir',
   'The\\s+Chenab\\s+Times|Chenab\\s+Times',
@@ -499,33 +501,104 @@ export function sanitizeDateline(
   if (!text || typeof text !== 'string') return '';
   let cleaned = text.trim();
 
+  // Preserve leading HTML block wrapper (<p>, etc.) so the dateline stays INSIDE paragraph tags
+  let leadingTag = '';
+  const bareDatelineBeforeP = cleaned.match(/^([A-Z][A-Z ,&/]{1,28}[ \t]*(?:—|–|-|:))\s*(<p[^>]*>)/i);
+  if (bareDatelineBeforeP) {
+    cleaned = cleaned.slice(bareDatelineBeforeP[1].length).trimStart();
+  }
+  const standaloneDatelineP = cleaned.match(/^(?:<p[^>]*>\s*[A-Z][A-Z ,&/]{1,28}[ \t]*(?:—|–|-|:)\s*<\/p>\s*)+(<p[^>]*>)/i);
+  if (standaloneDatelineP) {
+    const firstNextP = cleaned.indexOf(standaloneDatelineP[1], standaloneDatelineP[0].length - standaloneDatelineP[1].length);
+    if (firstNextP >= 0) cleaned = cleaned.slice(firstNextP).trimStart();
+  }
+
+  const pOpenMatch = cleaned.match(/^(<p[^>]*>)\s*([\s\S]*)$/i);
+  if (pOpenMatch) {
+    leadingTag = pOpenMatch[1];
+    cleaned = pOpenMatch[2];
+  }
+
   // Strip leading quotation marks or decorative bullet dashes
   cleaned = cleaned.replace(/^["'“‘]+\s*/, '');
 
-  // If National or International news, aggressively strip any misplaced J&K local datelines
-  if (scope === 'National' || scope === 'International') {
-    cleaned = cleaned.replace(
-      /^(?:SRINAGAR|JAMMU|KASHMIR|CHENAB VALLEY|DODA|KISHTWAR|BHADERWAH|RAMBAN|BANIHAL|POONCH|RAJOURI|KATHUA|UDHAMPUR|SAMBA|LADAKH|LEH|ANANTNAG|BARAMULLA)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i,
-      ''
-    );
-  }
+  const stripLeadingDatelines = (value: string): string => {
+    let out = value;
+    for (let i = 0; i < 4; i++) {
+      let next = out;
+      if (scope === 'National' || scope === 'International') {
+        next = next.replace(
+          /^(?:SRINAGAR|JAMMU|KASHMIR|CHENAB VALLEY|DODA|KISHTWAR|BHADERWAH|RAMBAN|BANIHAL|POONCH|RAJOURI|KATHUA|UDHAMPUR|SAMBA|LADAKH|LEH|ANANTNAG|BARAMULLA)\s*(?:—|–|-|:)\s*(?:[A-Za-z]+,?\s+[A-Za-z]{3}\s+\d{1,2}:?\s*)?/i,
+          ''
+        );
+      }
+      const cleanTargetPrefix = targetDateline.replace(/\s*—\s*$/, '').trim();
+      const targetRegex = new RegExp(`^${cleanTargetPrefix}\\s*(?:—|–|-|:)\\s*`, 'i');
+      next = next.replace(targetRegex, '');
+      next = next.replace(/^[A-Z\s&]{2,20}\s*(?:—|–|-|:)\s*/, '');
+      next = next.trimStart();
+      if (next === out) break;
+      out = next;
+    }
+    return out;
+  };
 
-  // Strip existing targetDateline to avoid duplicates
-  const cleanTargetPrefix = targetDateline.replace(/\s*—\s*$/, '').trim();
-  const targetRegex = new RegExp(`^${cleanTargetPrefix}\\s*(?:—|–|-|:)\\s*`, 'i');
-  cleaned = cleaned.replace(targetRegex, '');
-
-  // Strip any remaining generic leading dateline like "NEW DELHI — " if switching to HYDERABAD —
-  const genericDatelineRegex = /^[A-Z\s&]{2,20}\s*(?:—|–|-|:)\s*/;
-  if (genericDatelineRegex.test(cleaned)) {
-    cleaned = cleaned.replace(genericDatelineRegex, '');
-  }
-
-  cleaned = cleaned.trim();
+  cleaned = stripLeadingDatelines(cleaned).trim();
   // Capitalize first letter of prose
   cleaned = cleaned.replace(/(^[a-z])/, (m) => m.toUpperCase());
 
-  return `${targetDateline} ${cleaned}`.trim();
+  return `${leadingTag}${targetDateline} ${cleaned}`.trim();
+}
+
+/**
+ * Produces a clean plain-text excerpt from HTML/markdown article content with no raw tags,
+ * no duplicate datelines, and clean word/sentence-boundary truncation.
+ */
+export function buildPlainTextExcerpt(
+  text: string | null | undefined,
+  maxLength = 320
+): string {
+  if (!text || typeof text !== 'string') return '';
+  let plain = text
+    .replace(/<\/(?:p|div|h[1-6]|li|blockquote)>\s*/gi, ' ')
+    .replace(/<br\s*\/?>\s*/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&rsquo;/gi, "'")
+    .replace(/&lsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Deduplicate consecutive uppercase datelines (e.g. "SRINAGAR — SRINAGAR — ...")
+  const matchedDatelines: string[] = [];
+  let rest = plain;
+  for (let i = 0; i < 4; i++) {
+    const m = rest.match(/^([A-Z][A-Z ,&/]{1,28}[ \t]*[—–-]\s*)/);
+    if (!m) break;
+    matchedDatelines.push(m[1].trim());
+    rest = rest.slice(m[0].length).trimStart();
+  }
+  if (matchedDatelines.length > 1) {
+    const kept = matchedDatelines[matchedDatelines.length - 1].replace(/\s*[—–-]\s*$/, ' —');
+    plain = rest ? `${kept} ${rest}` : kept;
+  }
+
+  if (plain.length <= maxLength) return plain;
+
+  const slice = plain.slice(0, maxLength);
+  const lastSentenceEnd = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('? '), slice.lastIndexOf('! '));
+  if (lastSentenceEnd >= Math.floor(maxLength * 0.45)) {
+    return slice.slice(0, lastSentenceEnd + 1).trim();
+  }
+  return `${slice.replace(/\s+\S*$/, '').trim()}...`;
 }
 
 /**

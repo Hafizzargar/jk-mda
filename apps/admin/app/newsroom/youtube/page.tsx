@@ -1,9 +1,7 @@
-'use client';
-
 export const dynamic = 'force-dynamic';
 
-import { YouTubeMonitorWorkspace } from '@/components/newsroom/YouTubeMonitorWorkspace';
+import { SourceManagerWorkspace } from '@/components/newsroom/SourceManagerWorkspace';
 
 export default function YouTubeMonitorPage() {
-  return <YouTubeMonitorWorkspace />;
+  return <SourceManagerWorkspace />;
 }

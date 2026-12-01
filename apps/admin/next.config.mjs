@@ -16,6 +16,7 @@ if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   serverExternalPackages: ['@supabase/supabase-js', '@supabase/ssr', '@vercel/og'],
   devIndicators: false,
   webpack: (config, { isServer }) => {

@@ -28,6 +28,16 @@ export async function POST(
     if (error) {
       console.error('submit_article_for_review RPC failed:', error);
 
+      if (error.code === '23514') {
+        return new Response(
+          JSON.stringify({ error: 'A successful AI rewrite is required before this article can enter review.' }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      }
+
       if (error.code === '22P02') {
         return new Response(JSON.stringify({ error: 'Invalid article ID' }), {
           status: 400,

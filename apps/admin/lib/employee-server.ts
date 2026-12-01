@@ -236,14 +236,16 @@ export async function checkEmployeePermission(
   request: Request,
   permission: string
 ): Promise<Response | null> {
-  // 1. Editorial standard draft operations (create, review, submit) do NOT require MFA
+  // Employee management relies on authenticated role permissions; TOTP remains
+  // required for other privileged operations such as publishing and deletion.
   const isEditorialStandardOp = [
     'article.create',
     'article.review',
     'article.submit_review',
   ].includes(permission);
+  const isEmployeeManagementOp = permission.startsWith('employee.');
 
-  const mfaRequired = !isEditorialStandardOp && requiresMfa(auth.profile.role_key);
+  const mfaRequired = !isEditorialStandardOp && !isEmployeeManagementOp && requiresMfa(auth.profile.role_key);
 
   if (mfaRequired && auth.aal !== 'aal2') {
     await auth.service.from('audit_logs').insert({

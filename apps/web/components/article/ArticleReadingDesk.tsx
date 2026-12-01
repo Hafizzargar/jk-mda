@@ -7,7 +7,7 @@ import { type TelemetrySettings, DEFAULT_TELEMETRY_SETTINGS } from '@/lib/teleme
 import { formatArticleDate, formatArticleDateTime } from '@/lib/date';
 import { getOptimizedMediaUrl } from '@/lib/media';
 import { getCategorySlug, getDistrictDisplayName } from '@/lib/taxonomy';
-import { hasNonLatinScript, ensureEnglishTitle, ensureEnglishText } from '@/lib/sanitize';
+import { hasNonLatinScript, ensureEnglishTitle, ensureEnglishText, cleanPlainExcerpt } from '@/lib/sanitize';
 import { resolveAuthorForArticle, getJournalistByName } from '@/lib/journalists';
 
 interface ArticleReadingDeskProps {
@@ -76,10 +76,11 @@ export function ArticleReadingDesk({
     isEnglish && hasNonLatinScript(article.title)
       ? ensureEnglishTitle(article.title, article.excerpt, article.content)
       : article.title;
-  const displayExcerpt =
+  const rawExcerpt =
     isEnglish && hasNonLatinScript(article.excerpt)
       ? ensureEnglishText(article.excerpt, '')
       : article.excerpt;
+  const displayExcerpt = cleanPlainExcerpt(rawExcerpt, article.category);
 
   const [scrollProgress, setScrollProgress] = useState(0);
   const [fontScale, setFontScale] = useState<number>(0); // -1, 0, 1
@@ -137,7 +138,7 @@ export function ArticleReadingDesk({
       <div className="w-full bg-[#f5f3f0] border-b border-slate-300/70 py-2.5 px-4 md:px-8">
         <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs font-sans">
           <nav className="flex items-center space-x-2 text-slate-600">
-            <Link href={`${langPrefix}/`} className="hover:text-slate-950 transition-colors">
+            <Link href={langPrefix || '/en'} className="hover:text-slate-950 transition-colors">
               Home
             </Link>
             <span>›</span>
@@ -531,7 +532,7 @@ export function ArticleReadingDesk({
                 ) : (
                   <>
                     <Link
-                      href={`${langPrefix}/regions/kashmir-valley`}
+                      href={`${langPrefix}/region/kashmir`}
                       className="flex items-start space-x-3 group block"
                     >
                       <span className="font-serif text-2xl font-bold text-slate-300 group-hover:text-amber-600 transition leading-none w-5 shrink-0">1</span>
@@ -547,7 +548,7 @@ export function ArticleReadingDesk({
                     </Link>
 
                     <Link
-                      href={`${langPrefix}/regions/jammu-plains`}
+                      href={`${langPrefix}/region/jammu`}
                       className="flex items-start space-x-3 group block"
                     >
                       <span className="font-serif text-2xl font-bold text-slate-300 group-hover:text-amber-600 transition leading-none w-5 shrink-0">2</span>
@@ -563,7 +564,7 @@ export function ArticleReadingDesk({
                     </Link>
 
                     <Link
-                      href={`${langPrefix}/regions/ladakh`}
+                      href={`${langPrefix}/region/leh`}
                       className="flex items-start space-x-3 group block"
                     >
                       <span className="font-serif text-2xl font-bold text-slate-300 group-hover:text-amber-600 transition leading-none w-5 shrink-0">3</span>
@@ -579,7 +580,7 @@ export function ArticleReadingDesk({
                     </Link>
 
                     <Link
-                      href={`${langPrefix}/regions/pir-panjal`}
+                      href={`${langPrefix}/region/pir-panjal`}
                       className="flex items-start space-x-3 group block"
                     >
                       <span className="font-serif text-2xl font-bold text-slate-300 group-hover:text-amber-600 transition leading-none w-5 shrink-0">4</span>
@@ -595,7 +596,7 @@ export function ArticleReadingDesk({
                     </Link>
 
                     <Link
-                      href={`${langPrefix}/regions/chenab-valley`}
+                      href={`${langPrefix}/region/chenab-valley`}
                       className="flex items-start space-x-3 group block"
                     >
                       <span className="font-serif text-2xl font-bold text-slate-300 group-hover:text-amber-600 transition leading-none w-5 shrink-0">5</span>
@@ -754,7 +755,7 @@ export function ArticleReadingDesk({
 
                     {item.excerpt && (
                       <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                        {item.excerpt}
+                        {cleanPlainExcerpt(item.excerpt, item.category)}
                       </p>
                     )}
                   </div>

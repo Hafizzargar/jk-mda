@@ -8,6 +8,7 @@ import {
   markdownToHtml,
   sanitizeDatelineByScope,
   extractCleanArticleText,
+  cleanPlainExcerpt,
   hasNonLatinScript,
   ensureEnglishTitle,
   ensureEnglishText,
@@ -606,7 +607,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const datelineCorrectedContent = sanitizeDatelineByScope(cleanedRawText, displayArticle.category);
   const rawHtml = markdownToHtml(datelineCorrectedContent);
   const sanitizedContent = sanitizeArticleHtml(rawHtml);
-  const sanitizedExcerpt = sanitizeDatelineByScope(extractCleanArticleText(displayArticle.excerpt || ''), displayArticle.category);
+  const sanitizedExcerpt = cleanPlainExcerpt(displayArticle.excerpt || '', displayArticle.category);
+  if (jsonLd.description) {
+    jsonLd.description = sanitizedExcerpt || undefined;
+  }
 
   return (
     <>

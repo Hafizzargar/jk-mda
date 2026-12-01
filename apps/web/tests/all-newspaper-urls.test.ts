@@ -202,4 +202,40 @@ test('P0: Newspaper Full URL Structure & Routing Integrity', async (t) => {
       assert.ok(feedUrl.includes('limit=10'));
     }
   });
+
+  await t.test('10. SEO Sitemap Deduplication & Region Slug Normalization', () => {
+    const nonCanonicalAliases = new Set([
+      'local-news',
+      'problem',
+      'science-technology',
+      'national',
+      'india',
+      'international',
+      'articles',
+    ]);
+    const sitemapCategories = Object.keys(NEWS_CATEGORIES).filter(
+      (cat) => !nonCanonicalAliases.has(cat)
+    );
+    assert.ok(sitemapCategories.includes('local'));
+    assert.ok(sitemapCategories.includes('problems'));
+    assert.ok(sitemapCategories.includes('science'));
+    assert.ok(!sitemapCategories.includes('local-news'));
+    assert.ok(!sitemapCategories.includes('articles'));
+
+    const normalizeRegionBreadcrumbSlug = (rawRegion: string) => {
+      const slug = rawRegion.trim().toLowerCase().replace(/\s+/g, '-');
+      if (slug === 'kashmir-valley') return 'kashmir';
+      if (slug === 'jammu-plains') return 'jammu';
+      if (slug === 'ladakh' || slug === 'leh-&-ladakh') return 'leh';
+      return slug;
+    };
+
+    for (const district of Object.values(JK_DISTRICTS)) {
+      const normalized = normalizeRegionBreadcrumbSlug(district.region);
+      assert.ok(
+        isValidRegion(normalized),
+        `District '${district.name}' region '${district.region}' must normalize to a valid region slug, got '${normalized}'`
+      );
+    }
+  });
 });

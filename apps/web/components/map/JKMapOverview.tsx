@@ -758,7 +758,7 @@ export function JKMapOverview({
         {/* Left: Brand Identity Item `1` (Logo + Brand Name + Map Subtitle) */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <Link
-            href={`${langPrefix}/`}
+            href={langPrefix}
             className="flex items-center gap-2 sm:gap-2.5 group transition-transform active:scale-95 shrink-0"
             title="KJCPL Homepage"
           >
@@ -887,7 +887,7 @@ export function JKMapOverview({
 
           {/* Direct link back to News */}
           <Link
-            href={`${langPrefix}/`}
+            href={langPrefix}
             className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-900 text-white text-xs font-bold hover:bg-stone-800 transition"
           >
             <span>📰</span>

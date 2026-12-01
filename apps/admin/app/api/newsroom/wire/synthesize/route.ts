@@ -62,9 +62,10 @@ export async function POST(request: Request) {
       channelName: source_name,
       category,
       region: category === 'International' ? 'International' : 'National',
+      requireAi: true,
     });
 
-    if (!draft || !draft.headline || !draft.body_markdown) {
+    if (!draft.ai_assisted || !draft.headline || !draft.body_markdown) {
       return Response.json(
         { error: 'AI newsroom synthesizer was unable to draft article. Please try again.' },
         { status: 500 }
@@ -104,6 +105,7 @@ export async function POST(request: Request) {
         source_url: source_url || null,
         status,
         published_at: publishedAt,
+        ai_assisted: true,
       })
       .select('id, title, slug, category, status, published_at')
       .single();

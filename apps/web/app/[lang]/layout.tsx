@@ -58,11 +58,6 @@ export async function generateMetadata(): Promise<Metadata> {
     creator: 'KJCPL News Network',
     publisher: brandFullName,
     alternates: {
-      canonical: `${SITE_URL}/en`,
-      languages: {
-        en: `${SITE_URL}/en`,
-        'x-default': `${SITE_URL}/en`,
-      },
       types: {
         'application/rss+xml': `${SITE_URL}/feed.xml`,
       },

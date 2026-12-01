@@ -345,7 +345,6 @@ export function classifyNewsGeographicalScope(
 
     // Kashmir Valley
     { term: 'srinagar', district: 'srinagar', dateline: 'SRINAGAR —' },
-    { term: 'kashmir', district: 'srinagar', dateline: 'SRINAGAR —' },
     { term: 'anantnag', district: 'anantnag', dateline: 'ANANTNAG —' },
     { term: 'baramulla', district: 'baramulla', dateline: 'BARAMULLA —' },
     { term: 'budgam', district: 'budgam', dateline: 'BUDGAM —' },
@@ -381,6 +380,7 @@ export function classifyNewsGeographicalScope(
     { term: 'ladakh', district: 'leh', dateline: 'LEH —' },
 
     // Broad J&K Identifiers
+    { term: 'kashmir', district: 'srinagar', dateline: 'SRINAGAR —' },
     { term: 'j&k', district: 'srinagar', dateline: 'SRINAGAR —' },
     { term: 'jammu and kashmir', district: 'srinagar', dateline: 'SRINAGAR —' },
     { term: 'jammu & kashmir', district: 'srinagar', dateline: 'SRINAGAR —' },

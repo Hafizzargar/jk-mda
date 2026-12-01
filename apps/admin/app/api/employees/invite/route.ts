@@ -175,14 +175,17 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Unable to create the invitation.' }, { status: 409 });
   }
 
-  const sendInvite = () => authorization.service.auth.admin.inviteUserByEmail(email, {
-    data: {
+  const temporaryPassword = customPassword || generateSecurePassword();
+  const createInvitedUser = () => authorization.service.auth.admin.createUser({
+    email,
+    password: temporaryPassword,
+    email_confirm: true,
+    user_metadata: {
       display_name: displayName,
       employee_invite_id: invite.id,
     },
-    redirectTo: `${process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001'}/login`,
   });
-  let inviteResult = await sendInvite();
+  let inviteResult = await createInvitedUser();
 
   if (inviteResult.error) {
     const { data: staleProfile } = await authorization.service
@@ -203,7 +206,7 @@ export async function POST(request: Request) {
 
       if (expiredInvite) {
         const { error: deleteError } = await authorization.service.auth.admin.deleteUser(staleProfile.id);
-        if (!deleteError) inviteResult = await sendInvite();
+        if (!deleteError) inviteResult = await createInvitedUser();
       }
     }
   }
@@ -223,24 +226,33 @@ export async function POST(request: Request) {
       details: { email, role_key: roleKey },
       ...authorization.auditContext,
     });
-    return Response.json({ error: 'Unable to send the invitation email.' }, { status: 400 });
+    return Response.json({ error: 'Unable to create the employee account.' }, { status: 400 });
   }
 
-  const { error: profileError } = await authorization.service
+  const { data: employeeProfile, error: profileError } = await authorization.service
     .from('profiles')
-    .update({ role_key: roleKey, role: roleKey, display_name: displayName, email })
-    .eq('id', invited.user.id);
+    .upsert({
+      id: invited.user.id,
+      role_key: roleKey,
+      role: roleKey,
+      status: 'active',
+      display_name: displayName,
+      email,
+    })
+    .select('id')
+    .single();
 
-  if (profileError) {
+  if (profileError || !employeeProfile) {
     await authorization.service.auth.admin.deleteUser(invited.user.id);
-    await authorization.service.from('employee_invites').update({ status: 'failed', failure_reason: profileError.message }).eq('id', invite.id);
+    const failureReason = profileError?.message ?? 'Employee profile was not created.';
+    await authorization.service.from('employee_invites').update({ status: 'failed', failure_reason: failureReason }).eq('id', invite.id);
     await authorization.service.from('audit_logs').insert({
       actor_profile_id: authorization.user.id,
       action: 'employee.invite_failed',
       target_type: 'employee_invite',
       target_id: invite.id,
       result: 'failure',
-      reason: profileError.message,
+      reason: failureReason,
       details: { email, role_key: roleKey },
       ...authorization.auditContext,
     });
@@ -248,7 +260,7 @@ export async function POST(request: Request) {
   }
 
   await authorization.service.from('employee_invites')
-    .update({ auth_user_id: invited.user.id, status: 'invited' })
+    .update({ auth_user_id: invited.user.id, status: 'accepted', accepted_at: new Date().toISOString() })
     .eq('id', invite.id);
 
   if (body.request_id) {
@@ -256,17 +268,6 @@ export async function POST(request: Request) {
       .update({ status: 'approved', reviewed_by: authorization.user.id, review_reason: reason, reviewed_at: new Date().toISOString() })
       .eq('id', body.request_id)
       .eq('status', 'pending');
-  }
-
-  // Provision initial password (superadmin custom password or cryptographically secure generated)
-  const temporaryPassword = customPassword || generateSecurePassword();
-  try {
-    await authorization.service.auth.admin.updateUserById(invited.user.id, {
-      password: temporaryPassword,
-      email_confirm: true,
-    });
-  } catch (pwdError) {
-    console.warn('[Invite] Notice: Could not set initial password on user:', pwdError);
   }
 
   // Dispatch invitation credentials email via Nodemailer

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { sanitizeArticleHtml, safeJsonLd, isAllowedImageSrc, isValidHostname, extractCleanArticleText, markdownToHtml } from '@/lib/sanitize';
+import { sanitizeArticleHtml, safeJsonLd, isAllowedImageSrc, isValidHostname, extractCleanArticleText, markdownToHtml, sanitizeDatelineByScope, cleanPlainExcerpt } from '@/lib/sanitize';
 import { parsePageParam, getPaginationRange } from '@/lib/pagination';
 import { isValidCategory, isValidDistrict, isValidRegion, getCategoryDisplayName, getDistrictDisplayName, getRegion } from '@/lib/taxonomy';
 import { SITE_URL } from '@/lib/config';
@@ -64,6 +64,25 @@ describe('P0: Article HTML XSS Prevention', () => {
     const html = markdownToHtml(rawTruncatedJson);
     assert.ok(!html.includes('{ "headline":'), 'rendered HTML must not contain JSON');
     assert.ok(html.startsWith('<p>'), 'must be wrapped in proper paragraph tag');
+  });
+
+  it('strips <p> tags from excerpts and prevents standalone or duplicate datelines in rendered articles', () => {
+    const uglyExcerpt = 'SRINAGAR — <p>SRINAGAR — Anantnag Police stepped up anti-drug enforcement.</p><p>Over 600 cases were filed.</p>';
+    const cleanExcerpt = cleanPlainExcerpt(uglyExcerpt, 'Local News');
+    assert.ok(!cleanExcerpt.includes('<p>'), 'excerpt must not leak <p> tags');
+    assert.ok(!cleanExcerpt.includes('</p>'), 'excerpt must not leak </p> tags');
+    assert.strictEqual(
+      cleanExcerpt,
+      'SRINAGAR — Anantnag Police stepped up anti-drug enforcement. Over 600 cases were filed.'
+    );
+
+    const uglyBody = 'SRINAGAR — <p>Jammu and Kashmir Chief Minister expressed condolences.</p><p>Officials announced relief measures.</p>';
+    const renderedBody = sanitizeArticleHtml(markdownToHtml(sanitizeDatelineByScope(uglyBody, 'Local News')));
+    assert.ok(!renderedBody.startsWith('<p>SRINAGAR —</p>'), 'dateline must sit inside first paragraph rather than on a standalone line');
+    assert.ok(
+      renderedBody.startsWith('<p>SRINAGAR — Jammu and Kashmir Chief Minister expressed condolences.</p>'),
+      'first paragraph must open cleanly with a single dateline'
+    );
   });
 
   it('enforces approved image hosts with no-referrer and lazy loading', () => {

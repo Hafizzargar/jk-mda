@@ -38,7 +38,7 @@ export function HyperlocalCommunityTemplate({
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
             <Link
-              href={`${langPrefix}/`}
+              href={langPrefix || '/en'}
               className="text-3xl md:text-4xl font-extrabold tracking-tight text-emerald-900 flex items-center gap-2 uppercase"
             >
               <span>{brandName}</span>

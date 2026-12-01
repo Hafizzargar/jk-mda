@@ -27,7 +27,7 @@ export function CleanNordicWhiteTemplate({
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
             <Link
-              href={`${langPrefix}/`}
+              href={langPrefix || '/en'}
               className="text-4xl md:text-5xl font-light tracking-tighter uppercase text-neutral-950 hover:opacity-80 transition inline-block tracking-wider"
             >
               {brandName.split('').join(' ')}

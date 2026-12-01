@@ -511,7 +511,7 @@ export default async function HomePage({ params, searchParams }: HomePageProps) 
               Previewing: <strong>{currentTemplateDef.name}</strong> ({currentTemplateDef.badge}). This is not yet active for all visitors.
             </span>
           </div>
-          <Link href="/" className="underline hover:text-black font-semibold">
+          <Link href="/en" className="underline hover:text-black font-semibold">
             Exit Preview
           </Link>
         </div>

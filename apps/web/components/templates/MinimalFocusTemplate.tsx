@@ -20,7 +20,7 @@ export function MinimalFocusTemplate({
       <header className="border-b border-stone-200 bg-white/80 backdrop-blur-sm sticky top-0 z-30 py-5 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <Link
-            href="/"
+            href={langPrefix || '/en'}
             className="text-2xl font-serif font-black tracking-tight text-stone-900 hover:text-stone-700 transition"
           >
             {brandName}

@@ -21,15 +21,34 @@ import {
   sanitizeHeadline,
   stripExternalSourcesFromText,
   sanitizeDraftItem,
+  sanitizeDateline,
+  buildPlainTextExcerpt,
   rewriteHeadlineOriginal,
   synthesizeFullOriginalBody,
 } from '@/lib/newsroom/source-sanitizer';
 import { validateSourceUrl } from '@/lib/newsroom/ssrf-guard';
 import { rewriteNewsWithGemini } from '@/lib/newsroom/required-ai-rewrite';
 import {
+  findSimilarNewsHeadline,
   hasSimilarNewsHeadline,
+  isRetryableNewsDraft,
   processNewsLatestAutoApproval,
+  scanLiveWiresIntoRewriteNews,
 } from '@/lib/newsroom/auto-news-latest';
+
+function resolveAutoPublishDelayMinutes(settingsValue: unknown): number {
+  const value = settingsValue && typeof settingsValue === 'object'
+    ? Number((settingsValue as Record<string, unknown>).auto_publish_delay_minutes)
+    : NaN;
+  return Number.isFinite(value) ? Math.max(1, Math.min(1440, Math.round(value))) : 5;
+}
+
+function resolveAutoApproveIntervalMinutes(settingsValue: unknown): number {
+  const value = settingsValue && typeof settingsValue === 'object'
+    ? Number((settingsValue as Record<string, unknown>).interval_minutes)
+    : NaN;
+  return Number.isFinite(value) ? Math.max(1, Math.min(1440, Math.round(value))) : 10;
+}
 
 function isSameLanguageAsSource(sourceText: string, rewrittenText: string): boolean {
   const norm = (s: string) =>
@@ -202,6 +221,12 @@ export async function GET(request: Request) {
     ]);
 
     const autoApprovalEnabled = Boolean(settingsRow?.value?.auto_publish_enabled);
+    const autoApproveIntervalMinutes = resolveAutoApproveIntervalMinutes(settingsRow?.value);
+    const autoApproveDelayMinutes = resolveAutoPublishDelayMinutes(settingsRow?.value);
+    const lastAutoScanAt =
+      (typeof settingsRow?.value?.last_scan_at === 'string' && settingsRow.value.last_scan_at) ||
+      (typeof settingsRow?.value?.last_news_latest_refresh_at === 'string' && settingsRow.value.last_news_latest_refresh_at) ||
+      null;
     const [fbSettings, breaker] = await Promise.all([
       getFacebookSettings(service),
       isGeminiInCooldown(service),
@@ -228,12 +253,84 @@ export async function GET(request: Request) {
       : 'Gemini AI quota reached or offline. Approval and publication are blocked.',
     };
 
+    const approvedDrafts = (drafts || []).filter((d) => d.status === 'approved');
+    const sourceUrls = Array.from(
+      new Set(
+        approvedDrafts
+          .map((d) => (typeof d.source_url === 'string' ? d.source_url.trim() : ''))
+          .filter(Boolean)
+      )
+    );
+    const normalizeMatchKey = (value: unknown) =>
+      String(value || '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]/gu, '');
+
+    const articleByUrl = new Map<string, any>();
+    const articleByTitle = new Map<string, any>();
+    if (approvedDrafts.length > 0) {
+      const [{ data: urlMatched }, { data: recentMatched }] = await Promise.all([
+        sourceUrls.length > 0
+          ? service
+              .from('articles')
+              .select('id, title, slug, status, category, district, featured_image_url, author_display_name, published_at, created_at, updated_at, source_url')
+              .in('source_url', sourceUrls)
+          : Promise.resolve({ data: [] as any[] }),
+        service
+          .from('articles')
+          .select('id, title, slug, status, category, district, featured_image_url, author_display_name, published_at, created_at, updated_at, source_url')
+          .order('created_at', { ascending: false })
+          .limit(250),
+      ]);
+
+      for (const art of [...(urlMatched || []), ...(recentMatched || [])]) {
+        if (typeof art.source_url === 'string' && art.source_url.trim() && !articleByUrl.has(art.source_url.trim())) {
+          articleByUrl.set(art.source_url.trim(), art);
+        }
+        const key = normalizeMatchKey(art.title);
+        if (key && !articleByTitle.has(key)) {
+          articleByTitle.set(key, art);
+        }
+      }
+    }
+
+    const enrichedDrafts = (drafts || []).map((d) => {
+      const sanitized = sanitizeDraftItem(d);
+      if (d.status !== 'approved') {
+        return { ...sanitized, linked_article: null };
+      }
+      const byUrl = typeof d.source_url === 'string' ? articleByUrl.get(d.source_url.trim()) : undefined;
+      const byTitle = articleByTitle.get(normalizeMatchKey(sanitized.source_title || d.source_title));
+      const matched = byUrl || byTitle || null;
+      return {
+        ...sanitized,
+        linked_article: matched
+          ? {
+              id: matched.id,
+              title: matched.title,
+              slug: matched.slug,
+              status: matched.status,
+              category: matched.category,
+              district: matched.district,
+              featured_image_url: matched.featured_image_url,
+              author_display_name: matched.author_display_name,
+              published_at: matched.published_at,
+              created_at: matched.created_at,
+              updated_at: matched.updated_at,
+            }
+          : null,
+      };
+    });
+
     return Response.json({
       tableReady: true,
       autoApprovalEnabled,
+      autoApproveIntervalMinutes,
+      autoApproveDelayMinutes,
+      lastAutoScanAt,
       autoFbEnabled,
       geminiStatus,
-      drafts: (drafts || []).map((d) => sanitizeDraftItem(d)),
+      drafts: enrichedDrafts,
       total: count || 0,
       page,
       limit,
@@ -309,6 +406,7 @@ export async function POST(request: Request) {
         }, { status: 409 });
       }
       const autoApprovalEnabled = Boolean(settingsRow?.value?.auto_publish_enabled);
+      const delayMinutes = resolveAutoPublishDelayMinutes(settingsRow?.value);
       const aiEvaluation = runAutomaticAiChecks({
         headline: sourceTitle,
         summary,
@@ -321,12 +419,12 @@ export async function POST(request: Request) {
       });
       const scheduledLiveAt =
         autoApprovalEnabled && aiEvaluation.passed
-          ? new Date(Date.now() + 3 * 60 * 1000)
+          ? new Date(Date.now() + delayMinutes * 60 * 1000)
           : null;
 
       const { data: existingDraft, error: existingDraftError } = await service
         .from('ai_drafts')
-        .select('id')
+        .select('id, status')
         .eq('source_url', sourceUrlCheck.normalizedUrl)
         .maybeSingle();
 
@@ -334,13 +432,14 @@ export async function POST(request: Request) {
         console.error('Error checking rewritten feed item duplicate:', existingDraftError);
         return Response.json({ error: 'Could not check whether this story is already queued.' }, { status: 500 });
       }
-      if (existingDraft) {
+      if (existingDraft && !isRetryableNewsDraft(existingDraft.status)) {
         return Response.json({ error: 'This story is already in Rewrite News.' }, { status: 409 });
       }
 
       const { data: recentArticles, error: recentArticlesError } = await service
         .from('articles')
-        .select('title')
+        .select('title, source_url')
+        .eq('status', 'published')
         .order('created_at', { ascending: false })
         .limit(200);
       if (recentArticlesError) {
@@ -349,56 +448,86 @@ export async function POST(request: Request) {
       const { data: recentDrafts, error: recentDraftsError } = await service
         .from('ai_drafts')
         .select('source_title, claims')
+        .in('status', ['pending', 'ready'])
         .order('created_at', { ascending: false })
         .limit(200);
       if (recentDraftsError) {
         return Response.json({ error: 'Could not check queued stories for similar headlines.' }, { status: 500 });
       }
-      const knownTitles = [
-        ...(recentArticles || []).map((article) => article.title).filter((title): title is string => typeof title === 'string'),
+      const rawSourceTitle = typeof body.rawTitle === 'string' ? body.rawTitle : '';
+      const exactPublishedStory = (recentArticles || []).find(
+        (article) => typeof article.source_url === 'string' &&
+          article.source_url.trim() === sourceUrlCheck.normalizedUrl
+      );
+      const knownStories = [
+        ...(recentArticles || []).flatMap((article) =>
+          typeof article.title === 'string' ? [{ title: article.title, location: 'published' as const }] : []
+        ),
         ...(recentDrafts || []).flatMap((draft) => [
-          ...(typeof draft.source_title === 'string' ? [draft.source_title] : []),
+          ...(typeof draft.source_title === 'string'
+            ? [{ title: draft.source_title, location: 'queued' as const }]
+            : []),
           ...(draft.claims && typeof draft.claims === 'object' && !Array.isArray(draft.claims) &&
-          typeof draft.claims.raw_source_title === 'string' ? [draft.claims.raw_source_title] : []),
+          typeof draft.claims.raw_source_title === 'string'
+            ? [{ title: draft.claims.raw_source_title, location: 'queued' as const }]
+            : []),
         ]),
       ];
-      if (
-        hasSimilarNewsHeadline(sourceTitle, knownTitles) ||
-        hasSimilarNewsHeadline(typeof body.rawTitle === 'string' ? body.rawTitle : '', knownTitles)
-      ) {
-        return Response.json({ error: 'A similar story is already published or queued.' }, { status: 409 });
+      const similarStory = knownStories.find(({ title }) =>
+        findSimilarNewsHeadline(sourceTitle, [title]) !== null ||
+        findSimilarNewsHeadline(rawSourceTitle, [title]) !== null
+      );
+      const duplicateStory = exactPublishedStory
+        ? { title: exactPublishedStory.title, location: 'published' as const }
+        : similarStory;
+      if (duplicateStory) {
+        return Response.json({
+          error: `This story is similar to an already ${duplicateStory.location} story: "${String(duplicateStory.title || '').slice(0, 180)}".`,
+          duplicate: duplicateStory,
+        }, { status: 409 });
       }
 
       const claims = {
         gemini_rewritten: true,
+        ai_converted: true,
+        ai_rewrite_success: true,
+        engine_used: 'gemini_required_rewrite',
         raw_source_title: typeof body.rawTitle === 'string' ? body.rawTitle.slice(0, 300) : null,
         raw_source_summary: typeof body.rawSummary === 'string' ? body.rawSummary.slice(0, 5000) : null,
         ai_evaluation: aiEvaluation,
         auto_approved: Boolean(scheduledLiveAt),
         scheduled_live_at: scheduledLiveAt?.toISOString() || null,
-        delay_minutes: scheduledLiveAt ? 3 : null,
+        delay_minutes: scheduledLiveAt ? delayMinutes : null,
         manual_review_required: !scheduledLiveAt,
         ...(scheduledLiveAt ? {
           auto_approval_email_required: true,
           auto_approval_email_sent: false,
         } : {}),
       };
-      const { data: draft, error: insertError } = await service
-        .from('ai_drafts')
-        .insert({
-          source_name: sourceName,
-          source_url: sourceUrlCheck.normalizedUrl,
-          source_title: sourceTitle,
-          published_at: publishedAt.toISOString(),
-          summary,
-          category: category || 'Local News',
-          district,
-          tags: [],
-          claims,
-          status: 'pending',
-        })
-        .select('id')
-        .single();
+      const draftPayload = {
+        source_name: sourceName,
+        source_url: sourceUrlCheck.normalizedUrl,
+        source_title: sourceTitle,
+        published_at: publishedAt.toISOString(),
+        summary,
+        category: category || 'Local News',
+        district,
+        tags: [],
+        claims,
+        status: scheduledLiveAt ? 'pending' : 'ready',
+      };
+      const { data: draft, error: insertError } = existingDraft
+        ? await service
+            .from('ai_drafts')
+            .update({ ...draftPayload, reviewed_by: null, created_at: new Date().toISOString() })
+            .eq('id', existingDraft.id)
+            .select('id')
+            .single()
+        : await service
+            .from('ai_drafts')
+            .insert(draftPayload)
+            .select('id')
+            .single();
 
       if (insertError) {
         console.error('Error adding rewritten feed item to queue:', insertError);
@@ -433,7 +562,7 @@ export async function POST(request: Request) {
             sourceName,
             sourceUrl: sourceUrlCheck.normalizedUrl,
             scheduledLiveAt,
-            delayMinutes: 3,
+            delayMinutes,
             dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
           }, { service });
         } catch (emailError) {
@@ -457,7 +586,10 @@ export async function POST(request: Request) {
             };
         const { error: emailStateError } = await service
           .from('ai_drafts')
-          .update({ claims: nextClaims })
+          .update({
+            status: approvalEmailSent ? 'pending' : 'ready',
+            claims: nextClaims,
+          })
           .eq('id', draft.id);
         if (emailStateError) {
           console.error('Could not record auto-approval email state:', emailStateError);
@@ -476,19 +608,30 @@ export async function POST(request: Request) {
         scheduledLiveAt: approvalEmailSent ? scheduledLiveAt?.toISOString() || null : null,
         message: scheduledLiveAt
           ? approvalEmailSent
-            ? 'Gemini rewrite scheduled for auto-publish in 3 minutes. Review/cancel email sent.'
+            ? `Gemini rewrite scheduled for auto-publish in ${delayMinutes} minute${delayMinutes === 1 ? '' : 's'}. Review/cancel email sent.`
             : 'Gemini rewrite added for manual review. Auto-publish was held because the alert email could not be sent.'
-          : 'Gemini rewrite added to Rewrite News for editorial review.',
+          : 'Gemini rewrite added to Rewrite News (Gemini Done) for editorial review.',
       }, { status: 201 });
     }
 
-    // Sub-action: Trigger Ingestion cycle on demand
+    // Sub-action: Scan Live Wires into News Latest & Gemini-rewrite fresh stories into Rewrite News (Gemini Done) / Auto-approving
     if (action === 'sync') {
-      const result = await runNewsIntelCycle(service, { force: body.force === true });
+      const requestedLimit = Number(body.limit);
+      const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(10, requestedLimit) : 5;
+      const scanResult = await scanLiveWiresIntoRewriteNews(service, limit);
       return Response.json({
         success: true,
-        message: `Sync cycle finished: created ${result.made} pending drafts, skipped ${result.skipped}.`,
-        result,
+        message: scanResult.messages[0] || `Gemini-rewrote ${scanResult.queuedToRewrite} fresh stories.`,
+        result: {
+          made: scanResult.queuedToRewrite,
+          autoApproved: scanResult.autoApproved,
+          heldForReview: scanResult.heldForReview,
+          failed: scanResult.failed,
+          skipped: scanResult.skippedDuplicate + scanResult.skippedStale,
+          errors: scanResult.feedErrors,
+          refreshedCount: scanResult.refreshedCount,
+        },
+        scanResult,
       });
     }
 
@@ -550,9 +693,20 @@ export async function POST(request: Request) {
         return Response.json({ error: 'Could not load auto-approval settings.' }, { status: 500 });
       }
 
+      const rawInterval = Number(body.intervalMinutes ?? body.interval_minutes);
+      const intervalMinutes = Number.isFinite(rawInterval)
+        ? Math.max(1, Math.min(1440, Math.round(rawInterval)))
+        : resolveAutoApproveIntervalMinutes(existing?.value);
+      const rawDelay = Number(body.delayMinutes ?? body.auto_publish_delay_minutes);
+      const delayMinutes = Number.isFinite(rawDelay)
+        ? Math.max(1, Math.min(1440, Math.round(rawDelay)))
+        : resolveAutoPublishDelayMinutes(existing?.value);
+
       const mergedValue = {
         ...(existing?.value || {}),
         auto_publish_enabled: enabled,
+        interval_minutes: intervalMinutes,
+        auto_publish_delay_minutes: delayMinutes,
       };
 
       const { error: saveError } = await service.from('site_settings').upsert({
@@ -572,7 +726,7 @@ export async function POST(request: Request) {
         action: enabled ? 'ai_drafts.auto_approval_enabled' : 'ai_drafts.auto_approval_disabled',
         target_type: 'site_settings',
         result: 'success',
-        details: { reviewer_name: reviewerName, enabled },
+        details: { reviewer_name: reviewerName, enabled, intervalMinutes, delayMinutes },
         ...auth.auditContext,
       });
       if (auditError) {
@@ -582,86 +736,157 @@ export async function POST(request: Request) {
       return Response.json({
         success: true,
         enabled,
+        intervalMinutes,
+        delayMinutes,
         message: enabled
-          ? '⚡ Autonomous Auto-Approval ENABLED: Regional stories will be verified and automatically published live when you are away from the newsroom.'
-          : '✋ Manual Review Mode ENABLED: Stories wait in queue for your manual review and approval before going live.',
+          ? `⚡ Autonomous Auto-Approval ENABLED (scans every ${intervalMinutes}m, publishes after ${delayMinutes}m safety countdown).`
+          : '✋ Manual Review Mode ENABLED: Stories wait in Rewrite News (Gemini Done) for your manual review and approval.',
       });
     }
 
-    // Sub-action: Run an immediate Auto-Approve batch across drafts inside the configured freshness window.
+    // Sub-action: Update User-Controlled Auto-Approve Timing (Take Interval & Countdown Wait)
+    if (action === 'update_auto_approve_schedule') {
+      const { data: existing, error: settingsError } = await service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+      if (settingsError) {
+        return Response.json({ error: 'Could not load auto-approval schedule.' }, { status: 500 });
+      }
+
+      const rawInterval = body.intervalMinutes !== undefined || body.interval_minutes !== undefined
+        ? Number(body.intervalMinutes ?? body.interval_minutes)
+        : undefined;
+      if (rawInterval !== undefined && (!Number.isFinite(rawInterval) || rawInterval < 1 || rawInterval > 1440)) {
+        return Response.json({ error: 'Scan & take interval must be between 1 and 1440 minutes.' }, { status: 400 });
+      }
+
+      const rawDelay = body.delayMinutes !== undefined || body.auto_publish_delay_minutes !== undefined
+        ? Number(body.delayMinutes ?? body.auto_publish_delay_minutes)
+        : undefined;
+      if (rawDelay !== undefined && (!Number.isFinite(rawDelay) || rawDelay < 1 || rawDelay > 1440)) {
+        return Response.json({ error: 'Auto-approve countdown delay must be between 1 and 1440 minutes.' }, { status: 400 });
+      }
+
+      const intervalMinutes = rawInterval !== undefined
+        ? Math.round(rawInterval)
+        : resolveAutoApproveIntervalMinutes(existing?.value);
+      const delayMinutes = rawDelay !== undefined
+        ? Math.round(rawDelay)
+        : resolveAutoPublishDelayMinutes(existing?.value);
+
+      const mergedValue = {
+        ...(existing?.value || {}),
+        interval_minutes: intervalMinutes,
+        auto_publish_delay_minutes: delayMinutes,
+      };
+
+      const { error: saveError } = await service.from('site_settings').upsert({
+        key: 'newsroom_auto_pilot',
+        value: mergedValue,
+        description: 'Newsroom YouTube Autonomous Surveillance Auto-Pilot schedule configuration, beat quotas and auto-publish',
+        updated_at: new Date().toISOString(),
+        updated_by: profile.id,
+      });
+      if (saveError) {
+        return Response.json({ error: 'Could not save auto-approval timing.' }, { status: 500 });
+      }
+
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_drafts.auto_approval_schedule_updated',
+        target_type: 'site_settings',
+        result: 'success',
+        details: { reviewer_name: reviewerName, intervalMinutes, delayMinutes },
+        ...auth.auditContext,
+      });
+
+      const formatDuration = (mins: number) =>
+        mins >= 60 && mins % 60 === 0
+          ? `${mins / 60} ${mins === 60 ? 'hour' : 'hours'}`
+          : `${mins} min${mins === 1 ? '' : 's'}`;
+
+      return Response.json({
+        success: true,
+        intervalMinutes,
+        delayMinutes,
+        message: `Auto-approve schedule saved: take live news every ${formatDuration(intervalMinutes)}, publish countdown ${formatDuration(delayMinutes)}.`,
+      });
+    }
+
+    // Sub-action: Process due Auto-approving stories live to AI History + website, and move unscheduled Rewrite News stories through Gemini -> Auto-approving
     if (action === 'run_auto_approve_batch') {
       const dueDraftsResult = await processDueAiDrafts(service);
-      const batchLimit = Math.min(10, Math.max(1, Number(body.limit) || 10));
+      const batchLimit = Math.min(10, Math.max(1, Number(body.limit) || 5));
       const { data: freshnessSettings } = await service
         .from('site_settings')
         .select('value')
         .eq('key', 'newsroom_auto_pilot')
         .maybeSingle();
-      const configuredFreshnessHours = Number(freshnessSettings?.value?.freshness_hours);
-      const freshnessHours = Number.isFinite(configuredFreshnessHours)
-        ? Math.max(0.08, Math.min(72, configuredFreshnessHours))
-        : 6;
-      const freshnessCutoffMs = Date.now() - freshnessHours * 60 * 60 * 1000;
-      const freshnessCutoffIso = new Date(freshnessCutoffMs).toISOString();
+      const freshnessHours = normalizeNewsFreshnessHours(freshnessSettings?.value?.freshness_hours);
+      const delayMinutes = resolveAutoPublishDelayMinutes(freshnessSettings?.value);
+      const freshnessCutoffIso = new Date(Date.now() - freshnessHours * 60 * 60 * 1000).toISOString();
 
-      const { data: readyDrafts } = await service
-        .from('ai_drafts')
-        .select('*')
-        .eq('status', 'ready')
-        .gte('created_at', freshnessCutoffIso)
-        .order('created_at', { ascending: false })
-        .limit(batchLimit);
-
-      const remaining = batchLimit - (readyDrafts?.length || 0);
-      let pendingDrafts: any[] = [];
-      if (remaining > 0) {
-        const { data: pend } = await service
+      const [{ data: readyDrafts }, { data: pend }] = await Promise.all([
+        service
+          .from('ai_drafts')
+          .select('*')
+          .eq('status', 'ready')
+          .or(`published_at.gte.${freshnessCutoffIso},and(published_at.is.null,created_at.gte.${freshnessCutoffIso})`)
+          .order('created_at', { ascending: false })
+          .limit(batchLimit),
+        service
           .from('ai_drafts')
           .select('*')
           .eq('status', 'pending')
-          .gte('created_at', freshnessCutoffIso)
+          .or(`published_at.gte.${freshnessCutoffIso},and(published_at.is.null,created_at.gte.${freshnessCutoffIso})`)
           .order('created_at', { ascending: false })
-          .limit(Math.min(50, remaining * 3));
-        pendingDrafts = (pend || []).filter((draft: any) => {
-          const claims = draft.claims;
-          if (!claims || typeof claims !== 'object' || Array.isArray(claims)) return true;
-          if (claims.auto_approval_email_required && claims.auto_approval_email_sent !== true) return false;
-          if (claims.manual_review_required || claims.ai_evaluation?.passed === false) return false;
-          return !(claims.auto_approved && claims.scheduled_live_at && new Date(claims.scheduled_live_at).getTime() > Date.now());
-        }).slice(0, remaining);
-      }
+          .limit(Math.min(50, batchLimit * 3)),
+      ]);
 
-      const emailConfirmedDrafts = (readyDrafts || []).filter((draft) => {
+      const unscheduledPending = (pend || []).filter((draft: any) => {
         const claims = draft.claims;
-        return !claims?.auto_approval_email_required || claims.auto_approval_email_sent === true;
+        if (!claims || typeof claims !== 'object' || Array.isArray(claims)) return true;
+        if (claims.manual_review_required || claims.ai_evaluation?.passed === false) return false;
+        return !(claims.auto_approved && claims.scheduled_live_at);
       });
-      const queue = [...emailConfirmedDrafts, ...pendingDrafts];
+      const unscheduledReady = (readyDrafts || []).filter((draft: any) => {
+        const claims = draft.claims;
+        if (claims?.manual_review_required || claims?.ai_evaluation?.passed === false) return false;
+        return !(claims?.auto_approved && claims?.scheduled_live_at);
+      });
+
+      const queue = [...unscheduledReady, ...unscheduledPending].slice(0, batchLimit);
       if (queue.length === 0) {
         return Response.json({
           success: true,
-          publishedCount: 0,
+          scheduledCount: 0,
+          publishedCount: dueDraftsResult.published,
           duePublishedCount: dueDraftsResult.published,
           skippedCount: 0,
           message: dueDraftsResult.published > 0
-            ? `Published ${dueDraftsResult.published} scheduled story/stories.`
-            : 'No ready or pending drafts waiting for auto-approval.',
+            ? `⚡ Published ${dueDraftsResult.published} scheduled story/stories live to website.`
+            : 'No Rewrite News stories waiting for Auto-approving.',
         });
       }
 
       const { data: recentArticles } = await service
         .from('articles')
-        .select('title')
+        .select('title, source_url')
+        .eq('status', 'published')
         .order('published_at', { ascending: false })
-        .limit(80);
+        .limit(120);
       const knownTitles = (recentArticles || []).map((a) => a.title).filter(Boolean);
+      const knownUrls = new Set(
+        (recentArticles || []).map((a) => (typeof a.source_url === 'string' ? a.source_url.trim() : '')).filter(Boolean)
+      );
 
-      let publishedCount = 0;
+      let scheduledCount = 0;
       let skippedCount = 0;
-      const fbSettings = await getFacebookSettings(service).catch(() => null);
-      const breaker = await isGeminiInCooldown(service);
-      const geminiKeys = !breaker.inCooldown ? getOrderedKeyCascade() : [];
-      const openRouterKey = process.env.OPENROUTER_API_KEY?.trim() || '';
+      const scheduledDraftIds: string[] = [];
       const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
+      const scheduledLiveAt = new Date(Date.now() + delayMinutes * 60 * 1000);
 
       for (const d of queue) {
         try {
@@ -674,244 +899,199 @@ export async function POST(request: Request) {
             continue;
           }
 
-          const cleanTitle = sanitizeHeadline(
-            (d.source_title || '')
-              .replace(/^(?:JKLH|JK\s*News|Pahadi\s*Explorer|Gulistan\s*News|Kashmir\s*Crown|JK\s*Update)\s*(?:\.\s*)+/gi, '')
-              .trim()
-          );
-          if (!cleanTitle || cleanTitle.length < 10) {
-            skippedCount++;
-            continue;
-          }
-
-          if (knownTitles.some((kt) => areNewsTitlesDuplicate(cleanTitle, kt))) {
+          const dUrl = typeof d.source_url === 'string' ? d.source_url.trim() : '';
+          const existingClaims = d.claims && typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {};
+          const cleanTitle = sanitizeHeadline((d.source_title || '').trim());
+          if (
+            (dUrl && knownUrls.has(dUrl)) ||
+            knownTitles.some((kt) => areNewsTitlesDuplicate(cleanTitle, kt))
+          ) {
             await service
               .from('ai_drafts')
-              .update({ status: 'approved', reviewed_by: 'Auto-Approve (Duplicate Skipped)' })
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
               .eq('id', d.id);
             skippedCount++;
             continue;
           }
 
-          const rawBodyClean = stripExternalSourcesFromText(
-            (d.summary || cleanTitle)
-              .replace(/<iframe[\s\S]*?<\/iframe>/gi, ' ')
-              .replace(/<[^>]+>/g, ' ')
-              .replace(/&nbsp;/gi, ' ')
-              .replace(/\s+/g, ' ')
-              .trim()
-          );
+          let finalTitle = cleanTitle;
+          let finalBody = stripExternalSourcesFromText((d.summary || cleanTitle).trim());
+          let finalHi = d.summary_hi;
+          let finalUr = d.summary_ur;
+          let finalCategory = d.category || 'Local News';
+          let finalDistrict = d.district || null;
 
-          const geoResult = classifyNewsGeographicalScope(cleanTitle, rawBodyClean, d.source_name, d.category);
-          let aiHeadline = '';
-          let aiBody = '';
-          let aiRewriteSucceeded = false;
-
-          // Step 2: Try Gemini or OpenRouter to write a fresh headline & 3-paragraph story in our own words
-          const rewritePrompt = `Rewrite this news in completely fresh, original broadsheet English (NEVER copy the source headline or sentences word-for-word). Start the body with "${geoResult.dateline} " and write 3 concise journalistic paragraphs. Zero competitor names. Return JSON {"headline","body"}.\nSource Title: ${cleanTitle}\nSource Text: ${rawBodyClean}`;
-
-          for (const k of geminiKeys) {
-            try {
-              const gRes = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${k}`,
-                {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    contents: [{ parts: [{ text: rewritePrompt }] }],
-                    generationConfig: { responseMimeType: 'application/json' },
-                  }),
-                  signal: AbortSignal.timeout(9000),
-                }
-              );
-              if (gRes.ok) {
-                const gJson = await gRes.json();
-                const gText = gJson.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (gText) {
-                  const parsed = JSON.parse(gText.replace(/```json|```/g, '').trim());
-                  if (parsed.headline && parsed.body) {
-                    aiHeadline = sanitizeHeadline(parsed.headline);
-                    aiBody = stripExternalSourcesFromText(parsed.body);
-                    aiRewriteSucceeded = aiHeadline.length >= 20 && aiBody.length >= 120;
-                  }
-                  markKeySuccess(k);
-                  if (aiRewriteSucceeded) break;
-                }
-              } else if (gRes.status === 401 || gRes.status === 404 || gRes.status === 429 || gRes.status === 503) {
-                markKeyCooldown(k);
-              }
-            } catch {
-              // try next key or fallback
-            }
-          }
-
-          if ((!aiHeadline || !aiBody) && openRouterKey) {
-            try {
-              const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${openRouterKey}`,
-                },
-                body: JSON.stringify({
-                  model: 'google/gemma-3-27b-it:free',
-                  messages: [{ role: 'user', content: rewritePrompt }],
-                }),
-                signal: AbortSignal.timeout(9000),
-              });
-              if (orRes.ok) {
-                const orJson = await orRes.json();
-                const orText = orJson.choices?.[0]?.message?.content;
-                if (orText) {
-                  const parsed = JSON.parse(orText.replace(/```json|```/g, '').trim());
-                  if (parsed.headline && parsed.body) {
-                    aiHeadline = sanitizeHeadline(parsed.headline);
-                    aiBody = stripExternalSourcesFromText(parsed.body);
-                    aiRewriteSucceeded = aiHeadline.length >= 20 && aiBody.length >= 120;
-                  }
-                }
-              }
-            } catch {
-              // fallback below
-            }
-          }
-
-          if (
-            !aiRewriteSucceeded ||
-            isSameLanguageAsSource(d.source_title || '', aiHeadline) ||
-            isSameLanguageAsSource(rawBodyClean, aiBody)
-          ) {
-            skippedCount++;
-            continue;
-          }
-
-          const finalTitle = aiHeadline;
-          const cleanBody = aiBody;
-
-          const canonicalCat = getCanonicalCategory(geoResult.category);
-          const { data: catRecord } = await service
-            .from('categories')
-            .select('id')
-            .eq('slug', canonicalCat.slug)
-            .maybeSingle();
-
-          const cleanExcerpt =
-            cleanBody.length <= 260
-              ? cleanBody
-              : cleanBody.slice(0, 260).replace(/\s+\S*$/, '').trim() + '.';
-
-          const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}-${publishedCount}`;
-          const nowIso = new Date().toISOString();
-          const finalDistrict = (geoResult.district || d.district || null)?.toLowerCase() || null;
-
-          const { data: newArt, error: insErr } = await service
-            .from('articles')
-            .insert({
-              title: finalTitle.slice(0, 250),
-              slug,
-              excerpt: cleanExcerpt,
-              content: cleanBody,
-              category: canonicalCat.name,
-              category_id: catRecord?.id || null,
+          if (existingClaims.ai_rewrite_success !== true || finalBody.split(/\s+/).filter(Boolean).length < 45) {
+            const rewritten = await rewriteNewsWithGemini({
+              title: finalTitle,
+              excerpt: finalBody,
+              content: finalBody,
+              category: finalCategory,
               district: finalDistrict,
-              status: 'draft',
-              author_id: profile.id,
-              author_display_name: reviewerName || 'KJCPL Ground Bureau',
-              ai_assisted: true,
-              featured_image_url: null,
-              source_name: null,
-              source_url: d.source_url || null,
-            })
-            .select('id')
-            .single();
-
-          if (!insErr && newArt?.id) {
-            await service.from('articles').update({ status: 'review', updated_at: nowIso }).eq('id', newArt.id);
-            const { error: pubErr } = await service
-              .from('articles')
-              .update({
-                status: 'published',
-                published_at: nowIso,
-                published_by: user.id,
-                updated_at: nowIso,
-              })
-              .eq('id', newArt.id);
-            if (pubErr) {
-              skippedCount++;
-              continue;
-            }
-            await service.from('article_versions').insert({
-              article_id: newArt.id,
-              version_number: 1,
-              title: finalTitle.slice(0, 250),
-              excerpt: cleanExcerpt,
-              content: cleanBody,
-              edited_by: profile.id,
+              maxDurationMs: 25_000,
             });
+            finalTitle = sanitizeHeadline(rewritten.title);
+            finalBody = stripExternalSourcesFromText(rewritten.content);
+            finalCategory = rewritten.suggestedCategory || finalCategory;
+            finalDistrict = rewritten.suggestedDistrict || finalDistrict;
+          }
+
+          const geoResult = classifyNewsGeographicalScope(
+            finalTitle,
+            finalBody,
+            d.source_name || '',
+            finalCategory,
+            d.source_url
+          );
+          const canonicalCat = getCanonicalCategory(geoResult.category);
+          const aiEvaluation = runAutomaticAiChecks({
+            headline: finalTitle,
+            summary: finalBody,
+            category: canonicalCat.name,
+            district: geoResult.district || finalDistrict,
+            claims: [],
+            sourceUrl: d.source_url,
+            rawSourceTitle: existingClaims.raw_source_title || d.source_title,
+            isAiRewritten: true,
+          });
+
+          if (!aiEvaluation.passed) {
             await service
               .from('ai_drafts')
               .update({
                 source_title: finalTitle,
-                summary: cleanBody,
-                status: 'approved',
-                reviewed_by: 'Auto-Approve Engine (0% Copy)',
+                summary: finalBody,
+                category: canonicalCat.name,
+                district: geoResult.district || finalDistrict || null,
+                status: 'ready',
+                claims: {
+                  ...existingClaims,
+                  ai_rewrite_success: true,
+                  ai_converted: true,
+                  manual_review_required: true,
+                  ai_evaluation: aiEvaluation,
+                },
               })
               .eq('id', d.id);
-            if (fbSettings?.auto_post_enabled) {
-              postArticleToFacebook(
-                service,
-                {
-                  id: newArt.id,
-                  title: finalTitle.slice(0, 250),
-                  slug,
-                  excerpt: cleanExcerpt,
-                  content: cleanBody,
-                  image_url: null,
-                  district: finalDistrict,
-                  category: canonicalCat.name,
-                  published_at: nowIso,
-                },
-                fbSettings
-              ).catch((err) => console.warn('[AutoApproveBatch] Auto-FB error:', err));
-            }
-            knownTitles.push(finalTitle);
-            batchAlertItems.push({
-              articleId: newArt.id,
-              headline: finalTitle,
-              summary: cleanBody,
-              category: canonicalCat.name,
-              scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
-              division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
-              district: finalDistrict,
-              platform: d.source_name || 'Newsroom Auto-Approval',
-              sourceName: d.source_name || 'Newsroom Desk',
-              sourceUrl: d.source_url,
-              scheduledLiveAt: new Date(nowIso),
-              delayMinutes: 0,
-              dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
-            });
-            publishedCount++;
-          } else {
             skippedCount++;
+            continue;
           }
-        } catch {
+
+          const nextClaims = {
+            ...existingClaims,
+            ai_converted: true,
+            ai_rewrite_success: true,
+            engine_used: 'gemini_required_rewrite',
+            ai_evaluation: aiEvaluation,
+            auto_approved: true,
+            scheduled_live_at: scheduledLiveAt.toISOString(),
+            delay_minutes: delayMinutes,
+            manual_review_required: false,
+            auto_approval_email_required: true,
+            auto_approval_email_sent: false,
+          };
+
+          const { error: schedErr } = await service
+            .from('ai_drafts')
+            .update({
+              source_title: finalTitle,
+              summary: finalBody,
+              summary_hi: finalHi,
+              summary_ur: finalUr,
+              category: canonicalCat.name,
+              district: (geoResult.district || finalDistrict || null)?.toLowerCase() || null,
+              status: 'pending',
+              claims: nextClaims,
+            })
+            .eq('id', d.id);
+
+          if (schedErr) {
+            skippedCount++;
+            continue;
+          }
+
+          knownTitles.push(finalTitle);
+          if (dUrl) knownUrls.add(dUrl);
+          scheduledDraftIds.push(d.id);
+          batchAlertItems.push({
+            articleId: d.id,
+            headline: finalTitle,
+            summary: finalBody.slice(0, 1000),
+            category: canonicalCat.name,
+            scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
+            division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
+            district: (geoResult.district || finalDistrict || null)?.toLowerCase() || null,
+            platform: d.source_name || 'Rewrite News — Gemini',
+            sourceName: d.source_name || 'Newsroom Desk',
+            sourceUrl: d.source_url,
+            scheduledLiveAt,
+            delayMinutes,
+            dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
+          });
+          scheduledCount++;
+        } catch (err) {
+          console.warn('[AutoApproveBatch] Could not rewrite/schedule draft', d.id, err);
           skippedCount++;
         }
       }
 
+      let emailSent = false;
       if (batchAlertItems.length > 0) {
-        sendBatchAutoApprovedDigestEmail({
+        emailSent = await sendBatchAutoApprovedDigestEmail({
           articles: batchAlertItems,
-          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
-        }).catch((mailErr) => console.warn('[AutoApproveBatch] Batch digest email error:', mailErr));
+          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
+        }).catch((mailErr) => {
+          console.warn('[AutoApproveBatch] Batch digest email error:', mailErr);
+          return false;
+        });
+
+        for (const id of scheduledDraftIds) {
+          const { data: row } = await service.from('ai_drafts').select('claims').eq('id', id).maybeSingle();
+          const curClaims = row?.claims && typeof row.claims === 'object' && !Array.isArray(row.claims) ? row.claims : {};
+          if (emailSent) {
+            await service
+              .from('ai_drafts')
+              .update({
+                claims: {
+                  ...curClaims,
+                  auto_approval_email_sent: true,
+                  auto_approval_email_sent_at: new Date().toISOString(),
+                },
+              })
+              .eq('id', id);
+          } else {
+            await service
+              .from('ai_drafts')
+              .update({
+                status: 'ready',
+                claims: {
+                  ...curClaims,
+                  auto_approved: false,
+                  scheduled_live_at: null,
+                  delay_minutes: null,
+                  manual_review_required: true,
+                  auto_approval_email_sent: false,
+                  auto_approval_email_failed: true,
+                },
+              })
+              .eq('id', id);
+          }
+        }
       }
 
+      const publishedCount = dueDraftsResult.published;
+      const effectiveScheduled = emailSent ? scheduledCount : 0;
       return Response.json({
         success: true,
+        scheduledCount: effectiveScheduled,
         publishedCount,
-        duePublishedCount: dueDraftsResult.published,
+        duePublishedCount: publishedCount,
         skippedCount,
-        message: `⚡ Published ${publishedCount + dueDraftsResult.published} stories (${skippedCount} duplicates/invalid skipped).`,
+        message: publishedCount > 0 || effectiveScheduled > 0
+          ? `⚡ ${publishedCount > 0 ? `Published ${publishedCount} live to website` : ''}${publishedCount > 0 && effectiveScheduled > 0 ? '; ' : ''}${effectiveScheduled > 0 ? `Scheduled ${effectiveScheduled} into Auto-approving (${delayMinutes}m countdown)` : ''}.`
+          : !emailSent && scheduledCount > 0
+          ? `Rewrote ${scheduledCount} stories into Rewrite News (Ready); held from Auto-approving because the review email could not be sent.`
+          : 'No eligible Rewrite News stories were scheduled.',
       });
     }
 
@@ -1209,120 +1389,37 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         converted_at: new Date().toISOString(),
       };
 
-      // In Auto-Approve: if duplicate, skip cleanly; otherwise publish immediately without stopping at Ready for approval!
+      // In Auto-Approve: if duplicate, skip cleanly; otherwise schedule into Auto-approving countdown (with owner review email).
       if (autoApproveOn && isDuplicate) {
         await service
           .from('ai_drafts')
           .update({
-            status: 'approved',
+            status: 'rejected',
             reviewed_by: 'Auto-Approve (Duplicate Skipped)',
           })
           .eq('id', draft.id);
 
         return Response.json({
           success: true,
-          status: 'approved',
+          status: 'rejected',
           message: '⚡ Duplicate story detected — skipped automatically.',
           draftId: draft.id,
         });
       }
 
       if (autoApproveOn && !isDuplicate && aiEvaluation.passed) {
-        const canonicalCat = getCanonicalCategory(convertedCategory);
-        const { data: catRecord } = await service
-          .from('categories')
-          .select('id')
-          .eq('slug', canonicalCat.slug)
-          .maybeSingle();
-
-        const slug = `${generateSlug(convertedHeadline)}-${Date.now().toString(36).slice(-4)}`;
-        const nowIso = new Date().toISOString();
-
-        const { data: newArticle } = await service
-          .from('articles')
-          .insert({
-            title: convertedHeadline.slice(0, 250),
-            slug,
-            excerpt: convertedSummary.slice(0, 400),
-            content: convertedSummary.trim(),
-            category: canonicalCat.name,
-            category_id: catRecord?.id || null,
-            district: convertedDistrict || null,
-            status: 'draft',
-            author_id: profile.id,
-            author_display_name: reviewerName || 'KJCPL Ground Bureau',
-            ai_assisted: true,
-            featured_image_url: null,
-            source_url: draft.source_url || null,
-          })
-          .select()
-          .maybeSingle();
-
-        if (newArticle?.id) {
-          await service.from('articles').update({ status: 'review', updated_at: nowIso }).eq('id', newArticle.id);
-          await service
-            .from('articles')
-            .update({
-              status: 'published',
-              published_at: nowIso,
-              published_by: user.id,
-              updated_at: nowIso,
-            })
-            .eq('id', newArticle.id);
-
-          const fbSettings = await getFacebookSettings(service).catch(() => null);
-          if (fbSettings?.auto_post_enabled) {
-            postArticleToFacebook(
-              service,
-              {
-                id: newArticle.id,
-                title: convertedHeadline.slice(0, 250),
-                slug,
-                excerpt: convertedSummary.slice(0, 400),
-                content: convertedSummary.trim(),
-                image_url: null,
-                district: convertedDistrict || null,
-                category: canonicalCat.name,
-                published_at: nowIso,
-              },
-              fbSettings
-            ).catch((err) => console.warn('[ConvertWithGemini] Auto-FB error:', err));
-          }
-          await service.from('article_versions').insert({
-            article_id: newArticle.id,
-            version_number: 1,
-            title: convertedHeadline.slice(0, 250),
-            excerpt: convertedSummary.slice(0, 400),
-            content: convertedSummary.trim(),
-            edited_by: profile.id,
-          });
-
-          if (convertedHi) {
-            await service.from('article_translations').insert({
-              article_id: newArticle.id,
-              language_code: 'hi',
-              title: convertedHeadline.slice(0, 250),
-              excerpt: convertedHi.slice(0, 400),
-              content: convertedHi.trim(),
-              status: 'published',
-              published_at: nowIso,
-              published_by: user.id,
-            });
-          }
-
-          if (convertedUr) {
-            await service.from('article_translations').insert({
-              article_id: newArticle.id,
-              language_code: 'ur',
-              title: convertedHeadline.slice(0, 250),
-              excerpt: convertedUr.slice(0, 400),
-              content: convertedUr.trim(),
-              status: 'published',
-              published_at: nowIso,
-              published_by: user.id,
-            });
-          }
-        }
+        const delayMinutes = resolveAutoPublishDelayMinutes(settingsRow?.value);
+        const scheduledLiveAt = new Date(Date.now() + delayMinutes * 60 * 1000);
+        const scheduledClaims = {
+          ...claimsPayload,
+          raw_source_title: draft.source_title,
+          auto_approved: true,
+          scheduled_live_at: scheduledLiveAt.toISOString(),
+          delay_minutes: delayMinutes,
+          manual_review_required: false,
+          auto_approval_email_required: true,
+          auto_approval_email_sent: false,
+        };
 
         await service
           .from('ai_drafts')
@@ -1334,17 +1431,66 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             category: convertedCategory,
             district: convertedDistrict,
             tags: convertedTags,
-            claims: { ...claimsPayload, auto_approved: true },
-            status: 'approved',
-            reviewed_by: 'Auto-Pilot (Gemini)',
+            claims: scheduledClaims,
+            status: 'pending',
           })
           .eq('id', draft.id);
 
+        let emailSent = false;
+        try {
+          emailSent = await sendAutoApprovedEmailAlert({
+            articleId: draft.id,
+            headline: convertedHeadline,
+            summary: convertedSummary.slice(0, 1000),
+            category: convertedCategory || 'Local News',
+            scope: isInternational ? 'International' : isNational ? 'National' : 'Regional',
+            division: isInternational ? 'International' : isNational ? 'National' : 'Jammu & Kashmir',
+            district: convertedDistrict,
+            platform: draft.source_name || 'Rewrite News — Gemini',
+            sourceName: draft.source_name || 'Newsroom Desk',
+            sourceUrl: draft.source_url,
+            scheduledLiveAt,
+            delayMinutes,
+            dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
+          }, { service });
+        } catch (emailError) {
+          console.warn('[ConvertWithGemini] Auto-approval email failed:', emailError);
+        }
+
+        const finalClaims = emailSent
+          ? {
+              ...scheduledClaims,
+              auto_approval_email_sent: true,
+              auto_approval_email_sent_at: new Date().toISOString(),
+            }
+          : {
+              ...scheduledClaims,
+              auto_approved: false,
+              scheduled_live_at: null,
+              delay_minutes: null,
+              manual_review_required: true,
+              auto_approval_email_sent: false,
+              auto_approval_email_failed: true,
+            };
+
+        const { data: updatedDraft } = await service
+          .from('ai_drafts')
+          .update({
+            status: emailSent ? 'pending' : 'ready',
+            claims: finalClaims,
+          })
+          .eq('id', draft.id)
+          .select('*')
+          .single();
+
         return Response.json({
           success: true,
-          status: 'approved',
-          message: '⚡ Auto-approved & published live to website!',
+          status: emailSent ? 'auto_approving' : 'ready',
+          message: emailSent
+            ? `⚡ Rewritten with Gemini! Moved to Auto-approving (${delayMinutes}m countdown; review email sent).`
+            : '✨ Rewritten with Gemini and moved to Ready (held from Auto-approving because review email could not be sent).',
           draftId: draft.id,
+          draft: updatedDraft || null,
         });
       }
 
@@ -1391,6 +1537,27 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       return Response.json({ success: true, message: 'Story reopened and moved to Ready for approval.' });
     }
 
+    // Action: Delete an AI draft record permanently from ai_drafts
+    if (action === 'delete_draft') {
+      const draftId = typeof body.draftId === 'string' ? body.draftId.trim() : '';
+      if (!draftId) {
+        return Response.json({ error: 'Draft ID is required.' }, { status: 400 });
+      }
+      const { error: deleteErr } = await service.from('ai_drafts').delete().eq('id', draftId);
+      if (deleteErr) {
+        return Response.json({ error: deleteErr.message || 'Failed to delete draft.' }, { status: 500 });
+      }
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_draft.deleted',
+        target_type: 'ai_draft',
+        target_id: draftId,
+        result: 'success',
+        ...auth.auditContext,
+      });
+      return Response.json({ success: true, message: 'AI draft entry deleted.' });
+    }
+
     // Sub-action: Auto-Approve Pending Drafts (with 5-minute delayed countdown & email alerts)
     if (action === 'auto_approve_all') {
       const { data: freshnessSettings } = await service
@@ -1406,7 +1573,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const { data: pendingDrafts, error: fetchAllErr } = await service
         .from('ai_drafts')
         .select('*')
-        .eq('status', 'pending')
+        .in('status', ['pending', 'ready'])
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -1414,19 +1581,29 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         return Response.json({
           success: true,
           count: 0,
-          message: 'No pending AI drafts found to approve.',
+          message: 'No Rewrite News stories found to approve.',
         });
       }
 
       const immediate = body.immediate === true;
+      const batchDelayMinutes = resolveAutoPublishDelayMinutes(freshnessSettings?.value);
       let scheduledCount = 0;
       let publishedCount = 0;
       let staleCount = 0;
-      const scheduledTime = new Date(Date.now() + 5 * 60 * 1000);
+      const scheduledTime = new Date(Date.now() + batchDelayMinutes * 60 * 1000);
       const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
+      const scheduledDraftEntries: Array<{ id: string; updatedClaims: Record<string, unknown> }> = [];
 
       for (const d of pendingDrafts) {
         try {
+          const existingClaimsObj =
+            typeof d.claims === 'object' && d.claims !== null && !Array.isArray(d.claims)
+              ? (d.claims as Record<string, unknown>)
+              : {};
+          if (existingClaimsObj.auto_approved === true && existingClaimsObj.scheduled_live_at) {
+            continue;
+          }
+
           if (!isNewsWithinFreshnessWindow(d.published_at || d.created_at, freshnessHours)) {
             await service
               .from('ai_drafts')
@@ -1450,15 +1627,21 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           }
 
           let summary = stripExternalSourcesFromText((d.summary || '').trim());
-          const rewritten = await rewriteNewsWithGemini({
-            title,
-            excerpt: summary,
-            content: summary,
-            category: d.category,
-            district: d.district,
-          });
-          title = rewritten.title;
-          summary = rewritten.content;
+          const wordCount = summary.split(/\s+/).filter(Boolean).length;
+          const alreadyGeminiRewritten =
+            existingClaimsObj.ai_rewrite_success === true && wordCount >= 45 && Boolean(title);
+
+          if (!alreadyGeminiRewritten) {
+            const rewritten = await rewriteNewsWithGemini({
+              title,
+              excerpt: summary,
+              content: summary,
+              category: d.category,
+              district: d.district,
+            });
+            title = rewritten.title;
+            summary = rewritten.content;
+          }
           const geoResult = classifyNewsGeographicalScope(
             title,
             summary,
@@ -1475,7 +1658,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               .eq('slug', canonicalCat.slug)
               .maybeSingle();
 
-            const fullContent = summary.trim();
+            const fullContent = sanitizeDateline(summary.trim(), geoResult.dateline, geoResult.scope);
+            const cleanExcerpt = buildPlainTextExcerpt(fullContent, 320);
             const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${publishedCount}`;
             const nowIso = new Date().toISOString();
 
@@ -1484,7 +1668,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               .insert({
                 title: title.slice(0, 250),
                 slug,
-                excerpt: summary.slice(0, 400),
+                excerpt: cleanExcerpt,
                 content: fullContent,
                 category: canonicalCat.name,
                 category_id: catRecord?.id || null,
@@ -1506,7 +1690,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
                 article_id: newArt.id,
                 version_number: 1,
                 title: title.slice(0, 250),
-                excerpt: summary.slice(0, 400),
+                excerpt: cleanExcerpt,
                 content: fullContent,
                 edited_by: profile.id,
               });
@@ -1516,7 +1700,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
                   article_id: newArt.id,
                   language_code: 'hi',
                   title: (origTitle || title).slice(0, 250),
-                  excerpt: String(d.summary_hi).trim().slice(0, 400),
+                  excerpt: buildPlainTextExcerpt(String(d.summary_hi), 320),
                   content: String(d.summary_hi).trim(),
                   status: 'published',
                   published_at: nowIso,
@@ -1529,7 +1713,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
                   article_id: newArt.id,
                   language_code: 'ur',
                   title: title.slice(0, 250),
-                  excerpt: String(d.summary_ur).trim().slice(0, 400),
+                  excerpt: buildPlainTextExcerpt(String(d.summary_ur), 320),
                   content: String(d.summary_ur).trim(),
                   status: 'published',
                   published_at: nowIso,
@@ -1562,19 +1746,24 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             }
           } else {
             // 5-Minute Grace Buffer Mode:
-            // 1. Update draft claims with auto_approved and scheduled_live_at
-            const updatedClaims = {
+            // Persist rewritten text; hold in Auto-approving only once the owner alert email is confirmed.
+            const updatedClaims: Record<string, unknown> = {
               ...(typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {}),
+              ai_converted: true,
               ai_rewrite_success: true,
               auto_approved: true,
               scheduled_live_at: scheduledTime.toISOString(),
-              delay_minutes: 5,
+              delay_minutes: batchDelayMinutes,
+              manual_review_required: false,
+              auto_approval_email_required: true,
+              auto_approval_email_sent: false,
               original_claims: Array.isArray(d.claims) ? d.claims : [],
             };
 
             await service
               .from('ai_drafts')
               .update({
+                status: 'pending',
                 source_title: title,
                 summary,
                 category: canonicalCat.name,
@@ -1583,7 +1772,9 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               })
               .eq('id', d.id);
 
-            // 2. Queue for single consolidated batch digest email alert to editor
+            scheduledDraftEntries.push({ id: d.id, updatedClaims });
+
+            // Queue for single consolidated batch digest email alert to editor
             batchAlertItems.push({
               articleId: d.id,
               headline: title,
@@ -1596,7 +1787,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               sourceName: d.source_name || 'Wire Dispatch',
               sourceUrl: d.source_url,
               scheduledLiveAt: scheduledTime,
-              delayMinutes: 5,
+              delayMinutes: batchDelayMinutes,
               dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
             });
 
@@ -1608,18 +1799,61 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       }
 
       // Dispatch single consolidated digest email if stories were scheduled
+      let batchEmailSent = true;
       if (batchAlertItems.length > 0) {
-        sendBatchAutoApprovedDigestEmail({
-          articles: batchAlertItems,
-          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
-        }).catch((mailErr) => console.warn('[AutoApproveAll] Batch digest email error:', mailErr));
+        batchEmailSent = false;
+        try {
+          batchEmailSent = await sendBatchAutoApprovedDigestEmail({
+            articles: batchAlertItems,
+            dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+          });
+        } catch (mailErr) {
+          console.warn('[AutoApproveAll] Batch digest email error:', mailErr);
+        }
+
+        if (!immediate && scheduledDraftEntries.length > 0) {
+          if (batchEmailSent) {
+            const sentAt = new Date().toISOString();
+            for (const entry of scheduledDraftEntries) {
+              await service
+                .from('ai_drafts')
+                .update({
+                  claims: {
+                    ...entry.updatedClaims,
+                    auto_approval_email_sent: true,
+                    auto_approval_email_sent_at: sentAt,
+                  },
+                })
+                .eq('id', entry.id);
+            }
+          } else {
+            for (const entry of scheduledDraftEntries) {
+              await service
+                .from('ai_drafts')
+                .update({
+                  status: 'ready',
+                  claims: {
+                    ...entry.updatedClaims,
+                    auto_approved: false,
+                    scheduled_live_at: null,
+                    delay_minutes: null,
+                    manual_review_required: true,
+                    auto_approval_email_sent: false,
+                    auto_approval_email_failed: true,
+                  },
+                })
+                .eq('id', entry.id);
+            }
+            scheduledCount = 0;
+          }
+        }
       }
 
       await service.from('audit_logs').insert({
         actor_profile_id: profile.id,
         action: immediate ? 'ai_drafts.batch_auto_approved' : 'ai_drafts.batch_scheduled_auto_approve',
         target_type: 'article',
-        result: 'success',
+        result: !immediate && scheduledDraftEntries.length > 0 && !batchEmailSent ? 'held' : 'success',
         details: { count: immediate ? publishedCount : scheduledCount, reviewer_name: reviewerName, immediate },
         ...auth.auditContext,
       });
@@ -1629,16 +1863,18 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         count: immediate ? publishedCount : scheduledCount,
         message: immediate
           ? `Auto-approved and published ${publishedCount} stories live${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`
-          : `⚡ Auto-approved ${scheduledCount} stories for publication in 5 minutes${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`,
+          : !batchEmailSent && scheduledDraftEntries.length > 0
+            ? `Held ${scheduledDraftEntries.length} stories in Rewrite News (Gemini Done) because the owner alert email could not be sent.`
+            : `⚡ Auto-approved ${scheduledCount} stories for publication in ${batchDelayMinutes} minute${batchDelayMinutes === 1 ? '' : 's'}${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`,
       });
     }
 
-    // Sub-action: Convert ALL pending AI drafts into Draft Articles in one click
+    // Sub-action: Convert ALL Rewrite News AI drafts into Draft Articles in one click
     if (action === 'convert_all_to_drafts') {
       const { data: pendingDrafts, error: fetchAllErr } = await service
         .from('ai_drafts')
         .select('*')
-        .eq('status', 'pending')
+        .in('status', ['pending', 'ready'])
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -1646,13 +1882,21 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         return Response.json({
           success: true,
           count: 0,
-          message: 'No pending AI drafts found to convert.',
+          message: 'No Rewrite News AI drafts found to convert.',
         });
       }
 
       let convertedCount = 0;
       for (const d of pendingDrafts) {
         try {
+          const existingClaimsObj =
+            typeof d.claims === 'object' && d.claims !== null && !Array.isArray(d.claims)
+              ? (d.claims as Record<string, unknown>)
+              : {};
+          if (existingClaimsObj.auto_approved === true && existingClaimsObj.scheduled_live_at) {
+            continue;
+          }
+
           let title = sanitizeHeadline((d.source_title || '').trim());
           const hasNonLatin = /[\u0900-\u097F\u0600-\u06FF\u0750-\u077F]/.test(title);
           let origTitle: string | null = null;
@@ -1682,16 +1926,25 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             .eq('slug', canonicalCat.slug)
             .maybeSingle();
 
-          const rewritten = await rewriteNewsWithGemini({
-            title,
-            excerpt: summary,
-            content: summary,
-            category: canonicalCat.name,
-            district: d.district,
-          });
-          const finalTitle = rewritten.title;
-          const fullContent = rewritten.content;
-          summary = rewritten.excerpt;
+          const wordCount = summary.split(/\s+/).filter(Boolean).length;
+          const alreadyGeminiRewritten =
+            existingClaimsObj.ai_rewrite_success === true && wordCount >= 45 && Boolean(title);
+
+          let finalTitle = title;
+          let fullContent = summary;
+          if (!alreadyGeminiRewritten) {
+            const rewritten = await rewriteNewsWithGemini({
+              title,
+              excerpt: summary,
+              content: summary,
+              category: canonicalCat.name,
+              district: d.district,
+            });
+            finalTitle = rewritten.title;
+            fullContent = rewritten.content;
+            summary = rewritten.excerpt;
+          }
+          const cleanExcerpt = buildPlainTextExcerpt(summary || fullContent, 320);
           const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}-${convertedCount}`;
 
           const { data: newArt, error: insErr } = await service
@@ -1699,7 +1952,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             .insert({
               title: finalTitle.slice(0, 250),
               slug,
-              excerpt: summary.slice(0, 400),
+              excerpt: cleanExcerpt,
               content: fullContent,
               category: canonicalCat.name,
               category_id: catRecord?.id || null,
@@ -1719,7 +1972,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               article_id: newArt.id,
               version_number: 1,
               title: finalTitle.slice(0, 250),
-              excerpt: summary.slice(0, 400),
+              excerpt: cleanExcerpt,
               content: fullContent,
               edited_by: profile.id,
             });
@@ -1763,11 +2016,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         return Response.json({ error: `Could not read newsroom freshness settings: ${freshnessSettingsError.message}` }, { status: 500 });
       }
       const freshnessHours = normalizeNewsFreshnessHours(freshnessSettings?.value?.freshness_hours);
+      const autoApproveOn = Boolean(freshnessSettings?.value?.auto_publish_enabled);
+      const delayMinutes = resolveAutoPublishDelayMinutes(freshnessSettings?.value);
       const freshnessCutoffIso = new Date(Date.now() - freshnessHours * 60 * 60 * 1000).toISOString();
       const { data: pendingDrafts, error: pendingDraftsError } = await service
         .from('ai_drafts')
         .select('*')
         .eq('status', 'pending')
+        .or('claims->>auto_approved.is.null,claims->>auto_approved.eq.false')
         .or(`published_at.gte.${freshnessCutoffIso},and(published_at.is.null,created_at.gte.${freshnessCutoffIso})`)
         .order('created_at', { ascending: false });
 
@@ -1775,7 +2031,19 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         return Response.json({ error: `Could not load pending stories: ${pendingDraftsError.message}` }, { status: 500 });
       }
 
+      const { data: recentArticles } = await service
+        .from('articles')
+        .select('title')
+        .eq('status', 'published')
+        .order('published_at', { ascending: false })
+        .limit(60);
+      const knownTitles = (recentArticles || []).map((a) => a.title).filter(Boolean);
+
       let rewrittenCount = 0;
+      let scheduledCount = 0;
+      const scheduledIds: string[] = [];
+      const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
+      const scheduledLiveAt = new Date(Date.now() + delayMinutes * 60 * 1000);
       const failures: Array<{ id: string; error: string; reason?: 'stale' | 'rewrite_failed' }> = [];
       for (const d of pendingDrafts || []) {
         try {
@@ -1803,21 +2071,81 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             category: d.category,
             district: d.district,
           });
-          const { error: rewriteError } = await service
-          .from('ai_drafts')
-          .update({
-            source_title: rewritten.title,
+          const geoResult = classifyNewsGeographicalScope(
+            rewritten.title,
+            rewritten.content,
+            d.source_name || '',
+            rewritten.suggestedCategory || d.category,
+            d.source_url
+          );
+          const aiEvaluation = runAutomaticAiChecks({
+            headline: rewritten.title,
             summary: rewritten.content,
-            category: rewritten.suggestedCategory || d.category,
-            district: rewritten.suggestedDistrict || d.district,
-            claims: {
-              ...(typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {}),
-              ai_rewrite_success: true,
-            },
-          })
-          .eq('id', d.id);
+            category: geoResult.category,
+            district: geoResult.district,
+            sourceUrl: d.source_url,
+            rawSourceTitle: d.source_title,
+            isAiRewritten: true,
+          });
+          const isDuplicate = knownTitles.some((kt) => areNewsTitlesDuplicate(rewritten.title, kt));
+          const shouldAutoSchedule = autoApproveOn && !isDuplicate && aiEvaluation.passed;
+          const baseClaims = {
+            ...(typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {}),
+            ai_converted: true,
+            ai_rewrite_success: true,
+            engine_used: 'gemini_required_rewrite',
+            raw_source_title: d.source_title,
+            is_duplicate: isDuplicate,
+            ai_evaluation: aiEvaluation,
+          };
+
+          const { error: rewriteError } = await service
+            .from('ai_drafts')
+            .update({
+              source_title: rewritten.title,
+              summary: rewritten.content,
+              category: geoResult.category,
+              district: geoResult.district || d.district || null,
+              status: shouldAutoSchedule ? 'pending' : 'ready',
+              claims: shouldAutoSchedule
+                ? {
+                    ...baseClaims,
+                    auto_approved: true,
+                    scheduled_live_at: scheduledLiveAt.toISOString(),
+                    delay_minutes: delayMinutes,
+                    manual_review_required: false,
+                    auto_approval_email_required: true,
+                    auto_approval_email_sent: false,
+                  }
+                : {
+                    ...baseClaims,
+                    auto_approved: false,
+                    manual_review_required: !aiEvaluation.passed,
+                  },
+            })
+            .eq('id', d.id);
           if (rewriteError) throw rewriteError;
           rewrittenCount++;
+          knownTitles.push(rewritten.title);
+          if (shouldAutoSchedule) {
+            scheduledCount++;
+            scheduledIds.push(d.id);
+            batchAlertItems.push({
+              articleId: d.id,
+              headline: rewritten.title,
+              summary: rewritten.content.slice(0, 1000),
+              category: geoResult.category,
+              scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
+              division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
+              district: geoResult.district || d.district || null,
+              platform: d.source_name || 'Rewrite News — Gemini',
+              sourceName: d.source_name || 'Newsroom Desk',
+              sourceUrl: d.source_url,
+              scheduledLiveAt,
+              delayMinutes,
+              dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
+            });
+          }
         } catch (error) {
           console.error('[AiDrafts] Required rewrite failed in batch:', d.id, error);
           failures.push({
@@ -1826,6 +2154,37 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             reason: 'rewrite_failed',
           });
         }
+      }
+
+      if (batchAlertItems.length > 0) {
+        const emailSent = await sendBatchAutoApprovedDigestEmail({
+          articles: batchAlertItems,
+          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
+        }).catch(() => false);
+        for (const id of scheduledIds) {
+          const { data: row } = await service.from('ai_drafts').select('claims').eq('id', id).maybeSingle();
+          const curClaims = row?.claims && typeof row.claims === 'object' && !Array.isArray(row.claims) ? row.claims : {};
+          await service
+            .from('ai_drafts')
+            .update(
+              emailSent
+                ? { claims: { ...curClaims, auto_approval_email_sent: true, auto_approval_email_sent_at: new Date().toISOString() } }
+                : {
+                    status: 'ready',
+                    claims: {
+                      ...curClaims,
+                      auto_approved: false,
+                      scheduled_live_at: null,
+                      delay_minutes: null,
+                      manual_review_required: true,
+                      auto_approval_email_sent: false,
+                      auto_approval_email_failed: true,
+                    },
+                  }
+            )
+            .eq('id', id);
+        }
+        if (!emailSent) scheduledCount = 0;
       }
 
       const staleCount = failures.filter((failure) => failure.reason === 'stale').length;
@@ -1837,6 +2196,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         result: 'success',
         details: {
           count: rewrittenCount,
+          scheduled_count: scheduledCount,
           failed_count: rewriteFailureCount,
           stale_count: staleCount,
           reviewer_name: reviewerName,
@@ -1845,7 +2205,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       });
 
       const message = rewrittenCount > 0
-        ? `Rewrote ${rewrittenCount} stories. ${rewriteFailureCount} failed; ${staleCount} stale stories were skipped.`
+        ? `✨ Rewrote ${rewrittenCount} stories${scheduledCount > 0 ? ` (${scheduledCount} moved to Auto-approving)` : ' (ready for review)'}. ${rewriteFailureCount} failed; ${staleCount} stale skipped.`
         : rewriteFailureCount > 0
         ? `Could not rewrite ${rewriteFailureCount} stories. None were approved. ${failures.find((failure) => failure.reason === 'rewrite_failed')?.error || ''}`
         : staleCount > 0
@@ -1855,6 +2215,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       return Response.json({
         success: true,
         count: rewrittenCount,
+        scheduledCount,
         attemptedCount: (pendingDrafts || []).length,
         failedCount: failures.length,
         rewriteFailureCount,
@@ -1872,7 +2233,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       });
     }
 
-    // Action: Rewrite and optionally publish pending drafts with Gemini
+    // Action: Pull from News Latest if Rewrite News is empty, rewrite with Gemini, and move to Auto-approving (when Auto-approve is ON) or Ready
     if (action === 'instant_news_generate') {
       const { data: settingsRow, error: settingsError } = await service
         .from('site_settings')
@@ -1885,21 +2246,40 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
       const freshnessHours = normalizeNewsFreshnessHours(settingsRow?.value?.freshness_hours);
       const freshnessCutoffIso = new Date(Date.now() - freshnessHours * 60 * 60 * 1000).toISOString();
-      const { data: pendingDrafts, error: pendingDraftsError } = await service
+      const loadPending = async () => service
         .from('ai_drafts')
         .select('*')
         .eq('status', 'pending')
+        .or('claims->>auto_approved.is.null,claims->>auto_approved.eq.false')
         .or(`published_at.gte.${freshnessCutoffIso},and(published_at.is.null,created_at.gte.${freshnessCutoffIso})`)
         .order('created_at', { ascending: false })
         .limit(10);
+
+      let { data: pendingDrafts, error: pendingDraftsError } = await loadPending();
       if (pendingDraftsError) {
         return Response.json({ error: `Could not load pending stories: ${pendingDraftsError.message}` }, { status: 500 });
       }
 
+      // If Rewrite News is empty, automatically scan fresh stories from News Latest first
+      if (!pendingDrafts || pendingDrafts.length === 0) {
+        await scanLiveWiresIntoRewriteNews(service, 5).catch((err) => {
+          console.warn('[AiDrafts] Pre-scan from News Latest failed:', err);
+        });
+        const reloaded = await loadPending();
+        if (reloaded.error) {
+          return Response.json({ error: `Could not load staged stories: ${reloaded.error.message}` }, { status: 500 });
+        }
+        pendingDrafts = reloaded.data;
+      }
+
       const autoApproveOn = Boolean(settingsRow?.value?.auto_publish_enabled);
+      const delayMinutes = resolveAutoPublishDelayMinutes(settingsRow?.value);
+      const scheduledLiveAt = new Date(Date.now() + delayMinutes * 60 * 1000);
 
       let processedCount = 0;
       let approvedCount = 0;
+      const scheduledIds: string[] = [];
+      const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
       const results: Array<{
         id: string;
         error?: string;
@@ -1959,17 +2339,11 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           rewritten.title,
           rewritten.content,
           d.source_name || '',
-          rewritten.suggestedCategory || d.category
+          rewritten.suggestedCategory || d.category,
+          d.source_url
         );
         const originalHeadline = rewritten.title;
         const originalSummary = rewritten.content;
-
-        const thematicImg = selectThematicSocialImage({
-          title: originalHeadline,
-          category: geoResult.category,
-          district: geoResult.district,
-          content: originalSummary,
-        });
 
         // Duplicate check
         const { data: recentArticles } = await service
@@ -2003,6 +2377,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           engine_used: 'gemini_required_rewrite',
           gemini_working: true,
           ai_rewrite_success: true,
+          raw_source_title: d.source_title,
           is_duplicate: isDuplicate,
           duplicate_matched_title: matchedDup,
           has_image: false,
@@ -2012,63 +2387,52 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           converted_at: new Date().toISOString(),
         };
 
-        if (autoApproveOn && !isDuplicate && aiEvaluation.passed) {
-          const canonicalCat = getCanonicalCategory(geoResult.category);
-          const { data: catRecord } = await service
-            .from('categories')
-            .select('id')
-            .eq('slug', canonicalCat.slug)
-            .maybeSingle();
+        const shouldSchedule = autoApproveOn && !isDuplicate && aiEvaluation.passed;
+        await service
+          .from('ai_drafts')
+          .update({
+            source_title: originalHeadline,
+            summary: originalSummary,
+            category: geoResult.category,
+            district: geoResult.district,
+            claims: shouldSchedule
+              ? {
+                  ...claimsPayload,
+                  auto_approved: true,
+                  scheduled_live_at: scheduledLiveAt.toISOString(),
+                  delay_minutes: delayMinutes,
+                  manual_review_required: false,
+                  auto_approval_email_required: true,
+                  auto_approval_email_sent: false,
+                }
+              : {
+                  ...claimsPayload,
+                  auto_approved: false,
+                  manual_review_required: !aiEvaluation.passed,
+                },
+            status: shouldSchedule ? 'pending' : 'ready',
+            reviewed_by: reviewerName,
+          })
+          .eq('id', d.id);
 
-          const slug = `${generateSlug(originalHeadline)}-${Date.now().toString(36).slice(-4)}`;
-          const nowIso = new Date().toISOString();
-
-          await service.from('articles').insert({
-            title: originalHeadline,
-            slug,
-            excerpt: originalSummary.slice(0, 200).trim(),
-            content: originalSummary,
-            category_id: catRecord?.id || null,
-            primary_district: geoResult.district || null,
-            featured_image_url: null,
-            status: 'published',
-            author_id: user.id,
-            published_at: nowIso,
-            source_attribution: 'KJCPL News Network',
-            source_url: d.source_url,
-            views_count: 0,
-            ai_generated: true,
-            ai_assisted: true,
-            needs_review: false,
-          });
-
-          await service
-            .from('ai_drafts')
-            .update({
-              source_title: originalHeadline,
-              summary: originalSummary,
-              category: geoResult.category,
-              district: geoResult.district,
-              claims: { ...claimsPayload, auto_approved: true },
-              status: 'approved',
-              reviewed_by: reviewerName,
-            })
-            .eq('id', d.id);
-
+        if (shouldSchedule) {
           approvedCount++;
-        } else {
-          await service
-            .from('ai_drafts')
-            .update({
-              source_title: originalHeadline,
-              summary: originalSummary,
-              category: geoResult.category,
-              district: geoResult.district,
-              claims: claimsPayload,
-              status: 'ready',
-              reviewed_by: reviewerName,
-            })
-            .eq('id', d.id);
+          scheduledIds.push(d.id);
+          batchAlertItems.push({
+            articleId: d.id,
+            headline: originalHeadline,
+            summary: originalSummary.slice(0, 1000),
+            category: geoResult.category,
+            scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
+            division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
+            district: geoResult.district,
+            platform: d.source_name || 'Rewrite News — Gemini',
+            sourceName: d.source_name || 'Newsroom Desk',
+            sourceUrl: d.source_url,
+            scheduledLiveAt,
+            delayMinutes,
+            dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
+          });
         }
 
         processedCount++;
@@ -2078,20 +2442,51 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           category: geoResult.category,
           district: geoResult.district,
           featured_image_url: null,
-          isApproved: autoApproveOn && !isDuplicate,
+          isApproved: shouldSchedule,
         });
+      }
+
+      if (batchAlertItems.length > 0) {
+        const emailSent = await sendBatchAutoApprovedDigestEmail({
+          articles: batchAlertItems,
+          dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
+        }).catch(() => false);
+        for (const id of scheduledIds) {
+          const { data: row } = await service.from('ai_drafts').select('claims').eq('id', id).maybeSingle();
+          const curClaims = row?.claims && typeof row.claims === 'object' && !Array.isArray(row.claims) ? row.claims : {};
+          await service
+            .from('ai_drafts')
+            .update(
+              emailSent
+                ? { claims: { ...curClaims, auto_approval_email_sent: true, auto_approval_email_sent_at: new Date().toISOString() } }
+                : {
+                    status: 'ready',
+                    claims: {
+                      ...curClaims,
+                      auto_approved: false,
+                      scheduled_live_at: null,
+                      delay_minutes: null,
+                      manual_review_required: true,
+                      auto_approval_email_sent: false,
+                      auto_approval_email_failed: true,
+                    },
+                  }
+            )
+            .eq('id', id);
+        }
+        if (!emailSent) approvedCount = 0;
       }
 
       const failedCount = results.filter((result) => Boolean(result.error)).length;
       const staleCount = results.filter((result) => result.reason === 'stale').length;
       const rewriteFailureCount = failedCount - staleCount;
       const message = processedCount > 0
-        ? `Gemini rewrote ${processedCount} stories. ${rewriteFailureCount} failed; ${staleCount} stale stories were skipped.`
+        ? `✨ Gemini rewrote ${processedCount} stories${approvedCount > 0 ? ` (${approvedCount} scheduled into Auto-approving)` : ''}. ${rewriteFailureCount} failed; ${staleCount} stale skipped.`
         : rewriteFailureCount > 0
         ? `Gemini could not rewrite ${rewriteFailureCount} stories. None were approved. ${results.find((result) => result.reason === 'rewrite_failed')?.error || ''}`
         : staleCount > 0
         ? `Skipped ${staleCount} stories outside the ${freshnessHours}-hour freshness window.`
-        : `No pending stories were found within the ${freshnessHours}-hour freshness window.`;
+        : `No fresh News Latest stories were available to rewrite.`;
 
       return Response.json({
         success: true,
@@ -2198,6 +2593,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         );
       }
 
+      const cleanDraftExcerpt = buildPlainTextExcerpt(finalSummary || fullContent, 320);
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
 
       // 1. Insert article as draft ONLY (status: 'draft')
@@ -2206,7 +2602,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         .insert({
           title: finalTitle.slice(0, 250),
           slug,
-          excerpt: finalSummary.slice(0, 400),
+          excerpt: cleanDraftExcerpt,
           content: fullContent,
           category: canonicalCat.name,
           category_id: catRecord?.id || null,
@@ -2234,7 +2630,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         article_id: newArticle.id,
         version_number: 1,
         title: finalTitle.slice(0, 250),
-        excerpt: finalSummary.slice(0, 400),
+        excerpt: cleanDraftExcerpt,
         content: fullContent,
         edited_by: profile.id,
       });
@@ -2246,7 +2642,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           article_id: newArticle.id,
           language_code: 'hi',
           title: (originalNonLatinTitle || finalTitle).slice(0, 250),
-          excerpt: summaryHi.trim().slice(0, 400),
+          excerpt: buildPlainTextExcerpt(summaryHi, 320),
           content: summaryHi.trim(),
           status: 'draft',
         });
@@ -2258,7 +2654,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           article_id: newArticle.id,
           language_code: 'ur',
           title: finalTitle.slice(0, 250),
-          excerpt: summaryUr.trim().slice(0, 400),
+          excerpt: buildPlainTextExcerpt(summaryUr, 320),
           content: summaryUr.trim(),
           status: 'draft',
         });
@@ -2537,10 +2933,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         .eq('slug', canonicalCat.slug)
         .maybeSingle();
 
-      const safeExcerpt =
-        finalSummary.length <= 400
-          ? finalSummary
-          : finalSummary.slice(0, 400).replace(/\s+\S*$/, '').trim() + '.';
+      const safeExcerpt = buildPlainTextExcerpt(finalSummary || fullContent, 320);
 
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
 
@@ -2619,7 +3012,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         article_id: newArticle.id,
         version_number: 1,
         title: finalTitle.slice(0, 250),
-        excerpt: finalSummary.slice(0, 400),
+        excerpt: safeExcerpt,
         content: fullContent,
         edited_by: profile.id,
       });
@@ -2631,7 +3024,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           article_id: newArticle.id,
           language_code: 'hi',
           title: (originalNonLatinTitle || finalTitle).slice(0, 250),
-          excerpt: summaryHi.trim().slice(0, 400),
+          excerpt: buildPlainTextExcerpt(summaryHi, 320),
           content: summaryHi.trim(),
           status: 'published',
           published_at: nowIso,
@@ -2645,7 +3038,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           article_id: newArticle.id,
           language_code: 'ur',
           title: finalTitle.slice(0, 250),
-          excerpt: summaryUr.trim().slice(0, 400),
+          excerpt: buildPlainTextExcerpt(summaryUr, 320),
           content: summaryUr.trim(),
           status: 'published',
           published_at: nowIso,

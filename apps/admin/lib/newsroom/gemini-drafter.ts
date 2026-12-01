@@ -33,7 +33,7 @@ export const DraftOutputZodSchema = z.object({
   missingInformationWarning: z.string().nullable(),
 });
 
-export type GeneratedDraftResult = z.infer<typeof DraftOutputZodSchema>;
+export type GeneratedDraftResult = z.infer<typeof DraftOutputZodSchema> & { ai_assisted: boolean };
 
 export function sanitizeDraftResult(draft: GeneratedDraftResult): GeneratedDraftResult {
   return {
@@ -136,7 +136,7 @@ STRICT EDITORIAL RULES:
     return generateFallbackDraft(input);
   }
 
-  const selectedModel = process.env.GEMINI_MODEL || 'gemini-1.5-flash-8b';
+  const selectedModel = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 
   // Multi-key failover cascade: try each healthy key in the pool
   for (const apiKey of keyCascade) {
@@ -149,7 +149,7 @@ STRICT EDITORIAL RULES:
       });
 
       markKeySuccess(apiKey);
-      return sanitizeDraftResult(result.object);
+      return sanitizeDraftResult({ ...result.object, ai_assisted: true });
     } catch (err: unknown) {
       // If primary model failed, try fast lite fallback on the same key
       if (selectedModel !== 'gemini-flash-lite-latest') {
@@ -160,7 +160,7 @@ STRICT EDITORIAL RULES:
             schema: DraftOutputZodSchema,
           });
           markKeySuccess(apiKey);
-          return sanitizeDraftResult(fallbackResult.object);
+          return sanitizeDraftResult({ ...fallbackResult.object, ai_assisted: true });
         } catch {
           // Continue to mark cooldown and try next key
         }
@@ -258,6 +258,7 @@ ${govSection}
     missingInformationWarning: hasConfirmedGovOrder
       ? null
       : 'No official government response has been located yet. Ensure the article does not claim an order has been issued.',
+    ai_assisted: false,
   });
 }
 

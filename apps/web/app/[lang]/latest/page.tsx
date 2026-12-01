@@ -16,6 +16,7 @@ import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { PaginationControls } from '@/components/navigation/PaginationControls';
 import { getFooterContactSettings } from '@/lib/contact';
 import { formatArticleDate } from '@/lib/date';
+import { cleanPlainExcerpt } from '@/lib/sanitize';
 
 interface LatestPageProps {
   params: Promise<{ lang: string }>;
@@ -27,7 +28,8 @@ export async function generateMetadata({ params, searchParams }: LatestPageProps
   const resolvedSearchParams = await searchParams;
   const page = parsePageParam(resolvedSearchParams.page);
   const pageSuffix = page > 1 ? ` - Page ${page}` : '';
-  const canonicalUrl = `${SITE_URL}/en/latest`;
+  const baseCanonicalUrl = `${SITE_URL}/en/latest`;
+  const canonicalUrl = page > 1 ? `${baseCanonicalUrl}?page=${page}` : baseCanonicalUrl;
   const supabase = createServerAnonClient();
   const brandSettings = await getBrandSettings(supabase);
 
@@ -43,7 +45,7 @@ export async function generateMetadata({ params, searchParams }: LatestPageProps
       },
     },
     robots: {
-      index: page === 1,
+      index: true,
       follow: true,
     },
     openGraph: {
@@ -155,7 +157,7 @@ export default async function LatestPage({ params, searchParams }: LatestPagePro
                   </h3>
                   {article.excerpt && (
                     <p className={`${theme.textSecondaryClass} line-clamp-3 mb-4 flex-grow text-sm`}>
-                      {article.excerpt}
+                      {cleanPlainExcerpt(article.excerpt, article.category)}
                     </p>
                   )}
                   <div className={`mt-auto text-xs font-medium ${theme.textMutedClass} pt-2 border-t ${theme.borderMutedClass}`}>

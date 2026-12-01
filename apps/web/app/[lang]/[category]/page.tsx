@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { isValidCategory } from '@/lib/taxonomy';
 
 interface DynamicCategoryRouteProps {
@@ -13,7 +13,7 @@ export default async function DynamicCategoryRoute({ params, searchParams }: Dyn
   const { lang, category } = await params;
   const resolvedSearchParams = await searchParams;
   const rawCat = (category || '').toLowerCase().trim();
-  const langPrefix = lang && lang !== 'en' ? `/${lang}` : '';
+  const langPrefix = `/${lang && lang === 'en' ? lang : 'en'}`;
 
   // Forward query parameters like ?page=2
   const queryParams = new URLSearchParams();
@@ -28,30 +28,34 @@ export default async function DynamicCategoryRoute({ params, searchParams }: Dyn
   }
   const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';
 
-  if (rawCat === 'articles' || rawCat === 'latest') {
-    redirect(`${langPrefix}/latest${queryString}`);
+  if (rawCat === 'articles' || rawCat === 'latest' || rawCat === 'search') {
+    permanentRedirect(`${langPrefix}/latest${queryString}`);
   }
 
   if (rawCat === 'india' || rawCat === 'national') {
-    redirect(`${langPrefix}/india${queryString}`);
+    permanentRedirect(`${langPrefix}/india${queryString}`);
   }
 
   if (rawCat === 'international') {
-    redirect(`${langPrefix}/international${queryString}`);
+    permanentRedirect(`${langPrefix}/international${queryString}`);
+  }
+
+  if (rawCat === 'local-news') {
+    permanentRedirect(`${langPrefix}/category/local${queryString}`);
   }
 
   if (rawCat === 'problem' || rawCat === 'problems') {
-    redirect(`${langPrefix}/category/problems${queryString}`);
+    permanentRedirect(`${langPrefix}/category/problems${queryString}`);
   }
 
-  if (rawCat === 'search') {
-    redirect(`${langPrefix}/latest${queryString}`);
+  if (rawCat === 'science-technology') {
+    permanentRedirect(`${langPrefix}/category/science${queryString}`);
   }
 
   if (isValidCategory(rawCat)) {
-    redirect(`${langPrefix}/category/${rawCat}${queryString}`);
+    permanentRedirect(`${langPrefix}/category/${rawCat}${queryString}`);
   }
 
-  // Fallback for unknown top-level slugs to homepage
-  redirect(langPrefix || '/');
+  // Return true 404 for unknown top-level slugs instead of soft-404 redirect to homepage
+  notFound();
 }

@@ -10,12 +10,14 @@ import {
   rewriteHeadlineOriginal,
   synthesizeFullOriginalBody,
   sanitizeDateline,
+  buildPlainTextExcerpt,
 } from './source-sanitizer';
 import { runAutomaticAiChecks } from './ai-checks';
 import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy-options';
 import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthesizer';
 import { generateSlug } from './gemini-drafter';
 import { selectThematicSocialImage } from '../social/thematic-images';
+import { getFacebookSettings, postArticleToFacebook } from '../social/facebook';
 import { getConfiguredWireFeeds } from './wire-feeds';
 
 export interface NewsIntelItem {
@@ -70,69 +72,6 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
   // PRIORITY 1: JAMMU & KASHMIR GROUND & REGIONAL NEWS (CORE PRIORITY)
   // =========================================================================
   {
-    name: 'The Chenab Times (Rural Ground Bureau)',
-    url: 'https://thechenabtimes.com/feed/',
-    priorityTier: 1,
-    region: 'Chenab Valley',
-    category: 'Local News',
-  },
-  {
-    name: 'Chenab Valley Ground & Social Wire',
-    url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Chenab+Times%22)+(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Thathri+OR+Assar)+(issue+OR+accident+OR+power+OR+road+OR+water+OR+hospital+OR+protest+OR+news)&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Chenab Valley',
-    category: 'Local News',
-  },
-  {
-    name: 'Chenab Valley Civic & District Administration Wire',
-    url: 'https://news.google.com/rss/search?q=(Doda+OR+Kishtwar+OR+Ramban+OR+Bhaderwah+OR+Banihal)+(NH244+OR+NH44+OR+DC+OR+administration+OR+landslide+OR+weather+OR+traffic+OR+snow)&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Chenab Valley',
-    category: 'Problems',
-  },
-  {
-    name: 'Pir Panjal Ground & Social Wire (Rajouri & Poonch)',
-    url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Early+Times%22)+(Rajouri+OR+Poonch+OR+Mendhar+OR+Surankote+OR+Thanamandi+OR+Nowshera)+(issue+OR+accident+OR+border+OR+road+OR+power+OR+hospital+OR+protest+OR+news)&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Pir Panjal',
-    category: 'Local News',
-  },
-  {
-    name: 'Pir Panjal Civic & Mughal Road Wire',
-    url: 'https://news.google.com/rss/search?q=(Poonch+OR+Rajouri+OR+Surankote+OR+Mendhar)+(%22Mughal+Road%22+OR+DC+OR+administration+OR+weather+OR+traffic+OR+hospital)&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Pir Panjal',
-    category: 'Problems',
-  },
-  {
-    name: 'Leh & Ladakh Ground & Social Wire (Leh & Kargil)',
-    url: 'https://news.google.com/rss/search?q=(site:facebook.com+OR+site:instagram.com+OR+%22Reach+Ladakh%22+OR+%22Voice+of+Ladakh%22)+(Leh+OR+Kargil+OR+Ladakh)+(issue+OR+snow+OR+zojila+OR+pass+OR+cold+OR+water+OR+protest+OR+LAHDC)&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Leh & Ladakh',
-    category: 'Local News',
-  },
-  {
-    name: 'Leh & Kargil Frontier Administration Watch',
-    url: 'https://news.google.com/rss/search?q=(Leh+OR+Kargil+OR+Ladakh+OR+Zojila+OR+Drass)+(LAHDC+OR+administration+OR+highway+OR+weather+OR+status)&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Leh & Ladakh',
-    category: 'Problems',
-  },
-  {
-    name: 'Cross Town News (Rural Administration & Civic)',
-    url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+(Doda+OR+Kishtwar+OR+Ramban+OR+Poonch+OR+Rajouri+OR+Leh+OR+Kargil)&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Jammu & Kashmir',
-    category: 'Local News',
-  },
-  {
-    name: 'Daily Excelsior',
-    url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com&hl=en-IN&gl=IN&ceid=IN:en',
-    priorityTier: 1,
-    region: 'Jammu & Kashmir',
-    category: 'Local News',
-  },
-  {
     name: 'Greater Kashmir',
     url: 'https://www.greaterkashmir.com/feed/',
     priorityTier: 1,
@@ -144,6 +83,20 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     url: 'https://kashmirobserver.net/feed/',
     priorityTier: 1,
     region: 'Kashmir Valley',
+    category: 'Local News',
+  },
+  {
+    name: 'Kashmir Times',
+    url: 'https://kashmirtimes.com/feed/',
+    priorityTier: 1,
+    region: 'Jammu & Kashmir',
+    category: 'Local News',
+  },
+  {
+    name: 'Daily Excelsior',
+    url: 'https://news.google.com/rss/search?q=site:dailyexcelsior.com+when:2d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Jammu & Kashmir',
     category: 'Local News',
   },
   {
@@ -160,20 +113,76 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     region: 'Kashmir Valley',
     category: 'Local News',
   },
+  {
+    name: 'The Chenab Times (Rural Ground Bureau)',
+    url: 'https://thechenabtimes.com/feed/',
+    priorityTier: 1,
+    region: 'Chenab Valley',
+    category: 'Local News',
+  },
+  {
+    name: 'Cross Town News (Rural Administration & Civic)',
+    url: 'https://news.google.com/rss/search?q=site:crosstownnews.in+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Jammu & Kashmir',
+    category: 'Local News',
+  },
+  {
+    name: 'Chenab Valley Ground & Social Wire',
+    url: 'https://news.google.com/rss/search?q=(Doda+OR+Kishtwar+OR+Ramban+OR+Banihal+OR+Bhaderwah+OR+Thathri+OR+Assar)+(issue+OR+accident+OR+power+OR+road+OR+water+OR+hospital+OR+protest+OR+news)+when:3d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Chenab Valley',
+    category: 'Local News',
+  },
+  {
+    name: 'Chenab Valley Civic & District Administration Wire',
+    url: 'https://news.google.com/rss/search?q=(Doda+OR+Kishtwar+OR+Ramban+OR+Bhaderwah+OR+Banihal)+(NH244+OR+NH44+OR+DC+OR+administration+OR+landslide+OR+weather+OR+traffic+OR+snow)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Chenab Valley',
+    category: 'Problems',
+  },
+  {
+    name: 'Pir Panjal Ground & Social Wire (Rajouri & Poonch)',
+    url: 'https://news.google.com/rss/search?q=(Rajouri+OR+Poonch+OR+Mendhar+OR+Surankote+OR+Thanamandi+OR+Nowshera)+(issue+OR+accident+OR+border+OR+road+OR+power+OR+hospital+OR+protest+OR+news)+when:3d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Pir Panjal',
+    category: 'Local News',
+  },
+  {
+    name: 'Pir Panjal Civic & Mughal Road Wire',
+    url: 'https://news.google.com/rss/search?q=(Poonch+OR+Rajouri+OR+Surankote+OR+Mendhar)+(%22Mughal+Road%22+OR+DC+OR+administration+OR+weather+OR+traffic+OR+hospital)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Pir Panjal',
+    category: 'Problems',
+  },
+  {
+    name: 'Leh & Ladakh Ground & Social Wire (Leh & Kargil)',
+    url: 'https://news.google.com/rss/search?q=(Leh+OR+Kargil+OR+Ladakh+OR+Zojila+OR+Drass)+(issue+OR+snow+OR+pass+OR+highway+OR+water+OR+protest+OR+LAHDC+OR+news)+when:3d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Leh & Ladakh',
+    category: 'Local News',
+  },
+  {
+    name: 'Leh & Kargil Frontier Administration Watch',
+    url: 'https://news.google.com/rss/search?q=(Leh+OR+Kargil+OR+Ladakh+OR+Zojila+OR+Drass)+(LAHDC+OR+administration+OR+highway+OR+weather+OR+status)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
+    priorityTier: 1,
+    region: 'Leh & Ladakh',
+    category: 'Problems',
+  },
 
   // =========================================================================
   // PRIORITY 2: NATIONAL NEWS (ACCIDENTS, HIGHWAY EMERGENCIES & GOVERNANCE)
   // =========================================================================
   {
     name: 'National Accidents, Emergencies & Rescue Wire',
-    url: 'https://news.google.com/rss/search?q=(site:indiatoday.in+OR+site:ndtv.com+OR+site:hindustantimes.com+OR+site:thehindu.com)+(accident+OR+crash+OR+derailment+OR+%22bus+plunges%22+OR+%22fire+breaks+out%22+OR+landslide+OR+%22killed%22+OR+%22injured%22)&hl=en-IN&gl=IN&ceid=IN:en',
+    url: 'https://news.google.com/rss/search?q=(site:indiatoday.in+OR+site:ndtv.com+OR+site:hindustantimes.com+OR+site:thehindu.com)+(accident+OR+crash+OR+derailment+OR+%22bus+plunges%22+OR+%22fire+breaks+out%22+OR+landslide+OR+%22killed%22+OR+%22injured%22)+when:2d&hl=en-IN&gl=IN&ceid=IN:en',
     priorityTier: 2,
     region: 'National',
     category: 'National',
   },
   {
     name: 'National Highway, Expressway & Transit Safety Wire',
-    url: 'https://news.google.com/rss/search?q=(India+highway+OR+expressway+OR+train)+(accident+OR+crash+OR+derailment+OR+explosion+OR+collapse+OR+killed+OR+injured)&hl=en-IN&gl=IN&ceid=IN:en',
+    url: 'https://news.google.com/rss/search?q=(India+highway+OR+expressway+OR+train)+(accident+OR+crash+OR+derailment+OR+explosion+OR+collapse+OR+killed+OR+injured)+when:2d&hl=en-IN&gl=IN&ceid=IN:en',
     priorityTier: 2,
     region: 'National',
     category: 'National',
@@ -187,7 +196,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
   },
   {
     name: 'DD News National',
-    url: 'https://ddnews.gov.in/en/feed/',
+    url: 'https://news.google.com/rss/search?q=site:ddnews.gov.in+when:2d&hl=en-IN&gl=IN&ceid=IN:en',
     priorityTier: 2,
     region: 'National',
     category: 'National',
@@ -201,7 +210,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
   },
   {
     name: 'AIR News Regional',
-    url: 'https://www.newsonair.gov.in/feed/',
+    url: 'https://news.google.com/rss/search?q=site:newsonair.gov.in+when:2d&hl=en-IN&gl=IN&ceid=IN:en',
     priorityTier: 2,
     region: 'National',
     category: 'National',
@@ -212,14 +221,14 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
   // =========================================================================
   {
     name: 'India-China Border, LAC & Defense Strategic Wire',
-    url: 'https://news.google.com/rss/search?q=(%22India+China%22+OR+%22India-China%22+OR+LAC+OR+%22Line+of+Actual+Control%22+OR+Galwan+OR+%22Indo-China%22+OR+%22Ladakh+border%22+OR+%22disengagement%22+OR+%22border+clash%22+OR+%22troop+disengagement%22+OR+%22border+standoff%22+OR+%22military+talks%22)&hl=en-IN&gl=IN&ceid=IN:en',
+    url: 'https://news.google.com/rss/search?q=(%22India+China%22+OR+%22India-China%22+OR+LAC+OR+%22Line+of+Actual+Control%22+OR+Galwan+OR+%22Indo-China%22+OR+%22Ladakh+border%22+OR+%22disengagement%22+OR+%22border+clash%22+OR+%22troop+disengagement%22+OR+%22border+standoff%22+OR+%22military+talks%22)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
     priorityTier: 3,
     region: 'Frontier Strategic',
     category: 'National',
   },
   {
     name: 'Frontier Security & Border Strategic Watch',
-    url: 'https://news.google.com/rss/search?q=(%22Indian+Army%22+border+OR+%22Ministry+of+Defence%22+OR+%22PLA%22+OR+%22Arunachal+border%22+OR+%22Eastern+Ladakh%22)&hl=en-IN&gl=IN&ceid=IN:en',
+    url: 'https://news.google.com/rss/search?q=(%22Indian+Army%22+border+OR+%22Ministry+of+Defence%22+OR+%22PLA%22+OR+%22Arunachal+border%22+OR+%22Eastern+Ladakh%22)+when:3d&hl=en-IN&gl=IN&ceid=IN:en',
     priorityTier: 3,
     region: 'Frontier Strategic',
     category: 'National',
@@ -965,11 +974,14 @@ export async function processDueAiDrafts(
         continue;
       }
 
-      // 5 minutes have elapsed! Publish live to website
+      // Grace timer elapsed: publish live to website
       try {
         const rawCat = d.category || 'Local News';
         const canonicalCat = getCanonicalCategory(rawCat);
-        let headline = sanitizeHeadline(rewriteHeadlineOriginal((d.source_title || '').trim(), canonicalCat.name, d.district));
+        const alreadyRewritten = claims.ai_rewrite_success === true;
+        const headline = alreadyRewritten
+          ? sanitizeHeadline((d.source_title || '').trim())
+          : sanitizeHeadline(rewriteHeadlineOriginal((d.source_title || '').trim(), canonicalCat.name, d.district));
         let summary = stripExternalSourcesFromText((d.summary || headline).trim());
         const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name, d.source_url);
 
@@ -1021,6 +1033,7 @@ export async function processDueAiDrafts(
         const randomSuffix = Date.now().toString(36).slice(-4).toLowerCase().replace(/[^a-z0-9]/g, 'x');
         const cleanSlug = `${rawSlugBase}-${randomSuffix}`.replace(/-+/g, '-').replace(/^-|-$/g, '');
         const nowIso = new Date().toISOString();
+        const finalDistrict = (geoResult.district || d.district || null)?.toLowerCase() || null;
 
         // Resolve optional category_id
         const { data: catRecord } = await sb
@@ -1029,14 +1042,7 @@ export async function processDueAiDrafts(
           .eq('slug', canonicalCat.slug)
           .maybeSingle();
 
-        // Select authentic, people-free featured image strictly respecting the district
-        const featuredImageUrl = selectThematicSocialImage({
-          title: headline,
-          category: canonicalCat.name,
-          district: d.district ? String(d.district) : null,
-          content: summary,
-          excerpt: summary.slice(0, 300),
-        });
+        const cleanExcerpt = buildPlainTextExcerpt(summary, 320);
 
         // 3. Insert article as draft to satisfy Supabase articles_integrity_trigger
         const { data: liveArticle, error: liveArtErr } = await sb
@@ -1044,18 +1050,18 @@ export async function processDueAiDrafts(
           .insert({
             title: headline.slice(0, 250),
             slug: cleanSlug,
-            excerpt: summary.slice(0, 400),
+            excerpt: cleanExcerpt,
             content: summary,
             category: canonicalCat.name,
             category_id: catRecord?.id || null,
-            district: d.district ? String(d.district).toLowerCase() : null,
+            district: finalDistrict,
             featured_image_url: null, // Text-only website articles: images are reserved for FB/IG social broadcasts
             status: 'draft',
             author_id: defaultAuthorId,
             author_display_name: defaultAuthorName,
             ai_assisted: true,
             source_name: null,
-            source_url: null,
+            source_url: d.source_url || null,
           })
           .select('id')
           .single();
@@ -1094,11 +1100,68 @@ export async function processDueAiDrafts(
               article_id: liveArticle.id,
               version_number: 1,
               title: headline.slice(0, 250),
-              excerpt: summary.slice(0, 400),
+              excerpt: cleanExcerpt,
               content: summary,
             });
           } catch {
             // non-fatal version history insertion
+          }
+
+          if (d.summary_hi && typeof d.summary_hi === 'string' && d.summary_hi.trim().length > 0) {
+            try {
+              await sb.from('article_translations').insert({
+                article_id: liveArticle.id,
+                language_code: 'hi',
+                title: headline.slice(0, 250),
+                excerpt: buildPlainTextExcerpt(String(d.summary_hi), 320),
+                content: String(d.summary_hi).trim(),
+                status: 'published',
+                published_at: nowIso,
+                published_by: defaultAuthorId,
+              });
+            } catch {
+              // non-fatal translation insertion
+            }
+          }
+
+          if (d.summary_ur && typeof d.summary_ur === 'string' && d.summary_ur.trim().length > 0) {
+            try {
+              await sb.from('article_translations').insert({
+                article_id: liveArticle.id,
+                language_code: 'ur',
+                title: headline.slice(0, 250),
+                excerpt: buildPlainTextExcerpt(String(d.summary_ur), 320),
+                content: String(d.summary_ur).trim(),
+                status: 'published',
+                published_at: nowIso,
+                published_by: defaultAuthorId,
+              });
+            } catch {
+              // non-fatal translation insertion
+            }
+          }
+
+          try {
+            const fbSettings = await getFacebookSettings(sb).catch(() => null);
+            if (fbSettings?.auto_post_enabled) {
+              postArticleToFacebook(
+                sb,
+                {
+                  id: liveArticle.id,
+                  title: headline.slice(0, 250),
+                  slug: cleanSlug,
+                  excerpt: summary.slice(0, 400),
+                  content: summary,
+                  image_url: null,
+                  district: finalDistrict,
+                  category: canonicalCat.name,
+                  published_at: nowIso,
+                },
+                fbSettings
+              ).catch((err) => console.warn('[processDueAiDrafts] Auto-FB error:', err));
+            }
+          } catch {
+            // non-fatal auto-FB dispatch
           }
 
           // Update AI draft status to approved
@@ -1106,12 +1169,12 @@ export async function processDueAiDrafts(
             .from('ai_drafts')
             .update({
               status: 'approved',
-              reviewed_by: 'Autonomous Auto-Approve (5m Timer)',
+              reviewed_by: 'Autonomous Auto-Approve (Timer)',
             })
             .eq('id', d.id);
 
           published++;
-          console.log(`⚡ [processDueAiDrafts] 5m elapsed -> Published live to website: "${headline.slice(0, 60)}" (Article ID: ${liveArticle.id})`);
+          console.log(`⚡ [processDueAiDrafts] Timer elapsed -> Published live to website: "${headline.slice(0, 60)}" (Article ID: ${liveArticle.id})`);
         }
       } catch (err: any) {
         console.error(`[processDueAiDrafts] Error publishing draft ${d.id}:`, err);
