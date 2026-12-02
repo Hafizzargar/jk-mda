@@ -1368,8 +1368,8 @@ export default function AIDraftsApprovalPage() {
       });
 
       const json = await res.json();
-      if (!res.ok) {
-        toast.error(json.error || 'Failed to approve all stories.');
+      if (!res.ok || (json.count === 0 && Number(json.failedCount) > 0)) {
+        toast.error(json.message || json.error || 'Failed to approve all stories.');
       } else {
         toast.success(json.message || `✓ Approved and published ${json.count} stories live!`);
         window.dispatchEvent(new CustomEvent('articles-updated'));

@@ -1535,13 +1535,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         ? Math.max(0.08, Math.min(72, configuredFreshnessHours))
         : 6;
 
+      const immediate = body.immediate === true;
       const { data: pendingDrafts, error: fetchAllErr } = await service
         .from('ai_drafts')
         .select('*')
         .in('status', ['pending', 'ready'])
         .or('status.eq.ready,claims->>auto_approved.is.null,claims->>auto_approved.eq.false')
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(immediate ? 100 : 50);
 
       if (fetchAllErr || !pendingDrafts || pendingDrafts.length === 0) {
         return Response.json({
@@ -1551,11 +1552,12 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         });
       }
 
-      const immediate = body.immediate === true;
       const batchDelayMinutes = resolveAutoPublishDelayMinutes(freshnessSettings?.value);
       let scheduledCount = 0;
       let publishedCount = 0;
       let staleCount = 0;
+      let failedCount = 0;
+      let lastError = '';
       const scheduledTime = new Date(Date.now() + batchDelayMinutes * 60 * 1000);
       const batchAlertItems: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
       const scheduledDraftEntries: Array<{ id: string; updatedClaims: Record<string, unknown> }> = [];
@@ -1632,6 +1634,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${publishedCount}`;
             const nowIso = new Date().toISOString();
 
+            // 1. Insert article as draft first to satisfy Supabase articles_integrity_trigger
             const { data: newArt, error: insErr } = await service
               .from('articles')
               .insert({
@@ -1641,10 +1644,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
                 content: fullContent,
                 category: canonicalCat.name,
                 category_id: catRecord?.id || null,
-                district: d.district ? String(d.district).toLowerCase() : null,
-                status: 'published',
-                published_at: nowIso,
-                published_by: user.id,
+                district: (geoResult.district || d.district) ? String(geoResult.district || d.district).toLowerCase() : null,
+                status: 'draft',
                 author_id: profile.id,
                 author_display_name: reviewerName || 'KJCPL Ground Bureau',
                 source_name: null,
@@ -1654,65 +1655,98 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               .select()
               .single();
 
-            if (!insErr && newArt) {
-              await service.from('article_versions').insert({
-                article_id: newArt.id,
-                version_number: 1,
-                title: title.slice(0, 250),
-                excerpt: cleanExcerpt,
-                content: fullContent,
-                edited_by: profile.id,
-              });
-
-              if (d.summary_hi) {
-                await service.from('article_translations').insert({
-                  article_id: newArt.id,
-                  language_code: 'hi',
-                  title: (origTitle || title).slice(0, 250),
-                  excerpt: buildPlainTextExcerpt(String(d.summary_hi), 320),
-                  content: String(d.summary_hi).trim(),
-                  status: 'published',
-                  published_at: nowIso,
-                  published_by: user.id,
-                });
-              }
-
-              if (d.summary_ur) {
-                await service.from('article_translations').insert({
-                  article_id: newArt.id,
-                  language_code: 'ur',
-                  title: title.slice(0, 250),
-                  excerpt: buildPlainTextExcerpt(String(d.summary_ur), 320),
-                  content: String(d.summary_ur).trim(),
-                  status: 'published',
-                  published_at: nowIso,
-                  published_by: user.id,
-                });
-              }
-
-              await service
-                .from('ai_drafts')
-                .update({ status: 'approved', reviewed_by: reviewerName || 'Autonomous Auto-Approve AI' })
-                .eq('id', d.id);
-
-              batchAlertItems.push({
-                articleId: newArt.id,
-                headline: title,
-                summary: summary || title,
-                category: canonicalCat.name,
-                scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
-                division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
-                district: geoResult.district ? String(geoResult.district).toLowerCase() : null,
-                platform: d.source_name || 'Newsroom Auto-Approval',
-                sourceName: d.source_name || 'Newsroom Desk',
-                sourceUrl: d.source_url,
-                scheduledLiveAt: new Date(nowIso),
-                delayMinutes: 0,
-                dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
-              });
-
-              publishedCount++;
+            if (insErr || !newArt) {
+              failedCount++;
+              lastError = insErr?.message || 'Failed to insert draft article.';
+              console.error('[AutoApproveAll] Article insert failed for draft', d.id, lastError);
+              continue;
             }
+
+            // 2. Transition draft -> review -> published
+            const { error: revErr } = await service
+              .from('articles')
+              .update({ status: 'review', updated_at: nowIso })
+              .eq('id', newArt.id);
+            if (revErr) {
+              failedCount++;
+              lastError = revErr.message;
+              console.error('[AutoApproveAll] Review transition failed for article', newArt.id, lastError);
+              continue;
+            }
+
+            const { error: pubErr } = await service
+              .from('articles')
+              .update({
+                status: 'published',
+                published_at: nowIso,
+                published_by: user.id,
+                updated_at: nowIso,
+              })
+              .eq('id', newArt.id);
+            if (pubErr) {
+              failedCount++;
+              lastError = pubErr.message;
+              console.error('[AutoApproveAll] Publish transition failed for article', newArt.id, lastError);
+              continue;
+            }
+
+            await service.from('article_versions').insert({
+              article_id: newArt.id,
+              version_number: 1,
+              title: title.slice(0, 250),
+              excerpt: cleanExcerpt,
+              content: fullContent,
+              edited_by: profile.id,
+            });
+
+            if (d.summary_hi) {
+              await service.from('article_translations').insert({
+                article_id: newArt.id,
+                language_code: 'hi',
+                title: (origTitle || title).slice(0, 250),
+                excerpt: buildPlainTextExcerpt(String(d.summary_hi), 320),
+                content: String(d.summary_hi).trim(),
+                status: 'published',
+                published_at: nowIso,
+                published_by: user.id,
+              });
+            }
+
+            if (d.summary_ur) {
+              await service.from('article_translations').insert({
+                article_id: newArt.id,
+                language_code: 'ur',
+                title: title.slice(0, 250),
+                excerpt: buildPlainTextExcerpt(String(d.summary_ur), 320),
+                content: String(d.summary_ur).trim(),
+                status: 'published',
+                published_at: nowIso,
+                published_by: user.id,
+              });
+            }
+
+            await service
+              .from('ai_drafts')
+              .update({ status: 'approved', reviewed_by: reviewerName || 'Autonomous Auto-Approve AI' })
+              .eq('id', d.id);
+
+            batchAlertItems.push({
+              articleId: newArt.id,
+              headline: title,
+              summary: summary || title,
+              category: canonicalCat.name,
+              scope: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Regional',
+              division: geoResult.scope === 'International' ? 'International' : geoResult.scope === 'National' ? 'National' : 'Jammu & Kashmir',
+              district: geoResult.district ? String(geoResult.district).toLowerCase() : null,
+              platform: d.source_name || 'Newsroom Auto-Approval',
+              sourceName: d.source_name || 'Newsroom Desk',
+              sourceUrl: d.source_url,
+              scheduledLiveAt: new Date(nowIso),
+              delayMinutes: 0,
+              dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
+            });
+
+            publishedCount++;
           } else {
             // 5-Minute Grace Buffer Mode:
             // Persist rewritten text; hold in Auto-approving only once the owner alert email is confirmed.
@@ -1763,6 +1797,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             scheduledCount++;
           }
         } catch (e) {
+          failedCount++;
+          lastError = e instanceof Error ? e.message : String(e);
           console.error('Failed to auto-approve draft', d.id, e);
         }
       }
@@ -1793,17 +1829,26 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         actor_profile_id: profile.id,
         action: immediate ? 'ai_drafts.batch_auto_approved' : 'ai_drafts.batch_scheduled_auto_approve',
         target_type: 'article',
-        result: 'success',
-        details: { count: immediate ? publishedCount : scheduledCount, reviewer_name: reviewerName, immediate, batchEmailSent },
+        result: failedCount > 0 && publishedCount === 0 && scheduledCount === 0 ? 'failed' : 'success',
+        details: {
+          count: immediate ? publishedCount : scheduledCount,
+          failedCount,
+          lastError: lastError || null,
+          reviewer_name: reviewerName,
+          immediate,
+          batchEmailSent,
+        },
         ...auth.auditContext,
       });
 
       return Response.json({
         success: true,
         count: immediate ? publishedCount : scheduledCount,
+        failedCount,
+        lastError: lastError || undefined,
         message: immediate
-          ? `Auto-approved and published ${publishedCount} stories live${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`
-          : `⚡ Auto-approved ${scheduledCount} stories for publication in ${batchDelayMinutes} minute${batchDelayMinutes === 1 ? '' : 's'}${!batchEmailSent && scheduledDraftEntries.length > 0 ? ' (email alert failed)' : ''}${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`,
+          ? `Auto-approved and published ${publishedCount} stories live${failedCount ? ` (${failedCount} failed: ${lastError})` : ''}${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`
+          : `⚡ Auto-approved ${scheduledCount} stories for publication in ${batchDelayMinutes} minute${batchDelayMinutes === 1 ? '' : 's'}${!batchEmailSent && scheduledDraftEntries.length > 0 ? ' (email alert failed)' : ''}${failedCount ? ` (${failedCount} failed)` : ''}${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`,
       });
     }
 
