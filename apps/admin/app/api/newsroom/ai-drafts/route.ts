@@ -1574,6 +1574,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         .from('ai_drafts')
         .select('*')
         .in('status', ['pending', 'ready'])
+        .or('status.eq.ready,claims->>auto_approved.is.null,claims->>auto_approved.eq.false')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -1604,7 +1605,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             continue;
           }
 
-          if (!isNewsWithinFreshnessWindow(d.published_at || d.created_at, freshnessHours)) {
+          if (!immediate && !isNewsWithinFreshnessWindow(d.published_at || d.created_at, freshnessHours)) {
             await service
               .from('ai_drafts')
               .update({ status: 'rejected', reviewed_by: `Auto-Skipped (>${freshnessHours}h Freshness Window)` })
@@ -1628,8 +1629,11 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
           let summary = stripExternalSourcesFromText((d.summary || '').trim());
           const wordCount = summary.split(/\s+/).filter(Boolean).length;
-          const alreadyGeminiRewritten =
-            existingClaimsObj.ai_rewrite_success === true && wordCount >= 45 && Boolean(title);
+          const hasGeminiRewrite =
+            existingClaimsObj.ai_rewrite_success === true ||
+            existingClaimsObj.ai_converted === true ||
+            existingClaimsObj.gemini_rewritten === true;
+          const alreadyGeminiRewritten = hasGeminiRewrite && wordCount >= 20 && Boolean(title);
 
           if (!alreadyGeminiRewritten) {
             const rewritten = await rewriteNewsWithGemini({

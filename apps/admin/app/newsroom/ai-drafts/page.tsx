@@ -1341,6 +1341,48 @@ export default function AIDraftsApprovalPage() {
     }
   }
 
+  async function handleApproveAllImmediate() {
+    const queueCount = counts.rewrite_news ?? (counts.pending + counts.ready);
+    if (queueCount === 0) {
+      toast.warning('No Rewrite News stories to approve.');
+      return;
+    }
+
+    const ok = window.confirm(
+      `✓ Approve and publish all ${queueCount} story/stories in Rewrite News (Gemini Done) live right now?`
+    );
+    if (!ok) return;
+
+    try {
+      setActionLoading((p) => ({ ...p, all: 'approve_immediate' as any }));
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ action: 'auto_approve_all', immediate: true }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to approve all stories.');
+      } else {
+        toast.success(json.message || `✓ Approved and published ${json.count} stories live!`);
+        window.dispatchEvent(new CustomEvent('articles-updated'));
+        invalidateDraftCache();
+        await loadDrafts(true);
+      }
+    } catch {
+      toast.error('Network error while approving all stories.');
+    } finally {
+      setActionLoading((p) => ({ ...p, all: null }));
+    }
+  }
+
   async function handleAutoApproveAllNow() {
     const queueCount = counts.pending + counts.ready;
     if (queueCount === 0) {
@@ -2156,24 +2198,36 @@ export default function AIDraftsApprovalPage() {
         </p>
 
         {(activeTab !== 'wire' && activeTab !== 'latest') && (
-          <div className="relative w-full sm:w-72">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search headline, source, city..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 pl-8 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none shadow-2xs"
-            />
-            <span className="absolute left-2.5 top-2 text-slate-400 dark:text-slate-500">🔍</span>
-            {searchQuery && (
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            {activeTab === 'pending' && (counts.rewrite_news ?? (counts.pending + counts.ready)) > 0 && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                disabled={Boolean(actionLoading['all'])}
+                onClick={() => void handleApproveAllImmediate()}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 text-xs transition cursor-pointer disabled:opacity-50 shadow-2xs flex items-center gap-1.5 whitespace-nowrap"
               >
-                ✕
+                <span>{actionLoading['all'] === ('approve_immediate' as any) ? 'Approving All...' : `✓ Approve All (${counts.rewrite_news ?? (counts.pending + counts.ready)})`}</span>
               </button>
             )}
+            <div className="relative w-full sm:w-72">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search headline, source, city..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 pl-8 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none shadow-2xs"
+              />
+              <span className="absolute left-2.5 top-2 text-slate-400 dark:text-slate-500">🔍</span>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
