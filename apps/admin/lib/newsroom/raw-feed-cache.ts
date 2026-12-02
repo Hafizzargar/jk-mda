@@ -11,9 +11,9 @@ export const NEWS_LATEST_CACHE_KEY = 'news_latest_feed_cache';
 export const NEWS_LATEST_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_ITEMS_PER_FEED = 25;
 const MAX_CACHED_RAW_ITEMS = 250;
-const FEED_FETCH_TIMEOUT_MS = 10_000;
+const FEED_FETCH_TIMEOUT_MS = 5_000;
 const GOOGLE_NEWS_HOST = 'news.google.com';
-const GOOGLE_NEWS_CONCURRENCY = 3;
+const GOOGLE_NEWS_CONCURRENCY = 6;
 const GOOGLE_NEWS_BATCH_DELAY_MS = 100;
 const FEED_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
