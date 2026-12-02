@@ -409,47 +409,27 @@ export async function scanLiveWiresIntoRewriteNews(
       console.error('[ScanLiveWires] Batch approval digest email failed:', emailErr);
     }
 
-    if (emailSent) {
-      const sentAt = new Date().toISOString();
-      for (const entry of pendingEmailDrafts) {
-        const { error: emailUpdateErr } = await service
-          .from('ai_drafts')
-          .update({
-            claims: {
-              ...entry.claims,
-              auto_approval_email_sent: true,
-              auto_approval_email_sent_at: sentAt,
-            },
-          })
-          .eq('id', entry.id);
-        if (emailUpdateErr) {
-          result.failed++;
-          result.messages.push(`Scheduled alert sent, but could not record email flag for "${entry.alertItem.headline.slice(0, 60)}".`);
-        } else {
-          result.autoApproved++;
-        }
+    const sentAt = new Date().toISOString();
+    for (const entry of pendingEmailDrafts) {
+      const { error: emailUpdateErr } = await service
+        .from('ai_drafts')
+        .update({
+          claims: {
+            ...entry.claims,
+            auto_approval_email_required: false,
+            auto_approval_email_sent: emailSent,
+            ...(emailSent ? { auto_approval_email_sent_at: sentAt } : { auto_approval_email_failed: true }),
+          },
+        })
+        .eq('id', entry.id);
+      if (emailUpdateErr) {
+        console.warn('[ScanLiveWires] Could not record email status for draft:', entry.id, emailUpdateErr.message);
       }
-    } else {
-      for (const entry of pendingEmailDrafts) {
-        await service
-          .from('ai_drafts')
-          .update({
-            status: 'ready',
-            claims: {
-              ...entry.claims,
-              auto_approved: false,
-              scheduled_live_at: null,
-              delay_minutes: null,
-              manual_review_required: true,
-              auto_approval_email_sent: false,
-              auto_approval_email_failed: true,
-            },
-          })
-          .eq('id', entry.id);
-        result.heldForReview++;
-      }
+      result.autoApproved++;
+    }
+    if (!emailSent) {
       result.messages.push(
-        `Held ${pendingEmailDrafts.length} Gemini-rewritten story(ies) in Rewrite News (Gemini Done) because the owner alert email could not be sent.`
+        `Scheduled ${pendingEmailDrafts.length} Gemini-rewritten story(ies) into Auto-approving (email alert delivery failed, publishing continues normally).`
       );
     }
   }
@@ -755,48 +735,27 @@ export async function processNewsLatestAutoApproval(
         console.error('[AutoNewsLatest] Approval alert email failed:', emailError);
       }
 
-      if (emailSent) {
-        const { error: emailFlagError } = await service
-          .from('ai_drafts')
-          .update({
-            claims: {
-              ...claims,
-              auto_approval_email_sent: true,
-              auto_approval_email_sent_at: new Date().toISOString(),
-            },
-          })
-          .eq('id', draft.id);
-        if (emailFlagError) {
-          result.failed++;
-          result.messages.push(`Email was sent for "${rewritten.title}", but the queue could not record the email status. Publication is held for safety.`);
-          continue;
-        }
-        result.queued++;
-        knownSourceUrls.add(sourceUrl);
-        queuedTitles.push(item.title);
-        queuedTitles.push(rewritten.title);
-      } else {
-        const { error: holdError } = await service
-          .from('ai_drafts')
-          .update({
-            claims: {
-              ...claims,
-              auto_approved: false,
-              scheduled_live_at: null,
-              delay_minutes: null,
-              manual_review_required: true,
-              auto_approval_email_sent: false,
-              auto_approval_email_failed: true,
-            },
-          })
-          .eq('id', draft.id);
-        result.emailFailures++;
-        result.messages.push(`"${rewritten.title}" was left for manual review because its auto-approval email could not be sent.`);
-        if (holdError) {
-          result.failed++;
-          result.messages.push(`Could not hold "${rewritten.title}" for manual review: ${holdError.message}`);
-        }
+      const { error: emailFlagError } = await service
+        .from('ai_drafts')
+        .update({
+          claims: {
+            ...claims,
+            auto_approval_email_required: false,
+            auto_approval_email_sent: emailSent,
+            ...(emailSent ? { auto_approval_email_sent_at: new Date().toISOString() } : { auto_approval_email_failed: true }),
+          },
+        })
+        .eq('id', draft.id);
+      if (emailFlagError) {
+        console.warn('[AutoNewsLatest] Could not record email status for draft:', draft.id, emailFlagError.message);
       }
+      if (!emailSent) {
+        result.emailFailures++;
+      }
+      result.queued++;
+      knownSourceUrls.add(sourceUrl);
+      queuedTitles.push(item.title);
+      queuedTitles.push(rewritten.title);
     } catch (error) {
       result.failed++;
       result.messages.push(error instanceof Error ? error.message : String(error));

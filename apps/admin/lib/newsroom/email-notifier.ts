@@ -1,5 +1,5 @@
-import nodemailer, { type Transporter } from 'nodemailer';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getMailTransporter } from '../mailer';
 import {
   claimStoryUpdateEmail,
   createStoryUpdateEmailDedupKey,
@@ -43,8 +43,6 @@ export interface BatchAutoApprovedDigestParams {
   dashboardUrl?: string;
 }
 
-let cachedTransporter: Transporter | null = null;
-
 function resolveSafeAdminDashboardUrl(providedUrl?: string, path: string = '/newsroom/ai-drafts'): string {
   if (providedUrl && !providedUrl.includes('admin.kjin.in') && !providedUrl.includes('vercel.app')) {
     return providedUrl;
@@ -56,28 +54,12 @@ function resolveSafeAdminDashboardUrl(providedUrl?: string, path: string = '/new
   return `https://admin.kjcpl.site${path}`;
 }
 
-function getEmailTransporter(): Transporter | null {
-  if (cachedTransporter) return cachedTransporter;
-
-  const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
-  const port = process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 465;
-  const secure = process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === 'true' : port === 465;
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.replace(/\s+/g, '').trim();
-
-  if (!user || !pass) {
-    console.warn('[EmailNotifier] Missing SMTP_USER or SMTP_PASS. Email alerts will be skipped.');
-    return null;
+function getEmailTransporter() {
+  const transporter = getMailTransporter();
+  if (!transporter) {
+    console.warn('[EmailNotifier] No email transport configured (RESEND_API_KEY, MAIL_WEBHOOK_URL, or SMTP_USER/SMTP_PASS). Email alerts will be skipped.');
   }
-
-  cachedTransporter = nodemailer.createTransport({
-    host,
-    port,
-    secure,
-    auth: { user, pass },
-  });
-
-  return cachedTransporter;
+  return transporter;
 }
 
 /**
@@ -247,7 +229,6 @@ export async function sendNewsApprovalAlert(
     }
 
     if (err?.code === 'EAUTH' || err?.responseCode === 535) {
-      cachedTransporter = null; // Invalidate cache so fresh credentials take effect
       console.error(
         '[EmailNotifier] Google SMTP Auth Failed (535 BadCredentials). Your Google App Password in apps/admin/.env.local (SMTP_PASS) is invalid or revoked. Generate a new 16-character App Password at https://myaccount.google.com/apppasswords and update SMTP_PASS.'
       );
@@ -441,7 +422,6 @@ export async function sendAutoApprovedEmailAlert(
     return true;
   } catch (err: any) {
     if (err?.code === 'EAUTH' || err?.responseCode === 535) {
-      cachedTransporter = null;
       console.error(
         '[EmailNotifier] Google SMTP Auth Failed (535 BadCredentials). Update SMTP_PASS.'
       );

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateSecurePassword, getMailTransporter, sendEmployeeInviteEmail, parseUserAgent } from '../lib/mailer.ts';
+import { sendBatchAutoApprovedDigestEmail } from '../lib/newsroom/email-notifier.ts';
 
 test('mailer: generateSecurePassword produces 16-char strong random passwords', () => {
   const pwd1 = generateSecurePassword();
@@ -187,6 +188,61 @@ test('mailer: uses MAIL_WEBHOOK_URL HTTPS endpoint when configured', async () =>
     else process.env.MAIL_WEBHOOK_URL = originalUrl;
     if (originalSecret === undefined) delete process.env.MAIL_WEBHOOK_SECRET;
     else process.env.MAIL_WEBHOOK_SECRET = originalSecret;
+  }
+});
+
+test('email-notifier: routes editorial alerts through Resend HTTPS when RESEND_API_KEY is set', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.RESEND_API_KEY;
+  const originalFrom = process.env.RESEND_FROM;
+  const originalEditor = process.env.NEWSROOM_EDITOR_EMAIL;
+  let capturedUrl = '';
+  let capturedPayload: Record<string, unknown> = {};
+
+  process.env.RESEND_API_KEY = 're_test_notifier';
+  process.env.RESEND_FROM = 'KJCPL Newsroom <noreply@mail.kjcpl.site>';
+  process.env.NEWSROOM_EDITOR_EMAIL = 'editor@kjcpl.site';
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    capturedUrl = String(input);
+    capturedPayload = JSON.parse(String(init?.body || '{}'));
+    return new Response(JSON.stringify({ id: 'resend-digest-1' }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const sent = await sendBatchAutoApprovedDigestEmail({
+      articles: [
+        {
+          articleId: 'd1',
+          headline: 'Headline One',
+          summary: 'Summary One',
+          category: 'Local News',
+          scope: 'Regional',
+          sourceName: 'Wire 1',
+          scheduledLiveAt: new Date(),
+        },
+        {
+          articleId: 'd2',
+          headline: 'Headline Two',
+          summary: 'Summary Two',
+          category: 'National',
+          scope: 'National',
+          sourceName: 'Wire 2',
+          scheduledLiveAt: new Date(),
+        },
+      ],
+    });
+    assert.equal(sent, true);
+    assert.equal(capturedUrl, 'https://api.resend.com/emails');
+    assert.equal(capturedPayload.from, 'KJCPL Newsroom <noreply@mail.kjcpl.site>');
+    assert.deepEqual(capturedPayload.to, ['editor@kjcpl.site']);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = originalKey;
+    if (originalFrom === undefined) delete process.env.RESEND_FROM;
+    else process.env.RESEND_FROM = originalFrom;
+    if (originalEditor === undefined) delete process.env.NEWSROOM_EDITOR_EMAIL;
+    else process.env.NEWSROOM_EDITOR_EMAIL = originalEditor;
   }
 });
 

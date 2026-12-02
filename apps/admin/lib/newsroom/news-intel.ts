@@ -947,10 +947,6 @@ export async function processDueAiDrafts(
         errors.push(`Draft ${d.id} is missing verified AI rewrite provenance.`);
         continue;
       }
-      if (claims.auto_approval_email_required === true && claims.auto_approval_email_sent !== true) {
-        errors.push(`Draft ${d.id} is held because its required auto-approval email was not confirmed.`);
-        continue;
-      }
 
       const scheduledTime = new Date(claims.scheduled_live_at);
       if (scheduledTime > now) {

@@ -50,6 +50,25 @@ function resolveAutoApproveIntervalMinutes(settingsValue: unknown): number {
   return Number.isFinite(value) ? Math.max(1, Math.min(1440, Math.round(value))) : 10;
 }
 
+async function recordScheduledEmailOutcome(service: any, draftIds: string[], emailSent: boolean): Promise<void> {
+  const sentAt = new Date().toISOString();
+  for (const id of draftIds) {
+    const { data: row } = await service.from('ai_drafts').select('claims').eq('id', id).maybeSingle();
+    const curClaims = row?.claims && typeof row.claims === 'object' && !Array.isArray(row.claims) ? row.claims : {};
+    await service
+      .from('ai_drafts')
+      .update({
+        claims: {
+          ...curClaims,
+          auto_approval_email_required: false,
+          auto_approval_email_sent: emailSent,
+          ...(emailSent ? { auto_approval_email_sent_at: sentAt } : { auto_approval_email_failed: true }),
+        },
+      })
+      .eq('id', id);
+  }
+}
+
 function isSameLanguageAsSource(sourceText: string, rewrittenText: string): boolean {
   const norm = (s: string) =>
     s
@@ -569,47 +588,33 @@ export async function POST(request: Request) {
           console.error('Failed to send scheduled auto-publish email alert:', emailError);
         }
 
-        const nextClaims = approvalEmailSent
-          ? {
-              ...claims,
-              auto_approval_email_sent: true,
-              auto_approval_email_sent_at: new Date().toISOString(),
-            }
-          : {
-              ...claims,
-              auto_approved: false,
-              scheduled_live_at: null,
-              delay_minutes: null,
-              manual_review_required: true,
-              auto_approval_email_sent: false,
-              auto_approval_email_failed: true,
-            };
+        const nextClaims = {
+          ...claims,
+          auto_approval_email_required: false,
+          auto_approval_email_sent: approvalEmailSent,
+          ...(approvalEmailSent
+            ? { auto_approval_email_sent_at: new Date().toISOString() }
+            : { auto_approval_email_failed: true }),
+        };
         const { error: emailStateError } = await service
           .from('ai_drafts')
-          .update({
-            status: approvalEmailSent ? 'pending' : 'ready',
-            claims: nextClaims,
-          })
+          .update({ claims: nextClaims })
           .eq('id', draft.id);
         if (emailStateError) {
-          console.error('Could not record auto-approval email state:', emailStateError);
-          return Response.json({
-            error: 'The story was queued, but its email status could not be saved. It will be held from automatic publication.',
-            draftId: draft.id,
-          }, { status: 500 });
+          console.warn('Could not record auto-approval email state:', emailStateError);
         }
       }
 
       return Response.json({
         success: true,
         draftId: draft.id,
-        autoApproved: Boolean(scheduledLiveAt && approvalEmailSent),
+        autoApproved: Boolean(scheduledLiveAt),
         approvalEmailSent: scheduledLiveAt ? approvalEmailSent : null,
-        scheduledLiveAt: approvalEmailSent ? scheduledLiveAt?.toISOString() || null : null,
+        scheduledLiveAt: scheduledLiveAt?.toISOString() || null,
         message: scheduledLiveAt
           ? approvalEmailSent
             ? `Gemini rewrite scheduled for auto-publish in ${delayMinutes} minute${delayMinutes === 1 ? '' : 's'}. Review/cancel email sent.`
-            : 'Gemini rewrite added for manual review. Auto-publish was held because the alert email could not be sent.'
+            : `Gemini rewrite scheduled for auto-publish in ${delayMinutes} minute${delayMinutes === 1 ? '' : 's'} (email alert could not be sent).`
           : 'Gemini rewrite added to Rewrite News (Gemini Done) for editorial review.',
       }, { status: 201 });
     }
@@ -1045,42 +1050,11 @@ export async function POST(request: Request) {
           return false;
         });
 
-        for (const id of scheduledDraftIds) {
-          const { data: row } = await service.from('ai_drafts').select('claims').eq('id', id).maybeSingle();
-          const curClaims = row?.claims && typeof row.claims === 'object' && !Array.isArray(row.claims) ? row.claims : {};
-          if (emailSent) {
-            await service
-              .from('ai_drafts')
-              .update({
-                claims: {
-                  ...curClaims,
-                  auto_approval_email_sent: true,
-                  auto_approval_email_sent_at: new Date().toISOString(),
-                },
-              })
-              .eq('id', id);
-          } else {
-            await service
-              .from('ai_drafts')
-              .update({
-                status: 'ready',
-                claims: {
-                  ...curClaims,
-                  auto_approved: false,
-                  scheduled_live_at: null,
-                  delay_minutes: null,
-                  manual_review_required: true,
-                  auto_approval_email_sent: false,
-                  auto_approval_email_failed: true,
-                },
-              })
-              .eq('id', id);
-          }
-        }
+        await recordScheduledEmailOutcome(service, scheduledDraftIds, emailSent);
       }
 
       const publishedCount = dueDraftsResult.published;
-      const effectiveScheduled = emailSent ? scheduledCount : 0;
+      const effectiveScheduled = scheduledCount;
       return Response.json({
         success: true,
         scheduledCount: effectiveScheduled,
@@ -1088,9 +1062,7 @@ export async function POST(request: Request) {
         duePublishedCount: publishedCount,
         skippedCount,
         message: publishedCount > 0 || effectiveScheduled > 0
-          ? `⚡ ${publishedCount > 0 ? `Published ${publishedCount} live to website` : ''}${publishedCount > 0 && effectiveScheduled > 0 ? '; ' : ''}${effectiveScheduled > 0 ? `Scheduled ${effectiveScheduled} into Auto-approving (${delayMinutes}m countdown)` : ''}.`
-          : !emailSent && scheduledCount > 0
-          ? `Rewrote ${scheduledCount} stories into Rewrite News (Ready); held from Auto-approving because the review email could not be sent.`
+          ? `⚡ ${publishedCount > 0 ? `Published ${publishedCount} live to website` : ''}${publishedCount > 0 && effectiveScheduled > 0 ? '; ' : ''}${effectiveScheduled > 0 ? `Scheduled ${effectiveScheduled} into Auto-approving (${delayMinutes}m countdown)` : ''}${!emailSent && effectiveScheduled > 0 ? ' (email alert failed)' : ''}.`
           : 'No eligible Rewrite News stories were scheduled.',
       });
     }
@@ -1457,26 +1429,19 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           console.warn('[ConvertWithGemini] Auto-approval email failed:', emailError);
         }
 
-        const finalClaims = emailSent
-          ? {
-              ...scheduledClaims,
-              auto_approval_email_sent: true,
-              auto_approval_email_sent_at: new Date().toISOString(),
-            }
-          : {
-              ...scheduledClaims,
-              auto_approved: false,
-              scheduled_live_at: null,
-              delay_minutes: null,
-              manual_review_required: true,
-              auto_approval_email_sent: false,
-              auto_approval_email_failed: true,
-            };
+        const finalClaims = {
+          ...scheduledClaims,
+          auto_approval_email_required: false,
+          auto_approval_email_sent: emailSent,
+          ...(emailSent
+            ? { auto_approval_email_sent_at: new Date().toISOString() }
+            : { auto_approval_email_failed: true }),
+        };
 
         const { data: updatedDraft } = await service
           .from('ai_drafts')
           .update({
-            status: emailSent ? 'pending' : 'ready',
+            status: 'pending',
             claims: finalClaims,
           })
           .eq('id', draft.id)
@@ -1485,10 +1450,10 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
         return Response.json({
           success: true,
-          status: emailSent ? 'auto_approving' : 'ready',
+          status: 'auto_approving',
           message: emailSent
             ? `⚡ Rewritten with Gemini! Moved to Auto-approving (${delayMinutes}m countdown; review email sent).`
-            : '✨ Rewritten with Gemini and moved to Ready (held from Auto-approving because review email could not be sent).',
+            : `⚡ Rewritten with Gemini! Moved to Auto-approving (${delayMinutes}m countdown; email alert failed).`,
           draftId: draft.id,
           draft: updatedDraft || null,
         });
@@ -1816,40 +1781,11 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         }
 
         if (!immediate && scheduledDraftEntries.length > 0) {
-          if (batchEmailSent) {
-            const sentAt = new Date().toISOString();
-            for (const entry of scheduledDraftEntries) {
-              await service
-                .from('ai_drafts')
-                .update({
-                  claims: {
-                    ...entry.updatedClaims,
-                    auto_approval_email_sent: true,
-                    auto_approval_email_sent_at: sentAt,
-                  },
-                })
-                .eq('id', entry.id);
-            }
-          } else {
-            for (const entry of scheduledDraftEntries) {
-              await service
-                .from('ai_drafts')
-                .update({
-                  status: 'ready',
-                  claims: {
-                    ...entry.updatedClaims,
-                    auto_approved: false,
-                    scheduled_live_at: null,
-                    delay_minutes: null,
-                    manual_review_required: true,
-                    auto_approval_email_sent: false,
-                    auto_approval_email_failed: true,
-                  },
-                })
-                .eq('id', entry.id);
-            }
-            scheduledCount = 0;
-          }
+          await recordScheduledEmailOutcome(
+            service,
+            scheduledDraftEntries.map((entry) => entry.id),
+            batchEmailSent
+          );
         }
       }
 
@@ -1857,8 +1793,8 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         actor_profile_id: profile.id,
         action: immediate ? 'ai_drafts.batch_auto_approved' : 'ai_drafts.batch_scheduled_auto_approve',
         target_type: 'article',
-        result: !immediate && scheduledDraftEntries.length > 0 && !batchEmailSent ? 'held' : 'success',
-        details: { count: immediate ? publishedCount : scheduledCount, reviewer_name: reviewerName, immediate },
+        result: 'success',
+        details: { count: immediate ? publishedCount : scheduledCount, reviewer_name: reviewerName, immediate, batchEmailSent },
         ...auth.auditContext,
       });
 
@@ -1867,9 +1803,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         count: immediate ? publishedCount : scheduledCount,
         message: immediate
           ? `Auto-approved and published ${publishedCount} stories live${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`
-          : !batchEmailSent && scheduledDraftEntries.length > 0
-            ? `Held ${scheduledDraftEntries.length} stories in Rewrite News (Gemini Done) because the owner alert email could not be sent.`
-            : `⚡ Auto-approved ${scheduledCount} stories for publication in ${batchDelayMinutes} minute${batchDelayMinutes === 1 ? '' : 's'}${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`,
+          : `⚡ Auto-approved ${scheduledCount} stories for publication in ${batchDelayMinutes} minute${batchDelayMinutes === 1 ? '' : 's'}${!batchEmailSent && scheduledDraftEntries.length > 0 ? ' (email alert failed)' : ''}${staleCount ? `; skipped ${staleCount} outside the ${freshnessHours}-hour freshness window` : ''}.`,
       });
     }
 
@@ -2165,30 +2099,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           articles: batchAlertItems,
           dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
         }).catch(() => false);
-        for (const id of scheduledIds) {
-          const { data: row } = await service.from('ai_drafts').select('claims').eq('id', id).maybeSingle();
-          const curClaims = row?.claims && typeof row.claims === 'object' && !Array.isArray(row.claims) ? row.claims : {};
-          await service
-            .from('ai_drafts')
-            .update(
-              emailSent
-                ? { claims: { ...curClaims, auto_approval_email_sent: true, auto_approval_email_sent_at: new Date().toISOString() } }
-                : {
-                    status: 'ready',
-                    claims: {
-                      ...curClaims,
-                      auto_approved: false,
-                      scheduled_live_at: null,
-                      delay_minutes: null,
-                      manual_review_required: true,
-                      auto_approval_email_sent: false,
-                      auto_approval_email_failed: true,
-                    },
-                  }
-            )
-            .eq('id', id);
-        }
-        if (!emailSent) scheduledCount = 0;
+        await recordScheduledEmailOutcome(service, scheduledIds, emailSent);
       }
 
       const staleCount = failures.filter((failure) => failure.reason === 'stale').length;
@@ -2455,30 +2366,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           articles: batchAlertItems,
           dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts?tab=auto_approving`,
         }).catch(() => false);
-        for (const id of scheduledIds) {
-          const { data: row } = await service.from('ai_drafts').select('claims').eq('id', id).maybeSingle();
-          const curClaims = row?.claims && typeof row.claims === 'object' && !Array.isArray(row.claims) ? row.claims : {};
-          await service
-            .from('ai_drafts')
-            .update(
-              emailSent
-                ? { claims: { ...curClaims, auto_approval_email_sent: true, auto_approval_email_sent_at: new Date().toISOString() } }
-                : {
-                    status: 'ready',
-                    claims: {
-                      ...curClaims,
-                      auto_approved: false,
-                      scheduled_live_at: null,
-                      delay_minutes: null,
-                      manual_review_required: true,
-                      auto_approval_email_sent: false,
-                      auto_approval_email_failed: true,
-                    },
-                  }
-            )
-            .eq('id', id);
-        }
-        if (!emailSent) approvedCount = 0;
+        await recordScheduledEmailOutcome(service, scheduledIds, emailSent);
       }
 
       const failedCount = results.filter((result) => Boolean(result.error)).length;
