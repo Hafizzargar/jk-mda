@@ -13,8 +13,8 @@ const MAX_ITEMS_PER_FEED = 25;
 const MAX_CACHED_RAW_ITEMS = 250;
 const FEED_FETCH_TIMEOUT_MS = 5_000;
 const GOOGLE_NEWS_HOST = 'news.google.com';
-const GOOGLE_NEWS_CONCURRENCY = 6;
-const GOOGLE_NEWS_BATCH_DELAY_MS = 100;
+const GOOGLE_NEWS_CONCURRENCY = 3;
+const GOOGLE_NEWS_BATCH_DELAY_MS = 200;
 const FEED_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   Accept: 'application/rss+xml, application/xml, text/xml; q=0.9, */*; q=0.8',

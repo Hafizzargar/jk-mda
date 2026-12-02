@@ -49,10 +49,111 @@ export function generateSecurePassword(length = 16): string {
   return result.join('');
 }
 
+const SMTP_CONNECT_TIMEOUT_MS = 5_000;
+const SMTP_SOCKET_TIMEOUT_MS = 10_000;
+const HTTP_MAIL_TIMEOUT_MS = 10_000;
+
+interface TransporterSendOptions {
+  from?: string;
+  to: string | string[];
+  subject: string;
+  text?: string;
+  html?: string;
+}
+
+interface TransporterAdapter {
+  sendMail: (options: TransporterSendOptions) => Promise<{ messageId?: string }>;
+}
+
+function resolveResendFromAddress(requestedFrom?: string): string {
+  const configured = process.env.RESEND_FROM?.trim();
+  if (configured) return configured;
+  const candidate = requestedFrom?.trim();
+  if (candidate && !/@(?:gmail\.com|googlemail\.com|yahoo\.com|outlook\.com|hotmail\.com|kjcpl\.local)\b/i.test(candidate)) {
+    return candidate;
+  }
+  return 'KJCPL Newsroom <onboarding@resend.dev>';
+}
+
+function normalizeRecipientList(to: string | string[]): string[] {
+  const raw = Array.isArray(to) ? to : [to];
+  return raw
+    .flatMap((entry) => entry.split(','))
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 /**
- * Creates a nodemailer SMTP transporter using environment variables.
+ * Creates an HTTPS API or Nodemailer SMTP transporter using environment variables.
+ * Render Free instances block outbound SMTP ports (25, 465, 587), so HTTPS providers
+ * (RESEND_API_KEY or MAIL_WEBHOOK_URL) are preferred when configured.
  */
-export function getMailTransporter() {
+export function getMailTransporter(): TransporterAdapter | null {
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  if (resendApiKey) {
+    return {
+      async sendMail(options: TransporterSendOptions) {
+        const recipients = normalizeRecipientList(options.to);
+        const response = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: resolveResendFromAddress(options.from),
+            to: recipients,
+            subject: options.subject,
+            text: options.text,
+            html: options.html,
+          }),
+          signal: AbortSignal.timeout(HTTP_MAIL_TIMEOUT_MS),
+        });
+        const data = (await response.json().catch(() => ({}))) as { id?: string; message?: string };
+        if (!response.ok) {
+          throw new Error(data.message || `Resend HTTP ${response.status}`);
+        }
+        return { messageId: data.id };
+      },
+    };
+  }
+
+  const webhookUrl = process.env.MAIL_WEBHOOK_URL?.trim();
+  if (webhookUrl) {
+    const webhookSecret = process.env.MAIL_WEBHOOK_SECRET?.trim();
+    return {
+      async sendMail(options: TransporterSendOptions) {
+        const recipients = normalizeRecipientList(options.to);
+        const response = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            ...(webhookSecret ? { secret: webhookSecret } : {}),
+            from: options.from,
+            to: recipients.join(', '),
+            subject: options.subject,
+            text: options.text,
+            html: options.html,
+          }),
+          signal: AbortSignal.timeout(HTTP_MAIL_TIMEOUT_MS),
+        });
+        const rawText = await response.text().catch(() => '');
+        let parsed: { ok?: boolean; success?: boolean; messageId?: string; error?: string } = {};
+        try {
+          parsed = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          parsed = {};
+        }
+        if (!response.ok || parsed.ok === false || parsed.success === false) {
+          throw new Error(parsed.error || `Mail webhook HTTP ${response.status}`);
+        }
+        return { messageId: parsed.messageId || 'mail-webhook' };
+      },
+    };
+  }
+
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.replace(/\s+/g, '').trim();
 
@@ -70,6 +171,9 @@ export function getMailTransporter() {
     host,
     port,
     secure,
+    connectionTimeout: SMTP_CONNECT_TIMEOUT_MS,
+    greetingTimeout: SMTP_CONNECT_TIMEOUT_MS,
+    socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
     auth: {
       user,
       pass,

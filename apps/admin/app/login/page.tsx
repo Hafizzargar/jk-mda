@@ -166,7 +166,7 @@ function LoginForm() {
         }
       }
 
-      // Dispatch 6-digit verification code to email via Nodemailer
+      // Dispatch 6-digit verification code to email
       try {
         await fetch('/api/auth/otp/send', {
           method: 'POST',
@@ -175,6 +175,7 @@ function LoginForm() {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({ email }),
+          signal: AbortSignal.timeout(15_000),
         });
       } catch (e) {
         console.warn('Failed to dispatch initial OTP email:', e);

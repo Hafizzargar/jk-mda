@@ -110,3 +110,83 @@ test('mailer: parseUserAgent provides safe fallbacks when UA is missing or empty
   assert.equal(hintParsed.browserName, 'Google Chrome Mobile');
 });
 
+test('mailer: uses Resend HTTPS API when RESEND_API_KEY is configured', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.RESEND_API_KEY;
+  const originalFrom = process.env.RESEND_FROM;
+  let capturedUrl = '';
+  let capturedInit: RequestInit | undefined;
+
+  process.env.RESEND_API_KEY = 're_test_123';
+  process.env.RESEND_FROM = 'KJCPL <noreply@kjcpl.site>';
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    capturedUrl = String(input);
+    capturedInit = init;
+    return new Response(JSON.stringify({ id: 'resend-msg-1' }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const transporter = getMailTransporter();
+    assert.ok(transporter, 'expected Resend adapter');
+    const info = await transporter.sendMail({
+      from: 'KJCPL <old@gmail.com>',
+      to: 'editor@kjcpl.site',
+      subject: 'OTP Code',
+      text: '123456',
+      html: '<p>123456</p>',
+    });
+    assert.equal(info.messageId, 'resend-msg-1');
+    assert.equal(capturedUrl, 'https://api.resend.com/emails');
+    const payload = JSON.parse(String(capturedInit?.body));
+    assert.equal(payload.from, 'KJCPL <noreply@kjcpl.site>');
+    assert.deepEqual(payload.to, ['editor@kjcpl.site']);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = originalKey;
+    if (originalFrom === undefined) delete process.env.RESEND_FROM;
+    else process.env.RESEND_FROM = originalFrom;
+  }
+});
+
+test('mailer: uses MAIL_WEBHOOK_URL HTTPS endpoint when configured', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.RESEND_API_KEY;
+  const originalUrl = process.env.MAIL_WEBHOOK_URL;
+  const originalSecret = process.env.MAIL_WEBHOOK_SECRET;
+  let capturedUrl = '';
+  let capturedBody = '';
+
+  delete process.env.RESEND_API_KEY;
+  process.env.MAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/test/exec';
+  process.env.MAIL_WEBHOOK_SECRET = 'hook-secret';
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    capturedUrl = String(input);
+    capturedBody = String(init?.body || '');
+    return new Response(JSON.stringify({ ok: true, messageId: 'gas-1' }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const transporter = getMailTransporter();
+    assert.ok(transporter, 'expected webhook adapter');
+    const info = await transporter.sendMail({
+      to: 'editor@kjcpl.site',
+      subject: 'OTP Code',
+      text: '654321',
+      html: '<p>654321</p>',
+    });
+    assert.equal(info.messageId, 'gas-1');
+    assert.equal(capturedUrl, 'https://script.google.com/macros/s/test/exec');
+    const payload = JSON.parse(capturedBody);
+    assert.equal(payload.secret, 'hook-secret');
+    assert.equal(payload.to, 'editor@kjcpl.site');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey !== undefined) process.env.RESEND_API_KEY = originalKey;
+    if (originalUrl === undefined) delete process.env.MAIL_WEBHOOK_URL;
+    else process.env.MAIL_WEBHOOK_URL = originalUrl;
+    if (originalSecret === undefined) delete process.env.MAIL_WEBHOOK_SECRET;
+    else process.env.MAIL_WEBHOOK_SECRET = originalSecret;
+  }
+});
+
