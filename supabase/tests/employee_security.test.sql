@@ -60,6 +60,7 @@ select 'owner', (public.create_article('Permission matrix test article', 'Test s
 select pg_temp.assume_employee('10000000-0000-0000-0000-000000000006');
 insert into security_test_articles (article_owner, id)
 select 'superadmin', (public.create_article('Superadmin publication test article', 'Second test summary', 'Second test body for publication authorization.', 'test-slug-' || floor(random() * 1000000)::text, null, 'Testing', null, null, null)).id;
+update public.articles set ai_assisted = true where id in (select id from security_test_articles);
 
 select pg_temp.assume_employee('10000000-0000-0000-0000-000000000003');
 select extensions.throws_ok(

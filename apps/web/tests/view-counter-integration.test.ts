@@ -68,6 +68,7 @@ describe('P0: View Counter Security & Rate Limiting Integration', { skip: !SERVI
     });
     assert.ok(a1, 'Failed to create published article draft: ' + createPubError?.message);
     testPublishedId = a1.id;
+    await serviceClient.from('articles').update({ ai_assisted: true }).eq('id', testPublishedId);
 
     // Transition state machine: draft -> review
     const { error: submitPubError } = await authorClient.rpc('submit_article_for_review', {
@@ -199,6 +200,7 @@ describe('P0: View Counter Security & Rate Limiting Integration', { skip: !SERVI
         });
         assert.ok(!createErr, 'Failed to create bulk article: ' + createErr?.message);
         bulkArticles.push(a);
+        await serviceClient.from('articles').update({ ai_assisted: true }).eq('id', a.id);
         
         const { error: submitErr } = await authorClient.rpc('submit_article_for_review', { p_article_id: a.id });
         assert.ok(!submitErr, 'Failed to submit bulk article: ' + submitErr?.message);

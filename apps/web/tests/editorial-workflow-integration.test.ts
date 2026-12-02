@@ -106,6 +106,8 @@ describe('P0: Editorial Verification Workflow Integration', { skip: !SERVICE_KEY
     assert.ok(!error, 'Author should be able to create a draft: ' + error?.message);
     assert.strictEqual(article.status, 'draft', 'New article must be a draft');
     testArticleId = article.id;
+    const { error: aiErr } = await serviceClient.from('articles').update({ ai_assisted: true }).eq('id', testArticleId);
+    assert.ok(!aiErr, 'Service role should mark test draft as AI-assisted: ' + aiErr?.message);
   });
 
   it('prevents author from publishing a draft directly', async () => {

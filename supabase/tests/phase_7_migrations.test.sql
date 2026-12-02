@@ -109,6 +109,9 @@ select 'published_parent', (public.create_article(
   null, null, null
 )).id;
 
+select pg_temp.assume_admin();
+update public.articles set ai_assisted = true where id = (select id from test_articles where name = 'published_parent');
+select pg_temp.assume_employee('10000000-0000-0000-0000-000000000203', 'aal1');
 select public.submit_article_for_review((select id from test_articles where name = 'published_parent'));
 
 select pg_temp.assume_employee('10000000-0000-0000-0000-000000000200', 'aal2');
@@ -142,6 +145,9 @@ select 'archived_parent', (public.create_article(
   null, null, null
 )).id;
 
+select pg_temp.assume_admin();
+update public.articles set ai_assisted = true where id = (select id from test_articles where name = 'archived_parent');
+select pg_temp.assume_employee('10000000-0000-0000-0000-000000000203', 'aal1');
 select public.submit_article_for_review((select id from test_articles where name = 'archived_parent'));
 
 select pg_temp.assume_employee('10000000-0000-0000-0000-000000000200', 'aal2');

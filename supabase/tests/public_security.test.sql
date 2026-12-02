@@ -56,14 +56,17 @@ create temporary table test_articles (name text, id uuid);
 insert into test_articles (name, id) select 'draft', (public.create_article('Draft', 'exc', 'body', 'draft-art', null, 'General', null, null, null)).id;
 -- Review
 insert into test_articles (name, id) select 'review', (public.create_article('Review', 'exc', 'body', 'review-art', null, 'General', null, null, null)).id;
+update public.articles set ai_assisted = true where id = (select id from test_articles where name = 'review');
 select public.submit_article_for_review((select id from test_articles where name = 'review'));
 -- Published
 insert into test_articles (name, id) select 'published', (public.create_article('Published', 'exc', 'body', 'pub-art', null, 'General', null, null, null)).id;
+update public.articles set ai_assisted = true where id = (select id from test_articles where name = 'published');
 select public.submit_article_for_review((select id from test_articles where name = 'published'));
 select pg_temp.assume_employee('10000000-0000-0000-0000-000000000001');
 select public.publish_article((select id from test_articles where name = 'published'));
 -- Archived
 insert into test_articles (name, id) select 'archived', (public.create_article('Archived', 'exc', 'body', 'arch-art', null, 'General', null, null, null)).id;
+update public.articles set ai_assisted = true where id = (select id from test_articles where name = 'archived');
 select public.submit_article_for_review((select id from test_articles where name = 'archived'));
 select public.publish_article((select id from test_articles where name = 'archived'));
 select public.archive_article((select id from test_articles where name = 'archived'));

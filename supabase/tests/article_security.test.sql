@@ -81,6 +81,7 @@ select extensions.throws_ok(
 -----------------------------------------------------------------------------
 select pg_temp.assume_employee('10000000-0000-0000-0000-000000000103');
 insert into test_vars (k, v) select 'a1_id', (public.create_article('Author1 Title', 'excerpt', 'content', 'author1-slug', null, 'General', null, null, null)).id;
+update public.articles set ai_assisted = true where id = (select v from test_vars where k = 'a1_id');
 select extensions.ok((select v from test_vars where k = 'a1_id') is not null, 'Author1 successfully created an article');
 
 -----------------------------------------------------------------------------
@@ -272,6 +273,7 @@ reset role;
 -----------------------------------------------------------------------------
 select pg_temp.assume_employee('10000000-0000-0000-0000-000000000100', 'aal2');
 insert into test_vars (k, v) select 'a_pub', (public.create_article('Pub', 'excerpt', 'content', 'pub-slug', null, 'General', null, null, null)).id;
+update public.articles set ai_assisted = true where id = (select v from test_vars where k = 'a_pub');
 select public.submit_article_for_review((select v from test_vars where k = 'a_pub'));
 select public.publish_article((select v from test_vars where k = 'a_pub'));
 
