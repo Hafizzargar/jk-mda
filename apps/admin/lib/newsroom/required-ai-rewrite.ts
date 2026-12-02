@@ -21,9 +21,12 @@ export interface RequiredAiRewriteResult {
 
 function plainText(text: string): string {
   return text
+    .replace(/<\/(?:p|h[1-6]|li|div|blockquote)>/gi, '\n\n')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -52,7 +55,11 @@ export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Prom
 
 Rewrite the headline, short excerpt, and full article body with fresh sentence structures. Return JSON only with these fields: "title", "excerpt", "content", "suggestedCategory", "suggestedDistrict", and optional "sourceInsufficient".
 
-The title must be a clear original news headline. The excerpt should be a concise lead. The content should be a readable, structured article in HTML. Category: ${category}. District: ${district}.
+Requirements:
+- "title": clear, original news headline (not copied verbatim from the source).
+- "excerpt": 1 to 2 concise sentences summarizing the main takeaway WITHOUT any uppercase dateline prefix (must read differently from the opening sentences of "content").
+- "content": a structured 3-paragraph HTML article using <p>...</p> tags, starting Paragraph 1 with an uppercase location dateline (e.g. "SRINAGAR — " or "NEW DELHI — "), organizing the verified who/what/where/when and official impact clearly across paragraphs without copying the excerpt verbatim or inventing unverified facts.
+- Category: ${category}. District: ${district}.
 
 SOURCE HEADLINE:
 ${title}

@@ -2889,21 +2889,22 @@ export default function AIDraftsApprovalPage() {
                   </span>
                 </div>
                 <select
-                  value={editedCategories[activeDraft.id] ?? activeDraft.category ?? 'International'}
+                  value={editedCategories[activeDraft.id] ?? activeDraft.category ?? 'Local News'}
                   onChange={(e) => {
                     setEditingDraftId(activeDraft.id);
                     setEditedCategories((p) => ({ ...p, [activeDraft.id]: e.target.value }));
                   }}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none cursor-pointer shadow-2xs"
                 >
-                  <option value="International">🌍 International (World, Foreign & Global News)</option>
-                  <option value="National">🇮🇳 National (India, Union Affairs & National News)</option>
-                  <option value="Local News">🏔️ Local News (Jammu & Kashmir Ground Bureau)</option>
-                  <option value="Politics">Politics (Governance & Assemblies)</option>
-                  <option value="Economy">Economy (Business, Markets & Trade)</option>
-                  <option value="Science & Technology">Science & Technology (Innovation & Digital)</option>
-                  <option value="Sports">Sports (Athletics & Regional)</option>
-                  <option value="Culture">Culture (Heritage & Arts)</option>
+                  <option value="International">🌍 International (World, Foreign &amp; Global News)</option>
+                  <option value="National">🇮🇳 National (India, Union Affairs &amp; National News)</option>
+                  <option value="Local News">🏔️ Local News (Jammu &amp; Kashmir Ground Bureau)</option>
+                  <option value="Problems">⚠️ Problems (Civic Grievances &amp; Public Issues)</option>
+                  <option value="Politics">Politics (Governance &amp; Assemblies)</option>
+                  <option value="Economy">Economy (Business, Markets &amp; Trade)</option>
+                  <option value="Science & Technology">Science &amp; Technology (Innovation &amp; Digital)</option>
+                  <option value="Sports">Sports (Athletics &amp; Regional)</option>
+                  <option value="Culture">Culture (Heritage &amp; Arts)</option>
                   <option value="Investigation">Investigation (Accountability Reporting)</option>
                 </select>
               </div>
@@ -2916,9 +2917,17 @@ export default function AIDraftsApprovalPage() {
                 <textarea
                   rows={2}
                   value={
-                    editingDraftId === activeDraft.id && editedSummaries[activeDraft.id] !== undefined
-                      ? editedSummaries[activeDraft.id].slice(0, 280)
-                      : (activeDraft.claims?.excerpt || activeDraft.summary?.slice(0, 250) || '')
+                    (() => {
+                      const rawLead =
+                        activeDraft.claims?.excerpt ||
+                        (editingDraftId === activeDraft.id && editedSummaries[activeDraft.id] !== undefined
+                          ? editedSummaries[activeDraft.id]
+                          : activeDraft.summary || '');
+                      return String(rawLead)
+                        .replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '')
+                        .trim()
+                        .slice(0, 260);
+                    })()
                   }
                   onChange={(e) => {
                     setEditingDraftId(activeDraft.id);

@@ -3,6 +3,7 @@ import { classifyNewsGeographicalScope } from '../taxonomy-options';
 import { runAutomaticAiChecks } from './ai-checks';
 import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from './email-notifier';
 import { rewriteNewsWithGemini } from './required-ai-rewrite';
+import { sanitizeDateline } from './source-sanitizer';
 import { validateSourceUrl } from './ssrf-guard';
 import { getConfiguredWireFeeds } from './wire-feeds';
 import {
@@ -281,14 +282,19 @@ export async function scanLiveWiresIntoRewriteNews(
       continue;
     }
 
-    const rewrittenSummary = plainText(rewritten.content);
+    const rawBodyText = plainText(rewritten.content);
     const geo = classifyNewsGeographicalScope(
       rewritten.title,
-      rewrittenSummary,
+      rawBodyText,
       item.feedName,
       rewritten.suggestedCategory || feed?.category || 'Local News',
       sourceUrl
     );
+    const rewrittenSummary = sanitizeDateline(rawBodyText, geo.dateline, geo.scope);
+    const leadExcerpt = plainText(rewritten.excerpt || '')
+      .replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '')
+      .trim()
+      .slice(0, 320);
 
     if (hasSimilarNewsHeadline(rewritten.title, [...knownTitles, ...stagedTitles])) {
       result.skippedDuplicate++;
@@ -317,6 +323,7 @@ export async function scanLiveWiresIntoRewriteNews(
       ai_rewrite_success: true,
       engine_used: 'gemini_required_rewrite',
       staged_from_news_latest: true,
+      excerpt: leadExcerpt,
       raw_source_title: item.title.slice(0, 300),
       raw_source_summary: sourceText.slice(0, 5000),
       ai_evaluation: aiEvaluation,
@@ -634,14 +641,19 @@ export async function processNewsLatestAutoApproval(
         preserveSourceLanguage: true,
         maxDurationMs: 35_000,
       });
-      const rewrittenSummary = plainText(rewritten.content);
+      const rawBodyText = plainText(rewritten.content);
       const geo = classifyNewsGeographicalScope(
         rewritten.title,
-        rewrittenSummary,
+        rawBodyText,
         item.feedName,
         rewritten.suggestedCategory || feed?.category || 'Local News',
         sourceUrl
       );
+      const rewrittenSummary = sanitizeDateline(rawBodyText, geo.dateline, geo.scope);
+      const leadExcerpt = plainText(rewritten.excerpt || '')
+        .replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '')
+        .trim()
+        .slice(0, 320);
 
       if (hasSimilarNewsHeadline(rewritten.title, [...knownTitles, ...queuedTitles])) {
         result.skippedSimilar++;
@@ -669,6 +681,7 @@ export async function processNewsLatestAutoApproval(
         gemini_rewritten: true,
         ai_rewrite_success: true,
         engine_used: 'gemini_required_rewrite',
+        excerpt: leadExcerpt,
         raw_source_title: item.title.slice(0, 300),
         raw_source_summary: sourceText.slice(0, 5000),
         ai_evaluation: aiEvaluation,

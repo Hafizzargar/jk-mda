@@ -981,7 +981,8 @@ export async function processDueAiDrafts(
         let summary = stripExternalSourcesFromText((d.summary || headline).trim());
         const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name, d.source_url);
 
-        if (headline.length < 20 || summary.split(/\s+/).filter(Boolean).length < 45) {
+        const summaryWords = summary.split(/\s+/).filter(Boolean).length;
+        if (headline.length < 20 || summary.length < 80 || summaryWords < 15) {
           errors.push(`Draft ${d.id} has insufficient AI-rewritten content.`);
           continue;
         }
