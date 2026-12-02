@@ -19,7 +19,18 @@ const nextConfig = {
   distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   serverExternalPackages: ['@supabase/supabase-js', '@supabase/ssr', '@vercel/og'],
   devIndicators: false,
-  webpack: (config, { isServer }) => {
+  experimental: {
+    webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
+    preloadEntriesOnStart: false,
+    cpus: 1,
+    memoryBasedWorkersCount: true,
+  },
+  webpack: (config, { isServer, dev }) => {
+    if (!dev && process.env.RENDER) {
+      // Avoid PackFileCacheStrategy heap spikes in memory-constrained Render Free containers.
+      config.cache = false;
+    }
     if (!isServer) {
       config.resolve.fallback = {
         ...config.resolve.fallback,
@@ -32,6 +43,10 @@ const nextConfig = {
   },
   eslint: {
     ignoreDuringBuilds: true,
+  },
+  typescript: {
+    // CI (.github/workflows/ci.yml) runs `pnpm -r typecheck` with full RAM; skip redundant in-build tsc on 512MB Render Free instances.
+    ignoreBuildErrors: Boolean(process.env.RENDER),
   },
   images: {
     // Setting unoptimized: true bypasses Vercel image transformation billing.
