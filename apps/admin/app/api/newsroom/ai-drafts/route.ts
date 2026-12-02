@@ -1,6 +1,7 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { generateSlug } from '@/lib/newsroom/gemini-drafter';
 import { getCanonicalCategory, classifyNewsGeographicalScope } from '@/lib/taxonomy-options';
+import { getCorrespondentForArticle } from '@/lib/correspondents';
 import {
   runNewsIntelCycle,
   processDueAiDrafts,
@@ -1630,7 +1631,13 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               .maybeSingle();
 
             const fullContent = sanitizeDateline(summary.trim(), geoResult.dateline, geoResult.scope);
-            const cleanExcerpt = buildPlainTextExcerpt(fullContent, 320);
+            const cleanExcerpt = buildPlainTextExcerpt(
+              typeof existingClaimsObj.excerpt === 'string' && existingClaimsObj.excerpt.trim().length >= 20
+                ? existingClaimsObj.excerpt.trim()
+                : fullContent,
+              320
+            );
+            const finalDistrict = (geoResult.district || d.district) ? String(geoResult.district || d.district).toLowerCase() : null;
             const slug = `${generateSlug(title)}-${Date.now().toString(36).slice(-4)}-${publishedCount}`;
             const nowIso = new Date().toISOString();
 
@@ -1644,10 +1651,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
                 content: fullContent,
                 category: canonicalCat.name,
                 category_id: catRecord?.id || null,
-                district: (geoResult.district || d.district) ? String(geoResult.district || d.district).toLowerCase() : null,
+                district: finalDistrict,
                 status: 'draft',
                 author_id: profile.id,
-                author_display_name: reviewerName || 'KJCPL Ground Bureau',
+                author_display_name: getCorrespondentForArticle({
+                  district: finalDistrict,
+                  category: canonicalCat.name,
+                  title,
+                }),
                 source_name: null,
                 source_url: d.source_url || null,
                 ai_assisted: true,
@@ -1942,7 +1953,11 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               district: d.district ? String(d.district).toLowerCase() : null,
               status: 'draft',
               author_id: profile.id,
-              author_display_name: reviewerName || 'KJCPL Ground Bureau',
+              author_display_name: getCorrespondentForArticle({
+                district: d.district ? String(d.district).toLowerCase() : null,
+                category: canonicalCat.name,
+                title: finalTitle,
+              }),
               source_name: null,
               source_url: d.source_url || null,
               ai_assisted: true,
@@ -2546,7 +2561,11 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           district: districtVal ? String(districtVal).toLowerCase() : null,
           status: 'draft',
           author_id: profile.id,
-          author_display_name: reviewerName || 'KJCPL Ground Bureau',
+          author_display_name: getCorrespondentForArticle({
+            district: districtVal ? String(districtVal).toLowerCase() : null,
+            category: canonicalCat.name,
+            title: finalTitle,
+          }),
           source_name: null,
           source_url: draft.source_url || null,
           ai_assisted: true,
@@ -2887,7 +2906,11 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           district: districtVal ? String(districtVal).toLowerCase() : null,
           status: 'draft',
           author_id: profile.id,
-          author_display_name: reviewerName || 'KJCPL Ground Bureau',
+          author_display_name: getCorrespondentForArticle({
+            district: districtVal ? String(districtVal).toLowerCase() : null,
+            category: canonicalCat.name,
+            title: finalTitle,
+          }),
           source_name: null,
           source_url: draft.source_url || null,
           ai_assisted: true,

@@ -14,6 +14,7 @@ import {
 } from './source-sanitizer';
 import { runAutomaticAiChecks } from './ai-checks';
 import { classifyNewsGeographicalScope, getCanonicalCategory } from '../taxonomy-options';
+import { getCorrespondentForArticle } from '../correspondents';
 import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthesizer';
 import { generateSlug } from './gemini-drafter';
 import { selectThematicSocialImage } from '../social/thematic-images';
@@ -1039,7 +1040,11 @@ export async function processDueAiDrafts(
           .eq('slug', canonicalCat.slug)
           .maybeSingle();
 
-        const cleanExcerpt = buildPlainTextExcerpt(summary, 320);
+        const leadExcerptSource =
+          typeof claims.excerpt === 'string' && claims.excerpt.trim().length >= 20
+            ? claims.excerpt.trim()
+            : summary;
+        const cleanExcerpt = buildPlainTextExcerpt(leadExcerptSource, 320);
 
         // 3. Insert article as draft to satisfy Supabase articles_integrity_trigger
         const { data: liveArticle, error: liveArtErr } = await sb
@@ -1055,7 +1060,11 @@ export async function processDueAiDrafts(
             featured_image_url: null, // Text-only website articles: images are reserved for FB/IG social broadcasts
             status: 'draft',
             author_id: defaultAuthorId,
-            author_display_name: defaultAuthorName,
+            author_display_name: getCorrespondentForArticle({
+              district: finalDistrict,
+              category: canonicalCat.name,
+              title: headline,
+            }),
             ai_assisted: true,
             source_name: null,
             source_url: d.source_url || null,
