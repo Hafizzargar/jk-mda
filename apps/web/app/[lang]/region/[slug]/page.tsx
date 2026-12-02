@@ -32,10 +32,7 @@ export async function generateMetadata({ params, searchParams }: RegionPageProps
   const brandSettings = await getBrandSettings(supabase);
 
   if (!isValidRegion(regionSlug)) {
-    return {
-      title: `Region Not Found | ${brandSettings.name}`,
-      robots: { index: false, follow: false },
-    };
+    notFound();
   }
 
   const region = getRegion(regionSlug);

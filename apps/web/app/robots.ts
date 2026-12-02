@@ -40,6 +40,5 @@ export default function robots(): MetadataRoute.Robots {
       `${SITE_URL}/sitemap-news.xml`,
       `${SITE_URL}/feed.xml`,
     ],
-    host: SITE_URL,
   };
 }

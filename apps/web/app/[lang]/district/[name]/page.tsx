@@ -35,10 +35,7 @@ export async function generateMetadata({ params, searchParams }: DistrictPagePro
   const brandSettings = await getBrandSettings(supabase);
 
   if (!isValidDistrict(districtSlug)) {
-    return {
-      title: `District Not Found | ${brandSettings.name}`,
-      robots: { index: false, follow: false },
-    };
+    notFound();
   }
 
   const districtName = getDistrictDisplayName(districtSlug);

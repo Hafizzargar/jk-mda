@@ -50,9 +50,12 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
         description: dbCat.description || `${dbCat.name_en} news and dispatches across Jammu and Kashmir.`,
       };
     } else {
+      if (!categorySlug.includes('&') && categorySlug !== 'science-&-technology') {
+        notFound();
+      }
       return {
-        title: `Category Not Found | ${brandSettings.name}`,
-        robots: { index: false, follow: false },
+        title: `Science & Technology | ${brandSettings.name}`,
+        robots: { index: false, follow: true },
       };
     }
   }

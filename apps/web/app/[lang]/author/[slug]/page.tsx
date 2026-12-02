@@ -33,10 +33,7 @@ export async function generateMetadata({ params, searchParams }: AuthorPageProps
   const journalist = getJournalistBySlug(slug);
 
   if (!journalist) {
-    return {
-      title: 'Author Not Found | KJCPL',
-      robots: { index: false, follow: false },
-    };
+    notFound();
   }
 
   const page = parsePageParam(resolvedSearchParams.page);

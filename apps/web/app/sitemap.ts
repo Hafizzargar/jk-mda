@@ -8,6 +8,8 @@ import { ARTICLE_REDIRECTS } from '@/lib/article-redirects';
 // Limit per sitemap file to comply with search engine standards and memory bounds
 const SITEMAP_MAX_ARTICLES = 10000;
 
+export const revalidate = 300;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createServerAnonClient();
 
