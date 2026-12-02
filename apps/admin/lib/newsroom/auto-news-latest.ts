@@ -3,6 +3,7 @@ import { classifyNewsGeographicalScope } from '../taxonomy-options';
 import { runAutomaticAiChecks } from './ai-checks';
 import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from './email-notifier';
 import { rewriteNewsWithGemini } from './required-ai-rewrite';
+import { fetchSourceArticleContext } from './source-fetcher';
 import { sanitizeDateline } from './source-sanitizer';
 import { validateSourceUrl } from './ssrf-guard';
 import { getConfiguredWireFeeds } from './wire-feeds';
@@ -265,15 +266,18 @@ export async function scanLiveWiresIntoRewriteNews(
     }
 
     const feed = feedByName.get(item.feedName);
+    const enrichedSourceText = await fetchSourceArticleContext(sourceUrl, sourceText);
     let rewritten;
     try {
       rewritten = await rewriteNewsWithGemini({
         title: item.title,
         excerpt: sourceText,
-        content: sourceText,
+        content: enrichedSourceText,
         category: feed?.category || 'Local News',
         preserveSourceLanguage: true,
         maxDurationMs: 20_000,
+        minSentences: 7,
+        maxSentences: 15,
       });
     } catch (rewriteError) {
       result.failed++;
@@ -633,13 +637,16 @@ export async function processNewsLatestAutoApproval(
     result.attempted++;
     try {
       const feed = feedByName.get(item.feedName);
+      const enrichedSourceText = await fetchSourceArticleContext(sourceUrl, sourceText);
       const rewritten = await rewriteNewsWithGemini({
         title: item.title,
         excerpt: sourceText,
-        content: sourceText,
+        content: enrichedSourceText,
         category: feed?.category || 'Local News',
         preserveSourceLanguage: true,
         maxDurationMs: 35_000,
+        minSentences: 7,
+        maxSentences: 15,
       });
       const rawBodyText = plainText(rewritten.content);
       const geo = classifyNewsGeographicalScope(

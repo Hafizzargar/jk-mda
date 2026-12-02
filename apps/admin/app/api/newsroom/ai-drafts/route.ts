@@ -25,10 +25,10 @@ import {
   sanitizeDateline,
   buildPlainTextExcerpt,
   rewriteHeadlineOriginal,
-  synthesizeFullOriginalBody,
 } from '@/lib/newsroom/source-sanitizer';
 import { validateSourceUrl } from '@/lib/newsroom/ssrf-guard';
 import { rewriteNewsWithGemini } from '@/lib/newsroom/required-ai-rewrite';
+import { fetchSourceArticleContext } from '@/lib/newsroom/source-fetcher';
 import {
   findSimilarNewsHeadline,
   hasSimilarNewsHeadline,
@@ -36,6 +36,26 @@ import {
   processNewsLatestAutoApproval,
   scanLiveWiresIntoRewriteNews,
 } from '@/lib/newsroom/auto-news-latest';
+
+function countNarrativeSentences(text: string): number {
+  const plain = text
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plain) return 0;
+  return plain
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12).length;
+}
+
+function stripLeadingDateline(text: string): string {
+  return text
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function resolveAutoPublishDelayMinutes(settingsValue: unknown): number {
   const value = settingsValue && typeof settingsValue === 'object'
@@ -512,6 +532,9 @@ export async function POST(request: Request) {
         ai_converted: true,
         ai_rewrite_success: true,
         engine_used: 'gemini_required_rewrite',
+        ...(typeof body.excerpt === 'string' && body.excerpt.trim()
+          ? { excerpt: buildPlainTextExcerpt(stripLeadingDateline(stripExternalSourcesFromText(body.excerpt)), 320) }
+          : {}),
         raw_source_title: typeof body.rawTitle === 'string' ? body.rawTitle.slice(0, 300) : null,
         raw_source_summary: typeof body.rawSummary === 'string' ? body.rawSummary.slice(0, 5000) : null,
         ai_evaluation: aiEvaluation,
@@ -922,22 +945,37 @@ export async function POST(request: Request) {
 
           let finalTitle = cleanTitle;
           let finalBody = stripExternalSourcesFromText((d.summary || cleanTitle).trim());
+          let finalExcerpt = typeof existingClaims.excerpt === 'string'
+            ? stripLeadingDateline(stripExternalSourcesFromText(existingClaims.excerpt))
+            : '';
           let finalHi = d.summary_hi;
           let finalUr = d.summary_ur;
           let finalCategory = d.category || 'Local News';
           let finalDistrict = d.district || null;
 
-          if (existingClaims.ai_rewrite_success !== true || finalBody.split(/\s+/).filter(Boolean).length < 45) {
+          const bodyWordCount = finalBody.split(/\s+/).filter(Boolean).length;
+          const bodySentenceCount = countNarrativeSentences(finalBody);
+          const needsEnrichedRewrite =
+            existingClaims.ai_rewrite_success !== true ||
+            bodyWordCount < 100 ||
+            bodySentenceCount < 7 ||
+            !finalExcerpt;
+
+          if (needsEnrichedRewrite) {
+            const enrichedSource = await fetchSourceArticleContext(d.source_url, finalBody);
             const rewritten = await rewriteNewsWithGemini({
               title: finalTitle,
-              excerpt: finalBody,
-              content: finalBody,
+              excerpt: finalExcerpt || finalBody,
+              content: enrichedSource,
               category: finalCategory,
               district: finalDistrict,
               maxDurationMs: 25_000,
+              minSentences: 7,
+              maxSentences: 15,
             });
             finalTitle = sanitizeHeadline(rewritten.title);
             finalBody = stripExternalSourcesFromText(rewritten.content);
+            finalExcerpt = stripLeadingDateline(stripExternalSourcesFromText(rewritten.excerpt));
             finalCategory = rewritten.suggestedCategory || finalCategory;
             finalDistrict = rewritten.suggestedDistrict || finalDistrict;
           }
@@ -972,6 +1010,7 @@ export async function POST(request: Request) {
                 status: 'ready',
                 claims: {
                   ...existingClaims,
+                  ...(finalExcerpt ? { excerpt: finalExcerpt } : {}),
                   ai_rewrite_success: true,
                   ai_converted: true,
                   manual_review_required: true,
@@ -985,6 +1024,7 @@ export async function POST(request: Request) {
 
           const nextClaims = {
             ...existingClaims,
+            ...(finalExcerpt ? { excerpt: finalExcerpt } : {}),
             ai_converted: true,
             ai_rewrite_success: true,
             engine_used: 'gemini_required_rewrite',
@@ -1596,23 +1636,36 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           }
 
           let summary = stripExternalSourcesFromText((d.summary || '').trim());
+          let leadExcerpt = typeof existingClaimsObj.excerpt === 'string'
+            ? stripLeadingDateline(stripExternalSourcesFromText(existingClaimsObj.excerpt))
+            : '';
           const wordCount = summary.split(/\s+/).filter(Boolean).length;
+          const sentenceCount = countNarrativeSentences(summary);
           const hasGeminiRewrite =
             existingClaimsObj.ai_rewrite_success === true ||
             existingClaimsObj.ai_converted === true ||
             existingClaimsObj.gemini_rewritten === true;
-          const alreadyGeminiRewritten = hasGeminiRewrite && wordCount >= 20 && Boolean(title);
+          const alreadyGeminiRewritten =
+            hasGeminiRewrite &&
+            wordCount >= 100 &&
+            sentenceCount >= 7 &&
+            leadExcerpt.length >= 20 &&
+            Boolean(title);
 
           if (!alreadyGeminiRewritten) {
+            const enrichedSource = await fetchSourceArticleContext(d.source_url, summary || title);
             const rewritten = await rewriteNewsWithGemini({
               title,
-              excerpt: summary,
-              content: summary,
+              excerpt: leadExcerpt || summary,
+              content: enrichedSource,
               category: d.category,
               district: d.district,
+              minSentences: 7,
+              maxSentences: 15,
             });
             title = rewritten.title;
             summary = rewritten.content;
+            leadExcerpt = stripLeadingDateline(stripExternalSourcesFromText(rewritten.excerpt));
           }
           const geoResult = classifyNewsGeographicalScope(
             title,
@@ -1632,9 +1685,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
             const fullContent = sanitizeDateline(summary.trim(), geoResult.dateline, geoResult.scope);
             const cleanExcerpt = buildPlainTextExcerpt(
-              typeof existingClaimsObj.excerpt === 'string' && existingClaimsObj.excerpt.trim().length >= 20
-                ? existingClaimsObj.excerpt.trim()
-                : fullContent,
+              leadExcerpt.length >= 20 ? leadExcerpt : stripLeadingDateline(fullContent),
               320
             );
             const finalDistrict = (geoResult.district || d.district) ? String(geoResult.district || d.district).toLowerCase() : null;
@@ -1738,7 +1789,18 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
             await service
               .from('ai_drafts')
-              .update({ status: 'approved', reviewed_by: reviewerName || 'Autonomous Auto-Approve AI' })
+              .update({
+                status: 'approved',
+                source_title: title,
+                summary: fullContent,
+                claims: {
+                  ...existingClaimsObj,
+                  ai_converted: true,
+                  ai_rewrite_success: true,
+                  ...(cleanExcerpt ? { excerpt: cleanExcerpt } : {}),
+                },
+                reviewed_by: reviewerName || 'Autonomous Auto-Approve AI',
+              })
               .eq('id', d.id);
 
             batchAlertItems.push({
@@ -1765,6 +1827,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               ...(typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {}),
               ai_converted: true,
               ai_rewrite_success: true,
+              ...(leadExcerpt ? { excerpt: buildPlainTextExcerpt(leadExcerpt, 320) } : {}),
               auto_approved: true,
               scheduled_live_at: scheduledTime.toISOString(),
               delay_minutes: batchDelayMinutes,
@@ -1921,24 +1984,38 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             .maybeSingle();
 
           const wordCount = summary.split(/\s+/).filter(Boolean).length;
+          const sentenceCount = countNarrativeSentences(summary);
+          let leadExcerpt = typeof existingClaimsObj.excerpt === 'string'
+            ? stripLeadingDateline(stripExternalSourcesFromText(existingClaimsObj.excerpt))
+            : '';
           const alreadyGeminiRewritten =
-            existingClaimsObj.ai_rewrite_success === true && wordCount >= 45 && Boolean(title);
+            existingClaimsObj.ai_rewrite_success === true &&
+            wordCount >= 100 &&
+            sentenceCount >= 7 &&
+            leadExcerpt.length >= 20 &&
+            Boolean(title);
 
           let finalTitle = title;
           let fullContent = summary;
           if (!alreadyGeminiRewritten) {
+            const enrichedSource = await fetchSourceArticleContext(d.source_url, summary || title);
             const rewritten = await rewriteNewsWithGemini({
               title,
-              excerpt: summary,
-              content: summary,
+              excerpt: leadExcerpt || summary,
+              content: enrichedSource,
               category: canonicalCat.name,
               district: d.district,
+              minSentences: 7,
+              maxSentences: 15,
             });
             finalTitle = rewritten.title;
             fullContent = rewritten.content;
-            summary = rewritten.excerpt;
+            leadExcerpt = stripLeadingDateline(stripExternalSourcesFromText(rewritten.excerpt));
           }
-          const cleanExcerpt = buildPlainTextExcerpt(summary || fullContent, 320);
+          const cleanExcerpt = buildPlainTextExcerpt(
+            leadExcerpt || stripLeadingDateline(fullContent),
+            320
+          );
           const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}-${convertedCount}`;
 
           const { data: newArt, error: insErr } = await service
@@ -2062,12 +2139,15 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             continue;
           }
 
+          const enrichedSource = await fetchSourceArticleContext(d.source_url, d.summary || d.source_title || '');
           const rewritten = await rewriteNewsWithGemini({
             title: d.source_title || '',
             excerpt: d.summary || '',
-            content: d.summary || '',
+            content: enrichedSource,
             category: d.category,
             district: d.district,
+            minSentences: 7,
+            maxSentences: 15,
           });
           const geoResult = classifyNewsGeographicalScope(
             rewritten.title,
@@ -2092,6 +2172,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             ai_converted: true,
             ai_rewrite_success: true,
             engine_used: 'gemini_required_rewrite',
+            excerpt: buildPlainTextExcerpt(stripLeadingDateline(rewritten.excerpt), 320),
             raw_source_title: d.source_title,
             is_duplicate: isDuplicate,
             ai_evaluation: aiEvaluation,
@@ -2293,12 +2374,15 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
         let rewritten: Awaited<ReturnType<typeof rewriteNewsWithGemini>>;
         try {
+          const enrichedSource = await fetchSourceArticleContext(d.source_url, d.summary || d.source_title || '');
           rewritten = await rewriteNewsWithGemini({
             title: d.source_title || '',
             excerpt: d.summary || '',
-            content: d.summary || '',
+            content: enrichedSource,
             category: d.category,
             district: d.district,
+            minSentences: 7,
+            maxSentences: 15,
           });
         } catch (error) {
           console.error('[AiDrafts] Required rewrite failed in instant generation:', d.id, error);
@@ -2358,7 +2442,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           has_image: false,
           featured_image_url: null,
           ai_evaluation: aiEvaluation,
-          excerpt: originalSummary.slice(0, 200).trim(),
+          excerpt: buildPlainTextExcerpt(stripLeadingDateline(rewritten.excerpt), 320),
           converted_at: new Date().toISOString(),
         };
 
@@ -2513,29 +2597,22 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const districtVal = body.district || draft.district || null;
       let fullContent = (body.editedContent || body.content || finalSummary || '').trim();
 
-      // Guarantee multi-paragraph original content
-      if (fullContent.split(/\s+/).filter(Boolean).length < 45) {
-        const geoResult = classifyNewsGeographicalScope(finalTitle, fullContent, draft.source_name || '', canonicalCat.name);
-        fullContent = synthesizeFullOriginalBody({
-          headline: finalTitle,
-          rawSnippet: fullContent,
-          category: canonicalCat.name,
-          district: districtVal ? String(districtVal) : null,
-          dateline: geoResult.dateline,
-          scope: geoResult.scope,
-        });
-      }
+      const enrichedContent = countNarrativeSentences(fullContent) < 7
+        ? await fetchSourceArticleContext(draft.source_url, fullContent)
+        : fullContent;
 
       try {
         const rewritten = await rewriteNewsWithGemini({
           title: finalTitle,
           excerpt: finalSummary,
-          content: fullContent,
+          content: enrichedContent,
           category: canonicalCat.name,
           district: districtVal ? String(districtVal) : null,
+          minSentences: 7,
+          maxSentences: 15,
         });
         finalTitle = rewritten.title;
-        finalSummary = rewritten.excerpt;
+        finalSummary = stripLeadingDateline(rewritten.excerpt);
         fullContent = rewritten.content;
       } catch (error) {
         console.error('[AiDrafts] Required rewrite failed during draft conversion:', error);
@@ -2545,7 +2622,10 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         );
       }
 
-      const cleanDraftExcerpt = buildPlainTextExcerpt(finalSummary || fullContent, 320);
+      const cleanDraftExcerpt = buildPlainTextExcerpt(
+        finalSummary || stripLeadingDateline(fullContent),
+        320
+      );
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
 
       // 1. Insert article as draft ONLY (status: 'draft')
@@ -2759,12 +2839,15 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
     if (action === 'schedule_auto_approve') {
       let rewritten: Awaited<ReturnType<typeof rewriteNewsWithGemini>>;
       try {
+        const enrichedSource = await fetchSourceArticleContext(draft.source_url, draft.summary || draft.source_title || '');
         rewritten = await rewriteNewsWithGemini({
           title: draft.source_title || '',
           excerpt: draft.summary || '',
-          content: draft.summary || '',
+          content: enrichedSource,
           category: draft.category,
           district: draft.district,
+          minSentences: 7,
+          maxSentences: 15,
         });
       } catch (error) {
         console.error('[AiDrafts] Required rewrite failed before scheduling:', error);
@@ -2778,6 +2861,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const updatedClaims = {
         ...(typeof draft.claims === 'object' && !Array.isArray(draft.claims) ? draft.claims : {}),
         ai_rewrite_success: true,
+        excerpt: buildPlainTextExcerpt(stripLeadingDateline(rewritten.excerpt), 320),
         auto_approved: true,
         scheduled_live_at: scheduledTime.toISOString(),
         delay_minutes: 5,
@@ -2863,17 +2947,22 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
 
       const districtVal = body.district || draft.district || null;
       let fullContent = (body.editedContent || body.content || finalSummary || '').trim();
+      const enrichedContent = countNarrativeSentences(fullContent) < 7
+        ? await fetchSourceArticleContext(draft.source_url, fullContent)
+        : fullContent;
 
       try {
         const rewritten = await rewriteNewsWithGemini({
           title: finalTitle,
           excerpt: finalSummary,
-          content: fullContent,
+          content: enrichedContent,
           category: canonicalCat.name,
           district: districtVal ? String(districtVal) : null,
+          minSentences: 7,
+          maxSentences: 15,
         });
         finalTitle = rewritten.title;
-        finalSummary = rewritten.excerpt;
+        finalSummary = stripLeadingDateline(rewritten.excerpt);
         fullContent = rewritten.content;
       } catch (error) {
         console.error('[AiDrafts] Required rewrite failed during approval:', error);
@@ -2889,7 +2978,10 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         .eq('slug', canonicalCat.slug)
         .maybeSingle();
 
-      const safeExcerpt = buildPlainTextExcerpt(finalSummary || fullContent, 320);
+      const safeExcerpt = buildPlainTextExcerpt(
+        finalSummary || stripLeadingDateline(fullContent),
+        320
+      );
 
       const slug = `${generateSlug(finalTitle)}-${Date.now().toString(36).slice(-4)}`;
 

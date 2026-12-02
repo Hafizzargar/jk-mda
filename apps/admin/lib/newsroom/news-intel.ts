@@ -20,6 +20,20 @@ import { generateSlug } from './gemini-drafter';
 import { selectThematicSocialImage } from '../social/thematic-images';
 import { getFacebookSettings, postArticleToFacebook } from '../social/facebook';
 import { getConfiguredWireFeeds } from './wire-feeds';
+import { rewriteNewsWithGemini } from './required-ai-rewrite';
+import { fetchSourceArticleContext } from './source-fetcher';
+
+function countIntelSentences(text: string): number {
+  const plain = text
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plain) return 0;
+  return plain
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12).length;
+}
 
 export interface NewsIntelItem {
   id?: string;
@@ -976,10 +990,38 @@ export async function processDueAiDrafts(
         const rawCat = d.category || 'Local News';
         const canonicalCat = getCanonicalCategory(rawCat);
         const alreadyRewritten = claims.ai_rewrite_success === true;
-        const headline = alreadyRewritten
+        let headline = alreadyRewritten
           ? sanitizeHeadline((d.source_title || '').trim())
           : sanitizeHeadline(rewriteHeadlineOriginal((d.source_title || '').trim(), canonicalCat.name, d.district));
         let summary = stripExternalSourcesFromText((d.summary || headline).trim());
+        let distinctExcerpt =
+          typeof claims.excerpt === 'string' && claims.excerpt.trim().length >= 20
+            ? claims.excerpt.replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '').trim()
+            : '';
+
+        if (countIntelSentences(summary) < 7 || summary.split(/\s+/).filter(Boolean).length < 100 || !distinctExcerpt) {
+          try {
+            const enrichedSource = await fetchSourceArticleContext(d.source_url, summary || headline);
+            const rewritten = await rewriteNewsWithGemini({
+              title: headline || d.source_title || '',
+              excerpt: distinctExcerpt || summary,
+              content: enrichedSource,
+              category: canonicalCat.name,
+              district: d.district || null,
+              maxDurationMs: 20_000,
+              minSentences: 7,
+              maxSentences: 15,
+            });
+            headline = sanitizeHeadline(rewritten.title) || headline;
+            summary = stripExternalSourcesFromText(rewritten.content) || summary;
+            distinctExcerpt = rewritten.excerpt
+              .replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '')
+              .trim();
+          } catch (enrichErr) {
+            console.warn(`[processDueAiDrafts] Enrichment fallback for ${d.id}:`, enrichErr instanceof Error ? enrichErr.message : enrichErr);
+          }
+        }
+
         const geoResult = classifyNewsGeographicalScope(headline, summary, d.source_name || '', canonicalCat.name, d.source_url);
 
         const summaryWords = summary.split(/\s+/).filter(Boolean).length;
@@ -1041,9 +1083,9 @@ export async function processDueAiDrafts(
           .maybeSingle();
 
         const leadExcerptSource =
-          typeof claims.excerpt === 'string' && claims.excerpt.trim().length >= 20
-            ? claims.excerpt.trim()
-            : summary;
+          distinctExcerpt.length >= 20
+            ? distinctExcerpt
+            : summary.replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '').trim();
         const cleanExcerpt = buildPlainTextExcerpt(leadExcerptSource, 320);
 
         // 3. Insert article as draft to satisfy Supabase articles_integrity_trigger

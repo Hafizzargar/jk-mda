@@ -9,6 +9,8 @@ export interface RequiredAiRewriteInput {
   district?: string | null;
   preserveSourceLanguage?: boolean;
   maxDurationMs?: number;
+  minSentences?: number;
+  maxSentences?: number;
 }
 
 export interface RequiredAiRewriteResult {
@@ -37,6 +39,13 @@ function normalizeText(text: string): string {
     .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
+function countSentences(text: string): number {
+  return plainText(text)
+    .split(/(?<=[.!?।۔])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12).length;
+}
+
 export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Promise<RequiredAiRewriteResult> {
   const keys = getOrderedKeyCascade();
   if (keys.length === 0) {
@@ -51,14 +60,21 @@ export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Prom
   const languageInstruction = input.preserveSourceLanguage
     ? 'Write in the same language as the source report. Do not translate it into English; preserve the source language while using original wording.'
     : 'Rewrite this report in clear, original English.';
+  const targetMinSentences = Number.isFinite(input.minSentences) && Number(input.minSentences) > 0
+    ? Math.round(Number(input.minSentences))
+    : 7;
+  const targetMaxSentences = Number.isFinite(input.maxSentences) && Number(input.maxSentences) >= targetMinSentences
+    ? Math.round(Number(input.maxSentences))
+    : 15;
+
   const prompt = `You are a careful KJCPL newsroom editor. ${languageInstruction} Preserve only verifiable facts. Do not invent quotes, dates, numbers, official actions, or context. If the source does not contain enough information for a factual rewrite, return "sourceInsufficient": true and do not invent missing details.
 
 Rewrite the headline, short excerpt, and full article body with fresh sentence structures. Return JSON only with these fields: "title", "excerpt", "content", "suggestedCategory", "suggestedDistrict", and optional "sourceInsufficient".
 
 Requirements:
 - "title": clear, original news headline (not copied verbatim from the source).
-- "excerpt": 1 to 2 concise sentences summarizing the main takeaway WITHOUT any uppercase dateline prefix (must read differently from the opening sentences of "content").
-- "content": a structured 3-paragraph HTML article using <p>...</p> tags, starting Paragraph 1 with an uppercase location dateline (e.g. "SRINAGAR — " or "NEW DELHI — "), organizing the verified who/what/where/when and official impact clearly across paragraphs without copying the excerpt verbatim or inventing unverified facts.
+- "excerpt": strictly 1 to 2 concise sentences (20-45 words) summarizing the main takeaway WITHOUT any uppercase dateline prefix. It MUST read differently from the body paragraphs of "content".
+- "content": a thorough, multi-paragraph HTML article using 3 to 4 <p>...</p> paragraphs, containing between ${targetMinSentences} and ${targetMaxSentences} sentences total (minimum ${targetMinSentences} lines/sentences, maximum ${targetMaxSentences} lines/sentences — NEVER a 2-3 sentence blurb). Start Paragraph 1 with an uppercase location dateline (e.g. "SRINAGAR — " or "NEW DELHI — "), and organize the verified who/what/where/when, administrative/institutional context, and public implications across the paragraphs without copying "excerpt" verbatim or fabricating unverified numbers/quotes.
 - Category: ${category}. District: ${district}.
 
 SOURCE HEADLINE:
@@ -84,7 +100,7 @@ ${content}`;
         try {
           const retryInstruction = attempt === 0
             ? ''
-            : '\n\nYour previous response did not pass completeness/originality checks. Return a complete, genuinely rewritten title, excerpt, and HTML article using only source facts. Do not copy the source wording. The article must contain at least 120 characters. If this cannot be done without inventing facts, set "sourceInsufficient": true.';
+            : `\n\nYour previous response did not pass completeness/originality checks. Return a complete, genuinely rewritten title, a distinct 1-2 sentence excerpt (no dateline), and a 3-to-4 paragraph HTML article (${targetMinSentences} to ${targetMaxSentences} sentences, at least 120 characters) using only source facts. Do not copy the source wording or duplicate excerpt inside content. If this cannot be done without inventing facts, set "sourceInsufficient": true.`;
           const response = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
             {
@@ -139,15 +155,30 @@ ${content}`;
           }
 
           const rewrittenTitle = sanitizeHeadline(typeof parsed.title === 'string' ? parsed.title : '');
-          const rewrittenExcerpt = stripExternalSourcesFromText(typeof parsed.excerpt === 'string' ? parsed.excerpt : '');
+          const rewrittenExcerpt = stripExternalSourcesFromText(typeof parsed.excerpt === 'string' ? parsed.excerpt : '')
+            .replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '')
+            .trim();
           const rewrittenContent = stripExternalSourcesFromText(typeof parsed.content === 'string' ? parsed.content : '');
           const articleText = plainText(rewrittenContent);
           const qualityIssues: string[] = [];
           if (rewrittenTitle.length < 20) qualityIssues.push('title too short');
           if (rewrittenExcerpt.length < 40) qualityIssues.push('excerpt too short');
           if (articleText.length < 120) qualityIssues.push('article body too short');
+          if (Number.isFinite(input.minSentences) && countSentences(articleText) < Number(input.minSentences)) {
+            qualityIssues.push(`article body has fewer than ${Number(input.minSentences)} sentences`);
+          }
           if (normalizeText(rewrittenTitle) === normalizeText(title)) qualityIssues.push('title unchanged');
-          if (content && normalizeText(rewrittenContent) === normalizeText(content)) {
+          const normExcerpt = normalizeText(rewrittenExcerpt);
+          const normArticle = normalizeText(articleText);
+          if (
+            normExcerpt &&
+            normArticle &&
+            (normExcerpt === normArticle ||
+              (Number.isFinite(input.minSentences) && normArticle.startsWith(normExcerpt)))
+          ) {
+            qualityIssues.push('excerpt duplicates article body');
+          }
+          if (content && normArticle === normalizeText(content)) {
             qualityIssues.push('article body unchanged');
           }
           if (qualityIssues.length > 0) {

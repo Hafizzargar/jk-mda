@@ -49,8 +49,8 @@ export async function POST(request: Request) {
       ? 'GLOBAL DESK — '
       : 'NEW DELHI — ';
 
-    const prompt = `You are a senior investigative broadsheet journalist and chief writer for KJCPL (KJCPL News Network).
-Your mission is to take the headline, lead summary, and existing facts/notes below and write a COMPLETE, IN-DEPTH, AUTHORITATIVE 500 to 750-word news article with outstanding readability.
+    const prompt = `You are a senior broadsheet journalist and chief writer for KJCPL (KJCPL News Network).
+Your mission is to take the headline, lead summary, and existing facts/notes below and write a COMPLETE, IN-DEPTH, AUTHORITATIVE news article of strictly 7 to 15 crisp sentences (around 150 to 320 words) organized across 3 to 4 clean paragraphs with outstanding readability.
 
 HEADLINE: ${sanitizeHeadline(title) || 'Developing Story'}
 LEAD SUMMARY: ${stripExternalSourcesFromText(excerpt) || 'None provided'}
@@ -63,29 +63,19 @@ STRICT EDITORIAL & BRAND PROTECTION RULES:
 1. ZERO COMPETITOR NAMES OR BYLINES:
    - NEVER mention any external newspaper, wire service, or media portal (NEVER write "According to Greater Kashmir", "Daily Excelsior reported", "The Tribune stated", "PTI reported", "ANI", "BBC", etc.).
    - Attribute facts directly to primary administrative authorities, court documents, police releases, official statements, or "KJCPL Ground Bureau".
-2. BITE-SIZED PARAGRAPHS:
-   - Strictly 2 to 4 sentences per paragraph. Avoid long walls of text.
-3. ARTICLE STRUCTURE (Output clean HTML body paragraphs):
-   - LEAD PARAGRAPH: Begin immediately with an ALL-CAPS bold dateline (e.g. <strong>${defaultDateline}</strong>). Deliver the core development with vivid clarity and human significance.
-   - KEY HIGHLIGHTS BOX: Include a 3-bullet Key Highlights box near the top using:
-     <div class="my-4 rounded-xl border border-cyan-200 bg-cyan-50/70 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/40">
-       <p class="font-bold text-sm text-cyan-950 dark:text-cyan-200 mb-2">⚡ Key Story Highlights</p>
-       <ul class="space-y-1 text-sm text-cyan-900 dark:text-cyan-300">
-         <li><strong>Crucial Action:</strong> ...</li>
-         <li><strong>Factual Detail:</strong> ...</li>
-         <li><strong>Legal / Civic Impact:</strong> ...</li>
-       </ul>
-     </div>
-   - 3 to 4 IN-DEPTH NARRATIVE SECTIONS:
-     Use natural, story-specific <h2> subheadings (e.g. <h2>Factual Background & Case Proceedings</h2>, <h2>Judicial Observations & Legal Grounds</h2>, <h2>Ground Implications & Civic Context</h2>).
-   - CONCLUDING OUTLOOK:
-     Conclude with what happens next, ongoing inquiries, next hearing or implementation dates, or what citizens should anticipate.
-4. FORMATTING:
-   - Output pure HTML compatible with rich text editors (<p>, <h2>, <ul>, <li>, <blockquote>, <strong>, <em>).
+2. LENGTH & PARAGRAPH DISCIPLINE (MANDATORY):
+   - Total article length MUST be between 7 and 15 sentences (minimum 7 sentences, maximum 15 sentences). Never output a short 2–4 line summary or exceed 15 sentences.
+   - Structure into 3 to 4 focused HTML <p> paragraphs (2 to 4 sentences per paragraph):
+     * Paragraph 1 (Lead): Begin immediately with an ALL-CAPS bold dateline (e.g. <strong>${defaultDateline}</strong>) followed by the core development and immediate facts.
+     * Paragraph 2 (Key Details & Attribution): Verified administrative, legal, police, or official actions and stakeholders involved.
+     * Paragraph 3 (Context & Public Impact): Regional or public significance and factual background.
+     * Paragraph 4 (Outlook): Next steps, ongoing inquiry, or what citizens should anticipate.
+3. FORMATTING:
+   - Output pure HTML compatible with rich text editors (<p>, <strong>, <em>).
    - Do NOT wrap in markdown code blocks (\`\`\`html). Output the raw HTML directly.`;
 
     const failures: string[] = [];
-    const models = ['gemini-2.0-flash', 'gemini-1.5-flash-latest'];
+    const models = ['gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
     for (const model of models) {
       for (const apiKey of apiKeys) {
         try {

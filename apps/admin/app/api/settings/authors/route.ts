@@ -127,7 +127,7 @@ export async function POST(request: Request) {
     for (const art of articles) {
       // Reassign articles attributed to Hafeez Zargar or generic desks
       const currentAuthor = art.author_display_name || '';
-      const isTarget = currentAuthor === 'Hafeez Zargar' || currentAuthor === 'Hafiz Zargar' || currentAuthor.includes('Zargar') || currentAuthor === 'Unattributed' || currentAuthor.startsWith('KJIN');
+      const isTarget = currentAuthor === 'Hafeez Zargar' || currentAuthor === 'Hafiz Zargar' || currentAuthor.includes('Zargar') || currentAuthor === 'Unattributed' || currentAuthor === 'h264' || currentAuthor.startsWith('KJIN');
 
       if (!isTarget) continue;
 

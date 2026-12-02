@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rewriteNewsWithGemini } from '../lib/newsroom/required-ai-rewrite.ts';
+import { extractArticleParagraphsFromHtml } from '../lib/newsroom/source-fetcher.ts';
 
 const keyEnvironmentNames = [
   'GEMINI_API_KEY',
@@ -227,4 +228,79 @@ test('required rewrite recognizes unchanged article text even when Gemini adds H
       else process.env[name] = value;
     }
   }
+});
+
+test('required rewrite rejects short <7 sentence body and duplicate excerpt when minSentences is set', async () => {
+  const previousEnvironment = keyEnvironmentNames.map((name) => [name, process.env[name]] as const);
+  const previousFetch = globalThis.fetch;
+  for (const name of keyEnvironmentNames) delete process.env[name];
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+  let callCount = 0;
+  const eightSentenceBody = [
+    '<p><strong>JAMMU —</strong> District officials reviewed winter readiness across key highway corridors on Thursday morning. Maintenance crews deployed clearing equipment along vulnerable mountain stretches before snowfall intensifies.</p>',
+    '<p>Engineering teams inspected power substations and backup transformers serving rural hospitals. Authorities confirmed that fuel reserves for emergency generators have been stocked at primary health centres.</p>',
+    '<p>Transport regulators issued advisory timings for heavy commercial vehicles moving through high-altitude passes. Traffic police personnel have been stationed at major checkpoints to monitor road conditions.</p>',
+    '<p>Control room helplines will remain operational round the clock throughout the cold spell. Residents have been urged to check daily advisories before undertaking overnight inter-district travel.</p>',
+  ].join('\n');
+
+  globalThis.fetch = async () => {
+    callCount++;
+    const payload = callCount === 1
+      ? {
+          title: 'Authorities review winter preparations across Jammu highland routes',
+          excerpt: 'JAMMU — Authorities reviewed winter preparations across Jammu routes. Crews are deployed.',
+          content: '<p><strong>JAMMU —</strong> Authorities reviewed winter preparations across Jammu routes. Crews are deployed.</p>',
+        }
+      : {
+          title: 'Authorities bolster winter preparedness across key Jammu highway corridors',
+          excerpt: 'Engineering teams and traffic regulators have activated round-the-clock monitoring and emergency generator reserves ahead of winter snowfall.',
+          content: eightSentenceBody,
+        };
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  try {
+    const result = await rewriteNewsWithGemini({
+      title: 'Winter preparedness review held in Jammu divisions',
+      excerpt: 'Officials held a meeting on winter readiness.',
+      content: 'Officials held a winter readiness review meeting covering highway maintenance, power backup, hospital generators, and traffic advisories.',
+      minSentences: 7,
+      maxSentences: 15,
+    });
+    assert.equal(callCount, 2);
+    assert.ok(result.content.includes('Control room helplines'));
+    assert.ok(!result.excerpt.startsWith('JAMMU —'));
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [name, value] of previousEnvironment) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test('extractArticleParagraphsFromHtml extracts clean article paragraphs and drops boilerplate', () => {
+  const sampleHtml = `
+    <html>
+      <body>
+        <nav><p>Home Latest News Subscribe Today for unlimited access</p></nav>
+        <article>
+          <p>Sign up for our daily newsletter to get alerts in your inbox.</p>
+          <p>Authorities in Srinagar opened two new traffic regulation booths along the busy Boulevard corridor to ease morning congestion.</p>
+          <p>According to PTI reports, commuters experienced delays earlier in the week before signage was upgraded across three junctions.</p>
+        </article>
+        <script>console.log('tracking');</script>
+      </body>
+    </html>
+  `;
+  const extracted = extractArticleParagraphsFromHtml(sampleHtml);
+  assert.ok(extracted.includes('Boulevard corridor'));
+  assert.ok(!extracted.includes('Subscribe Today'));
+  assert.ok(!extracted.includes('PTI'));
 });
