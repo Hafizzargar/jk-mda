@@ -62,22 +62,22 @@ export async function fetchSourceArticleContext(
     return base;
   }
 
-  // Google News RSS wrapper links rarely serve readable HTML body directly.
-  if (new URL(check.normalizedUrl).hostname.toLowerCase() === 'news.google.com') {
-    return base;
-  }
-
   try {
+    const isGoogleWrapper = new URL(check.normalizedUrl).hostname.toLowerCase() === 'news.google.com';
     const response = await fetch(check.normalizedUrl, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; KJCPL-EditorialBot/1.0)',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
         Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
       },
-      redirect: 'error',
+      redirect: isGoogleWrapper ? 'follow' : 'error',
       signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) return base;
+    if (response.url) {
+      const finalCheck = validateSourceUrl(response.url);
+      if (!finalCheck.isValid) return base;
+    }
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('text/html') && !contentType.includes('application/xhtml')) {
       return base;

@@ -3,6 +3,34 @@ import { sanitizeHeadline, stripExternalSourcesFromText } from './source-sanitiz
 import { areStoriesDuplicate, type ExistingStoryRecord } from './duplicate-guard';
 import { recordAiHistoryEvent, type AiHistoryTrigger } from './ai-history-logger';
 
+const GENERIC_TOPIC_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'after', 'amid', 'near', 'under',
+  'says', 'said', 'asks', 'urges', 'calls', 'reports', 'new', 'latest', 'news', 'today', '2025', '2026',
+  'india', 'indian', 'jammu', 'kashmir', 'ladakh', 'kargil', 'leh', 'doda', 'kishtwar', 'ramban',
+  'bhaderwah', 'reasi', 'udhampur', 'srinagar', 'delhi', 'chenab', 'valley', 'district', 'state',
+  'govt', 'government', 'minister', 'chief', 'president', 'prime', 'police', 'army', 'defence', 'officials',
+]);
+
+export function hasSpecificTopicOverlap(candidateTitle: string, matchedTitle: string): boolean {
+  const tokenize = (s: string) =>
+    new Set(
+      s
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .split(/\s+/)
+        .map((w) => w.trim())
+        .filter((w) => w.length >= 4 && !GENERIC_TOPIC_STOPWORDS.has(w))
+    );
+  const a = tokenize(candidateTitle);
+  const b = tokenize(matchedTitle);
+  if (a.size === 0 || b.size === 0) return false;
+  let shared = 0;
+  for (const token of a) {
+    if (b.has(token)) shared++;
+  }
+  return shared >= 2;
+}
+
 export class DuplicateTopicError extends Error {
   matchedHeadline: string;
   constructor(matchedHeadline: string) {
@@ -112,7 +140,7 @@ export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Prom
     recentTitlesList.length > 0
       ? `\n\nALREADY PUBLISHED / QUEUED STORIES (DO NOT DUPLICATE):\n${recentTitlesList
           .map((t, i) => `${i + 1}. ${t}`)
-          .join('\n')}\nCRITICAL ANTI-DUPLICATE RULE: If this source report covers the SAME news event, match, official statement, incident, organizational profile, or announcement already represented by ANY headline above (even if reworded or reported from a different angle or source), DO NOT rewrite it — immediately return JSON: {"duplicateTopic": true, "duplicateOf": "<exact matched headline>"}.`
+          .join('\n')}\nCRITICAL ANTI-DUPLICATE RULE: ONLY mark as duplicate if this source report covers the EXACT SAME specific incident, accident, arrest, court order, match, or official announcement already listed above. NEVER mark two different stories as duplicates just because they share a region, ministry, or leader name (e.g. two separate Ladakh stories or two separate Defence stories are NOT duplicates). If it truly IS the exact same news event, return JSON: {"duplicateTopic": true, "duplicateOf": "<exact matched headline>"}.`
       : '';
 
   const prompt = `You are a careful KJCPL newsroom editor. ${languageInstruction} Preserve only verifiable facts. Do not invent quotes, dates, numbers, official actions, or context. If the source does not contain enough information for a factual rewrite, return "sourceInsufficient": true and do not invent missing details.
@@ -204,24 +232,33 @@ ${content}`;
           }
 
           if (parsed.duplicateTopic === true) {
-            markKeySuccess(apiKey);
             const matched =
               typeof parsed.duplicateOf === 'string' && parsed.duplicateOf.trim()
                 ? parsed.duplicateOf.trim()
                 : title;
-            await recordAiHistoryEvent({
-              eventType: 'gemini_duplicate_blocked',
-              triggerSource: input.historyContext?.triggerSource || 'manual_rewrite',
-              outcome: 'skipped_duplicate',
-              summary: `Gemini AI blocked duplicate topic: "${title.slice(0, 120)}" (matches "${matched.slice(0, 100)}")`,
-              headline: title,
-              sourceName: input.historyContext?.sourceName,
-              sourceUrl: input.historyContext?.sourceUrl,
-              model,
-              durationMs: Date.now() - startedAt,
-              rawDetails: { matchedHeadline: matched },
-            });
-            throw new DuplicateTopicError(matched);
+            const guardAgrees = duplicateGuardRecords.length > 0
+              ? areStoriesDuplicate({ title, body: excerpt }, duplicateGuardRecords).duplicate
+              : false;
+            if (guardAgrees || hasSpecificTopicOverlap(title, matched)) {
+              markKeySuccess(apiKey);
+              await recordAiHistoryEvent({
+                eventType: 'gemini_duplicate_blocked',
+                triggerSource: input.historyContext?.triggerSource || 'manual_rewrite',
+                outcome: 'skipped_duplicate',
+                summary: `Gemini AI blocked duplicate topic: "${title.slice(0, 120)}" (matches "${matched.slice(0, 100)}")`,
+                headline: title,
+                sourceName: input.historyContext?.sourceName,
+                sourceUrl: input.historyContext?.sourceUrl,
+                model,
+                durationMs: Date.now() - startedAt,
+                rawDetails: { matchedHeadline: matched },
+              });
+              throw new DuplicateTopicError(matched);
+            }
+            // Gemini falsely flagged two unrelated stories (e.g., sharing only "Ladakh" or "Defence"); retry cleanly
+            failures.push(`${model}: ignored false-positive duplicateTopic match against "${matched.slice(0, 80)}"`);
+            if (attempt === 0) continue;
+            break;
           }
 
           if (parsed.sourceInsufficient === true) {

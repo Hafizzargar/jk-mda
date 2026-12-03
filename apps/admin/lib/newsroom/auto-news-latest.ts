@@ -34,7 +34,7 @@ import {
 } from './raw-feed-cache';
 
 const ATTEMPT_SETTINGS_KEY = 'news_latest_auto_rewrite_attempts';
-const RETRY_FAILED_REWRITE_AFTER_MS = 15 * 60 * 1000;
+const RETRY_FAILED_REWRITE_AFTER_MS = 2 * 60 * 60 * 1000;
 const MAX_STORED_ATTEMPTS = 200;
 const NON_ENGLISH_TITLE_STOPWORDS = new Set([
   'اور', 'میں', 'کے', 'کی', 'کا', 'کو', 'سے', 'پر', 'ہے', 'ہیں', 'نے', 'ایک', 'یہ', 'وہ',
@@ -622,6 +622,11 @@ export async function processNewsLatestAutoApproval(
       const tierA = feedA?.priorityTier ?? 3;
       const tierB = feedB?.priorityTier ?? 3;
       if (tierA !== tierB) return tierA - tierB;
+      // Within the same priority tier, prefer direct publisher RSS links over Google News wrapper URLs
+      // so Gemini receives rich full-text article paragraphs instead of 1-line RSS headlines.
+      const isGoogleA = a.link.includes('news.google.com') ? 1 : 0;
+      const isGoogleB = b.link.includes('news.google.com') ? 1 : 0;
+      if (isGoogleA !== isGoogleB) return isGoogleA - isGoogleB;
       const impA = evaluateNewsImportance(a.title, a.contentSnippet, feedA?.category).score;
       const impB = evaluateNewsImportance(b.title, b.contentSnippet, feedB?.category).score;
       if (impB !== impA) return impB - impA;
@@ -630,10 +635,13 @@ export async function processNewsLatestAutoApproval(
   let attempts = readAttempts(attemptsRow?.value)
     .filter((attempt) => Date.now() - Date.parse(attempt.attemptedAt) < 24 * 60 * 60 * 1000);
   const maxStories = Math.max(1, Math.min(3, Math.floor(requestedLimit) || 1));
+  const maxAttempts = Math.min(8, maxStories * 5);
+  const runStartedAtMs = Date.now();
   const queuedTitles: string[] = [];
 
   for (const item of items) {
-    if (result.attempted >= maxStories) break;
+    if (result.queued >= maxStories || result.attempted >= maxAttempts) break;
+    if (Date.now() - runStartedAtMs > 40_000) break;
 
     if (!isNewsWithinFreshnessWindow(item.pubDate, freshnessHours)) {
       result.skippedStale++;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rewriteNewsWithGemini } from '../lib/newsroom/required-ai-rewrite.ts';
+import { hasSpecificTopicOverlap, rewriteNewsWithGemini } from '../lib/newsroom/required-ai-rewrite.ts';
 import { extractArticleParagraphsFromHtml } from '../lib/newsroom/source-fetcher.ts';
 
 const keyEnvironmentNames = [
@@ -303,4 +303,21 @@ test('extractArticleParagraphsFromHtml extracts clean article paragraphs and dro
   assert.ok(extracted.includes('Boulevard corridor'));
   assert.ok(!extracted.includes('Subscribe Today'));
   assert.ok(!extracted.includes('PTI'));
+});
+
+test('hasSpecificTopicOverlap rejects unrelated Ladakh stories and detects genuine BEML duplicates', () => {
+  assert.equal(
+    hasSpecificTopicOverlap(
+      'In Ladakh Hill Council fray, women hail quota, pitch for roads, jobs, Sixth Schedule',
+      'Ladakh: Thoise Airport nears operational readiness, commercial flight services likely to begin soon'
+    ),
+    false
+  );
+  assert.equal(
+    hasSpecificTopicOverlap(
+      'Ministry of Defence issues Rs 767 crore order for self-propelled mine buriers from BEML',
+      'BEML Wins Rs 767 Crore Army Contract, Putting Defence PSU Shares In Focus'
+    ),
+    true
+  );
 });
