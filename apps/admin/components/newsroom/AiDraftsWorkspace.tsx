@@ -3586,7 +3586,7 @@ export function AiDraftsWorkspace({
                   Delete {selectedDraftIds.length} Selected Stor{selectedDraftIds.length === 1 ? 'y' : 'ies'}?
                 </h3>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  This will permanently remove {selectedDraftIds.length} unpublished entry{selectedDraftIds.length === 1 ? '' : ' entries'} from the AI queue.
+                  This will permanently remove {selectedDraftIds.length} unpublished {selectedDraftIds.length === 1 ? 'entry' : 'entries'} from the AI queue.
                 </p>
               </div>
               <button

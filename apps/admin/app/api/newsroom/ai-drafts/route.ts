@@ -2539,6 +2539,81 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       });
     }
 
+    // Action: Bulk Reject
+    if (action === 'bulk_reject') {
+      const draftIds = Array.isArray(body.draftIds) ? body.draftIds.filter((id: unknown): id is string => typeof id === 'string') : [];
+      if (draftIds.length === 0) {
+        return Response.json({ error: 'No draft IDs provided.' }, { status: 400 });
+      }
+
+      const { error: rejectErr } = await service
+        .from('ai_drafts')
+        .update({
+          status: 'rejected',
+          reviewed_by: reviewerName,
+        })
+        .in('id', draftIds);
+
+      if (rejectErr) {
+        return Response.json({ error: rejectErr.message }, { status: 500 });
+      }
+
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_draft.bulk_rejected',
+        target_type: 'ai_drafts',
+        result: 'success',
+        reason: body.reason || 'Bulk rejected by newsroom editor',
+        details: { count: draftIds.length, draft_ids: draftIds },
+        ...auth.auditContext,
+      });
+
+      return Response.json({ success: true, message: `Successfully rejected ${draftIds.length} draft(s).` });
+    }
+
+    // Action: Bulk Delete (Only for pending, ready, or rejected AI drafts; never approved/live articles)
+    if (action === 'bulk_delete_drafts') {
+      const draftIds = Array.isArray(body.draftIds) ? body.draftIds.filter((id: unknown): id is string => typeof id === 'string') : [];
+      if (draftIds.length === 0) {
+        return Response.json({ error: 'No draft IDs provided.' }, { status: 400 });
+      }
+
+      // Safety check: only delete drafts that are not approved
+      const { data: targets } = await service
+        .from('ai_drafts')
+        .select('id, status')
+        .in('id', draftIds);
+
+      const safeIds = (targets || [])
+        .filter((t) => t.status !== 'approved')
+        .map((t) => t.id);
+
+      if (safeIds.length === 0) {
+        return Response.json({ error: 'Approved articles cannot be deleted via AI draft clean-up.' }, { status: 400 });
+      }
+
+      const { error: delErr } = await service
+        .from('ai_drafts')
+        .delete()
+        .in('id', safeIds);
+
+      if (delErr) {
+        return Response.json({ error: delErr.message }, { status: 500 });
+      }
+
+      await service.from('audit_logs').insert({
+        actor_profile_id: profile.id,
+        action: 'ai_draft.bulk_deleted',
+        target_type: 'ai_drafts',
+        result: 'success',
+        reason: body.reason || 'Bulk draft clean-up by newsroom editor',
+        details: { deleted_count: safeIds.length, draft_ids: safeIds },
+        ...auth.auditContext,
+      });
+
+      return Response.json({ success: true, message: `Successfully deleted ${safeIds.length} AI draft(s).` });
+    }
+
     const { draftId } = body;
     if (!draftId || typeof draftId !== 'string') {
       return Response.json({ error: 'Valid draftId is required.' }, { status: 400 });
@@ -2758,81 +2833,6 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       });
 
       return Response.json({ success: true, message: 'Draft rejected.' });
-    }
-
-    // Action: Bulk Reject
-    if (action === 'bulk_reject') {
-      const draftIds = Array.isArray(body.draftIds) ? body.draftIds.filter((id: unknown): id is string => typeof id === 'string') : [];
-      if (draftIds.length === 0) {
-        return Response.json({ error: 'No draft IDs provided.' }, { status: 400 });
-      }
-
-      const { error: rejectErr } = await service
-        .from('ai_drafts')
-        .update({
-          status: 'rejected',
-          reviewed_by: reviewerName,
-        })
-        .in('id', draftIds);
-
-      if (rejectErr) {
-        return Response.json({ error: rejectErr.message }, { status: 500 });
-      }
-
-      await service.from('audit_logs').insert({
-        actor_profile_id: profile.id,
-        action: 'ai_draft.bulk_rejected',
-        target_type: 'ai_drafts',
-        result: 'success',
-        reason: body.reason || 'Bulk rejected by newsroom editor',
-        details: { count: draftIds.length, draft_ids: draftIds },
-        ...auth.auditContext,
-      });
-
-      return Response.json({ success: true, message: `Successfully rejected ${draftIds.length} draft(s).` });
-    }
-
-    // Action: Bulk Delete (Only for pending or rejected AI drafts; never approved/live articles)
-    if (action === 'bulk_delete_drafts') {
-      const draftIds = Array.isArray(body.draftIds) ? body.draftIds.filter((id: unknown): id is string => typeof id === 'string') : [];
-      if (draftIds.length === 0) {
-        return Response.json({ error: 'No draft IDs provided.' }, { status: 400 });
-      }
-
-      // Safety check: only delete drafts that are not approved
-      const { data: targets } = await service
-        .from('ai_drafts')
-        .select('id, status')
-        .in('id', draftIds);
-
-      const safeIds = (targets || [])
-        .filter((t) => t.status !== 'approved')
-        .map((t) => t.id);
-
-      if (safeIds.length === 0) {
-        return Response.json({ error: 'Approved articles cannot be deleted via AI draft clean-up.' }, { status: 400 });
-      }
-
-      const { error: delErr } = await service
-        .from('ai_drafts')
-        .delete()
-        .in('id', safeIds);
-
-      if (delErr) {
-        return Response.json({ error: delErr.message }, { status: 500 });
-      }
-
-      await service.from('audit_logs').insert({
-        actor_profile_id: profile.id,
-        action: 'ai_draft.bulk_deleted',
-        target_type: 'ai_drafts',
-        result: 'success',
-        reason: body.reason || 'Bulk draft clean-up by newsroom editor',
-        details: { deleted_count: safeIds.length, draft_ids: safeIds },
-        ...auth.auditContext,
-      });
-
-      return Response.json({ success: true, message: `Successfully deleted ${safeIds.length} AI draft(s).` });
     }
 
     // Action: Schedule single draft with 5-minute delayed auto-publish & email alert

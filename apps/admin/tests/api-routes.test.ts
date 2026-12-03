@@ -31,6 +31,7 @@ const telemetryRoute = await import('../app/api/settings/telemetry/route.ts');
 const profileRoute = await import('../app/api/profile/route.ts');
 const uploadRoute = await import('../app/api/upload/route.ts');
 const bulkDeleteRoute = await import('../app/api/articles/bulk-delete/route.ts');
+const aiDraftsRoute = await import('../app/api/newsroom/ai-drafts/route.ts');
 
 const VALID_UUID = TARGET_ID;
 
@@ -2052,6 +2053,35 @@ test('bulk-delete: requires OTP even for non-live articles when requireOtp is tr
   const allowedBody = (await allowedRes.json()) as { success: boolean; deletedCount: number };
   assert.equal(allowedBody.success, true);
   assert.equal(allowedBody.deletedCount, 2);
+});
+
+test('ai-drafts: bulk_delete_drafts and bulk_reject work without a single draftId', async () => {
+  configure({ role: 'admin', grants: ['article.review'] });
+  const draft1 = '33333333-3333-4333-8333-333333333333';
+  const draft2 = '44444444-4444-4444-8444-444444444444';
+  harness.fixtures.ai_drafts = [
+    { id: draft1, status: 'rejected', source_title: 'Rejected 1' },
+    { id: draft2, status: 'pending', source_title: 'Pending 2' },
+  ];
+
+  const rejectRes = await aiDraftsRoute.POST(
+    jsonRequest('http://localhost/api/newsroom/ai-drafts', {
+      token: MFA_VALID_TOKEN,
+      body: { action: 'bulk_reject', draftIds: [draft2] },
+    })
+  );
+  assert.equal(rejectRes.status, 200);
+
+  const delRes = await aiDraftsRoute.POST(
+    jsonRequest('http://localhost/api/newsroom/ai-drafts', {
+      token: MFA_VALID_TOKEN,
+      body: { action: 'bulk_delete_drafts', draftIds: [draft1, draft2] },
+    })
+  );
+  assert.equal(delRes.status, 200);
+  const delBody = (await delRes.json()) as { success: boolean; message: string };
+  assert.equal(delBody.success, true);
+  assert.ok(delBody.message.includes('2 AI draft'));
 });
 
 
