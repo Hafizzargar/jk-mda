@@ -6,6 +6,7 @@ import {
 } from '@/lib/newsroom/ai-synthesizer';
 import { isGeminiInCooldown } from '@/lib/newsroom/gemini-circuit-breaker';
 import { areStoriesDuplicate, loadExistingNewsFingerprintSet } from '@/lib/newsroom/duplicate-guard';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -93,6 +94,20 @@ export async function POST(request: Request) {
       fingerprints.urls
     );
     if (dupCheck.duplicate) {
+      await recordAiHistoryEvent({
+        service,
+        actorProfileId: user.id,
+        actorLabel: user.email || 'Newsroom Staff',
+        eventType: 'wire_duplicate_blocked',
+        triggerSource: 'wire_synthesizer',
+        outcome: 'skipped_duplicate',
+        summary: `Wire Synthesizer blocked duplicate: "${finalTitle.slice(0, 120)}"`,
+        headline: finalTitle,
+        originalHeadline: headline,
+        sourceName: source_name,
+        sourceUrl: source_url || null,
+        rawDetails: { duplicate: dupCheck },
+      });
       return Response.json(
         {
           error: `Duplicate blocked: this story matches an already covered story ("${String(dupCheck.matchedTitle || '').slice(0, 160)}").`,
@@ -139,8 +154,42 @@ export async function POST(request: Request) {
 
     if (insertError) {
       console.error('[WireSynthesizer] Database insert error:', insertError);
+      await recordAiHistoryEvent({
+        service,
+        actorProfileId: user.id,
+        actorLabel: user.email || 'Newsroom Staff',
+        eventType: 'wire_synthesize_failed',
+        triggerSource: 'wire_synthesizer',
+        outcome: 'failed',
+        summary: `Wire Synthesizer insert failed for "${finalTitle.slice(0, 120)}"`,
+        headline: finalTitle,
+        sourceName: source_name,
+        sourceUrl: source_url || null,
+        error: insertError.message,
+      });
       return Response.json({ error: `Database insert failed: ${insertError.message}` }, { status: 500 });
     }
+
+    await recordAiHistoryEvent({
+      service,
+      actorProfileId: user.id,
+      actorLabel: user.email || 'Newsroom Staff',
+      eventType: status === 'published' ? 'wire_synthesized_published' : 'wire_synthesized_review',
+      triggerSource: 'wire_synthesizer',
+      outcome: status === 'published' ? 'published' : 'queued',
+      summary: `Wire Synthesizer ${status === 'published' ? 'published live' : 'queued for review'}: "${article.title.slice(0, 130)}"`,
+      headline: article.title,
+      originalHeadline: headline,
+      excerpt: finalExcerpt,
+      bodyPreview: finalContent.slice(0, 1800),
+      highlights: [finalExcerpt, `Slug: ${article.slug}`].filter(Boolean),
+      category: article.category,
+      district: draft.district || null,
+      sourceName: source_name,
+      sourceUrl: source_url || null,
+      articleId: article.id,
+      model: process.env.GEMINI_MODEL || 'gemini-flash-lite-latest',
+    });
 
     return Response.json({
       success: true,

@@ -1,6 +1,7 @@
 import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from './gemini-keys';
 import { sanitizeHeadline, stripExternalSourcesFromText } from './source-sanitizer';
 import { areStoriesDuplicate, type ExistingStoryRecord } from './duplicate-guard';
+import { recordAiHistoryEvent, type AiHistoryTrigger } from './ai-history-logger';
 
 export class DuplicateTopicError extends Error {
   matchedHeadline: string;
@@ -22,6 +23,12 @@ export interface RequiredAiRewriteInput {
   minSentences?: number;
   maxSentences?: number;
   existingRecentTitles?: string[];
+  historyContext?: {
+    triggerSource?: AiHistoryTrigger;
+    sourceName?: string | null;
+    sourceUrl?: string | null;
+    skipSuccessLog?: boolean;
+  };
 }
 
 export interface RequiredAiRewriteResult {
@@ -30,6 +37,8 @@ export interface RequiredAiRewriteResult {
   content: string;
   suggestedCategory: string;
   suggestedDistrict: string | null;
+  modelUsed?: string;
+  durationMs?: number;
 }
 
 function plainText(text: string): string {
@@ -58,8 +67,20 @@ function countSentences(text: string): number {
 }
 
 export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Promise<RequiredAiRewriteResult> {
+  const startedAt = Date.now();
   const keys = getOrderedKeyCascade();
   if (keys.length === 0) {
+    await recordAiHistoryEvent({
+      eventType: 'gemini_rewrite_failed',
+      triggerSource: input.historyContext?.triggerSource || 'manual_rewrite',
+      outcome: 'failed',
+      summary: `Gemini key missing while rewriting "${input.title.slice(0, 120)}"`,
+      headline: input.title,
+      sourceName: input.historyContext?.sourceName,
+      sourceUrl: input.historyContext?.sourceUrl,
+      error: 'Gemini API key is not configured.',
+      durationMs: Date.now() - startedAt,
+    });
     throw new Error('Gemini API key is not configured.');
   }
 
@@ -182,11 +203,23 @@ ${content}`;
 
           if (parsed.duplicateTopic === true) {
             markKeySuccess(apiKey);
-            throw new DuplicateTopicError(
+            const matched =
               typeof parsed.duplicateOf === 'string' && parsed.duplicateOf.trim()
                 ? parsed.duplicateOf.trim()
-                : title
-            );
+                : title;
+            await recordAiHistoryEvent({
+              eventType: 'gemini_duplicate_blocked',
+              triggerSource: input.historyContext?.triggerSource || 'manual_rewrite',
+              outcome: 'skipped_duplicate',
+              summary: `Gemini AI blocked duplicate topic: "${title.slice(0, 120)}" (matches "${matched.slice(0, 100)}")`,
+              headline: title,
+              sourceName: input.historyContext?.sourceName,
+              sourceUrl: input.historyContext?.sourceUrl,
+              model,
+              durationMs: Date.now() - startedAt,
+              rawDetails: { matchedHeadline: matched },
+            });
+            throw new DuplicateTopicError(matched);
           }
 
           if (parsed.sourceInsufficient === true) {
@@ -234,11 +267,45 @@ ${content}`;
             );
             if (dupCheck.duplicate) {
               markKeySuccess(apiKey);
-              throw new DuplicateTopicError(dupCheck.matchedTitle || rewrittenTitle);
+              const matched = dupCheck.matchedTitle || rewrittenTitle;
+              await recordAiHistoryEvent({
+                eventType: 'gemini_duplicate_blocked',
+                triggerSource: input.historyContext?.triggerSource || 'manual_rewrite',
+                outcome: 'skipped_duplicate',
+                summary: `Post-rewrite duplicate guard blocked "${rewrittenTitle.slice(0, 120)}"`,
+                headline: rewrittenTitle,
+                originalHeadline: title,
+                sourceName: input.historyContext?.sourceName,
+                sourceUrl: input.historyContext?.sourceUrl,
+                model,
+                durationMs: Date.now() - startedAt,
+                rawDetails: { matchedHeadline: matched, reason: dupCheck.reason },
+              });
+              throw new DuplicateTopicError(matched);
             }
           }
 
           markKeySuccess(apiKey);
+          const durationMs = Date.now() - startedAt;
+          if (!input.historyContext?.skipSuccessLog) {
+            await recordAiHistoryEvent({
+              eventType: 'gemini_rewrite_success',
+              triggerSource: input.historyContext?.triggerSource || 'manual_rewrite',
+              outcome: 'rewritten',
+              summary: `Gemini (${model}) rewrote "${rewrittenTitle.slice(0, 140)}"`,
+              headline: rewrittenTitle.slice(0, 250),
+              originalHeadline: title,
+              excerpt: rewrittenExcerpt.slice(0, 1000),
+              bodyPreview: articleText.slice(0, 1800),
+              highlights: [rewrittenExcerpt.slice(0, 400)].filter(Boolean),
+              category: typeof parsed.suggestedCategory === 'string' ? parsed.suggestedCategory.trim().slice(0, 100) : category,
+              district: typeof parsed.suggestedDistrict === 'string' ? parsed.suggestedDistrict.trim().toLowerCase().slice(0, 100) : input.district || null,
+              sourceName: input.historyContext?.sourceName,
+              sourceUrl: input.historyContext?.sourceUrl,
+              model,
+              durationMs,
+            });
+          }
           return {
             title: rewrittenTitle.slice(0, 250),
             excerpt: rewrittenExcerpt.slice(0, 1000),
@@ -249,6 +316,8 @@ ${content}`;
             suggestedDistrict: typeof parsed.suggestedDistrict === 'string'
               ? parsed.suggestedDistrict.trim().toLowerCase().slice(0, 100)
               : input.district || null,
+            modelUsed: model,
+            durationMs,
           };
         } catch (error) {
           if (error instanceof DuplicateTopicError) {
@@ -261,5 +330,18 @@ ${content}`;
     }
   }
 
-  throw new Error(`Gemini rewrite failed on all configured keys/models (${failures.join('; ')}).`);
+  const finalError = `Gemini rewrite failed on all configured keys/models (${failures.join('; ')}).`;
+  await recordAiHistoryEvent({
+    eventType: 'gemini_rewrite_failed',
+    triggerSource: input.historyContext?.triggerSource || 'manual_rewrite',
+    outcome: 'failed',
+    summary: `Gemini rewrite failed for "${title.slice(0, 120)}"`,
+    headline: title,
+    sourceName: input.historyContext?.sourceName,
+    sourceUrl: input.historyContext?.sourceUrl,
+    error: finalError,
+    failures,
+    durationMs: Date.now() - startedAt,
+  });
+  throw new Error(finalError);
 }

@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { refreshRawNewsFeedCache } from '@/lib/newsroom/raw-feed-cache';
 import { processNewsLatestAutoApproval } from '@/lib/newsroom/auto-news-latest';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -63,6 +64,39 @@ async function runFeedRadarJob(
       throw new Error(`Could not save News Latest refresh schedule: ${updateError.message}`);
     }
 
+    const fetchedItems = refreshResult?.items.length || 0;
+    const feedErrors = refreshResult?.errors || [];
+    const highlights = [
+      shouldRefresh ? `Refreshed ${fetchedItems} RSS feed items` : 'Skipped RSS network refresh (interval not elapsed)',
+      `Auto-approve attempted ${autoApproval.attempted}, queued ${autoApproval.queued}, skipped duplicate/similar ${autoApproval.skippedSimilar}, failed ${autoApproval.failed}`,
+      ...(autoApproval.messages || []).slice(0, 4),
+    ];
+    await recordAiHistoryEvent({
+      service,
+      eventType: 'cron_radar_completed',
+      triggerSource: 'cron_radar',
+      outcome: autoApproval.failed > 0 && autoApproval.queued === 0 ? 'failed' : 'cron_run',
+      summary: `Backend Radar Cron: ${shouldRefresh ? `${fetchedItems} feed items` : 'cache reused'} · ${autoApproval.queued} auto-approved, ${autoApproval.skippedSimilar} skipped, ${autoApproval.failed} failed`,
+      highlights,
+      failures: [...feedErrors, ...(autoApproval.failed > 0 ? autoApproval.messages : [])],
+      durationMs: Date.now() - nowMs,
+      counts: {
+        fetchedItems,
+        attempted: autoApproval.attempted,
+        queued: autoApproval.queued,
+        skippedSimilar: autoApproval.skippedSimilar,
+        skippedStale: autoApproval.skippedStale,
+        failed: autoApproval.failed,
+        emailFailures: autoApproval.emailFailures,
+      },
+      rawDetails: {
+        shouldRefresh,
+        radarEnabled,
+        autoApprovalMessages: autoApproval.messages,
+        feedErrors,
+      },
+    });
+
     return {
       success: true,
       worker: 'News Latest RSS Feed Radar',
@@ -71,8 +105,8 @@ async function runFeedRadarJob(
       feedRefresh: shouldRefresh
         ? {
             fetchedAt: refreshResult?.fetchedAt,
-            itemCount: refreshResult?.items.length || 0,
-            errors: refreshResult?.errors || [],
+            itemCount: fetchedItems,
+            errors: feedErrors,
           }
         : {
             skipped: true,
@@ -82,6 +116,16 @@ async function runFeedRadarJob(
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'News Latest RSS refresh failed.';
+    await recordAiHistoryEvent({
+      service,
+      eventType: 'cron_radar_failed',
+      triggerSource: 'cron_radar',
+      outcome: 'failed',
+      summary: `Backend Radar Cron failed: ${message}`,
+      error: message,
+      durationMs: Date.now() - nowMs,
+      rawDetails: { shouldRefresh },
+    });
     try {
       const { data: latestRow } = await service
         .from('site_settings')

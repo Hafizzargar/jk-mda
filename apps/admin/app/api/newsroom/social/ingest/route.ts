@@ -6,6 +6,7 @@ import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { sendNewsApprovalAlert } from '@/lib/newsroom/email-notifier';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
 import { areStoriesDuplicate, loadExistingNewsFingerprintSet } from '@/lib/newsroom/duplicate-guard';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 export async function POST(request: Request) {
   try {
@@ -341,6 +342,32 @@ Output strictly valid JSON with keys:
     } catch (saveErr) {
       console.warn('[Social Ingestion] Could not auto-insert draft into ai_drafts:', saveErr);
     }
+
+    await recordAiHistoryEvent({
+      service: auth.service,
+      actorProfileId: auth.user.id,
+      actorLabel: auth.user.email || 'Newsroom Staff',
+      eventType: 'social_ingested',
+      triggerSource: 'social_ingest',
+      outcome: 'queued',
+      summary: `Social AI (${detectedPlatform.toUpperCase()}) drafted: "${finalHeadline.slice(0, 130)}"`,
+      headline: finalHeadline,
+      excerpt: finalSummary,
+      bodyPreview: (parsed.articleBodyMarkdown || '').trim().slice(0, 1800),
+      highlights: Array.isArray(claimsList) ? claimsList.slice(0, 5) : [finalSummary],
+      category: canonical.name,
+      district: parsed.district || null,
+      sourceName: source_name || `${detectedPlatform.toUpperCase()} Monitor`,
+      sourceUrl: url || null,
+      draftId: insertedDraftId,
+      model: 'gemini-2.5-flash',
+      rawDetails: {
+        platform: detectedPlatform,
+        scope: parsed.scope,
+        isPriorityEligible: isEligible,
+        rejectionReason: parsed.rejection_reason || null,
+      },
+    });
 
     return Response.json({
       success: true,

@@ -21,6 +21,7 @@ import { selectThematicSocialImage } from '../social/thematic-images';
 import { getFacebookSettings, postArticleToFacebook } from '../social/facebook';
 import { getConfiguredWireFeeds } from './wire-feeds';
 import { DuplicateTopicError, rewriteNewsWithGemini } from './required-ai-rewrite';
+import { recordAiHistoryEvent } from './ai-history-logger';
 import {
   areStoriesDuplicate,
   canonicalizeSourceUrl,
@@ -961,6 +962,18 @@ Text: ${snippet || title}`;
     }).catch((err) => console.warn('[NewsIntel] Batch digest email error:', err));
   }
 
+  await recordAiHistoryEvent({
+    service: sb,
+    eventType: 'news_intel_cycle_completed',
+    triggerSource: 'cron_radar',
+    outcome: errors.length > 0 && made === 0 ? 'failed' : 'cron_run',
+    summary: `News Intel Cycle completed: ${made} drafts created (${autoApprovedCycleBatch.length} auto-approved), ${skipped} skipped, ${errors.length} errors`,
+    highlights: autoApprovedCycleBatch.map((a) => `Auto-approved: ${a.headline}`),
+    failures: errors,
+    error: errors[0] || null,
+    counts: { made, skipped, autoApproved: autoApprovedCycleBatch.length, errorCount: errors.length },
+  });
+
   return { made, skipped, errors };
 }
 
@@ -1117,6 +1130,18 @@ export async function processDueAiDrafts(
             .from('ai_drafts')
             .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
             .eq('id', d.id);
+          await recordAiHistoryEvent({
+            service: sb,
+            eventType: 'auto_publish_duplicate_blocked',
+            triggerSource: 'cron_auto_publish',
+            outcome: 'skipped_duplicate',
+            summary: `Pre-publish duplicate guard blocked "${headline.slice(0, 120)}" (${publishDupCheck.reason})`,
+            headline,
+            sourceName: d.source_name || null,
+            sourceUrl: d.source_url || null,
+            draftId: d.id,
+            rawDetails: { reason: publishDupCheck.reason, matchedTitle: publishDupCheck.matchedTitle },
+          });
           console.log(`[processDueAiDrafts] Blocked duplicate story "${headline.slice(0, 60)}..." (${publishDupCheck.reason}: matches "${publishDupCheck.matchedTitle}").`);
           continue;
         }
@@ -1207,6 +1232,18 @@ export async function processDueAiDrafts(
         if (liveArtErr) {
           console.error(`[processDueAiDrafts] Failed to create draft article for ${d.id}:`, liveArtErr.message);
           errors.push(liveArtErr.message);
+          await recordAiHistoryEvent({
+            service: sb,
+            eventType: 'auto_publish_insert_failed',
+            triggerSource: 'cron_auto_publish',
+            outcome: 'failed',
+            summary: `Auto-publish failed creating article for "${headline.slice(0, 120)}"`,
+            headline,
+            sourceName: d.source_name || null,
+            sourceUrl: d.source_url || null,
+            draftId: d.id,
+            error: liveArtErr.message,
+          });
           continue;
         }
 
@@ -1321,11 +1358,44 @@ export async function processDueAiDrafts(
             .eq('id', d.id);
 
           published++;
+          await recordAiHistoryEvent({
+            service: sb,
+            eventType: 'auto_publish_live',
+            triggerSource: 'cron_auto_publish',
+            outcome: 'published',
+            summary: `Published live on countdown completion: "${headline.slice(0, 140)}"`,
+            headline: headline.slice(0, 250),
+            excerpt: cleanExcerpt,
+            bodyPreview: summary.slice(0, 1800),
+            highlights: [
+              cleanExcerpt,
+              `Slug: ${cleanSlug}`,
+              `Published automatically when countdown elapsed`,
+            ].filter(Boolean),
+            category: canonicalCat.name,
+            district: finalDistrict,
+            sourceName: d.source_name || null,
+            sourceUrl: d.source_url || null,
+            articleId: liveArticle.id,
+            draftId: d.id,
+            rawDetails: { slug: cleanSlug, publishedAt: nowIso },
+          });
           console.log(`⚡ [processDueAiDrafts] Timer elapsed -> Published live to website: "${headline.slice(0, 60)}" (Article ID: ${liveArticle.id})`);
         }
       } catch (err: any) {
         console.error(`[processDueAiDrafts] Error publishing draft ${d.id}:`, err);
         errors.push(err?.message || String(err));
+        await recordAiHistoryEvent({
+          service: sb,
+          eventType: 'auto_publish_failed',
+          triggerSource: 'cron_auto_publish',
+          outcome: 'failed',
+          summary: `Auto-publish threw error for draft ${d.id}`,
+          draftId: d.id,
+          sourceName: d.source_name || null,
+          sourceUrl: d.source_url || null,
+          error: err?.message || String(err),
+        });
       }
     }
   } catch (err: any) {

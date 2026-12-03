@@ -6,6 +6,7 @@ import {
   getCountForPersonToday,
   normalizeDailyLimit,
 } from '@/lib/newsroom/editorial-importance';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 interface PublicFigureItem {
   id: string;
@@ -193,6 +194,20 @@ Return your synthesis strictly as valid JSON inside \`\`\`json ... \`\`\` with s
     }
 
     if (!generatedStory) {
+      await recordAiHistoryEvent({
+        service,
+        actorProfileId: user.id,
+        actorLabel: user.email || 'Newsroom Staff',
+        eventType: 'famous_person_failed',
+        triggerSource: 'famous_person',
+        outcome: 'failed',
+        summary: `Famous Person AI failed for ${figure.name}: ${lastError || 'Unknown error'}`,
+        headline: figure.name,
+        category: figure.category,
+        district: figure.district,
+        sourceName: `${figure.name} Public Briefing`,
+        error: lastError || 'Failed to generate story with Gemini.',
+      });
       return Response.json(
         { error: lastError || 'Failed to generate story with Gemini. Please try again.' },
         { status: 502 }
@@ -261,6 +276,29 @@ Return your synthesis strictly as valid JSON inside \`\`\`json ... \`\`\` with s
         liveUrl = `https://www.kjcpl.site/en/${catSlug}/${inserted.slug}`;
       }
     }
+
+    await recordAiHistoryEvent({
+      service,
+      actorProfileId: user.id,
+      actorLabel: user.email || 'Newsroom Staff',
+      eventType: isLive ? 'famous_person_published' : 'famous_person_drafted',
+      triggerSource: 'famous_person',
+      outcome: isLive ? 'published' : 'queued',
+      summary: `Famous Person AI (${figure.name}) ${isLive ? 'published live' : 'queued for review'}: "${inserted.title.slice(0, 120)}"`,
+      headline: inserted.title,
+      excerpt: String(articlePayload.excerpt || '').slice(0, 1000),
+      bodyPreview: String(articlePayload.content || '').slice(0, 1800),
+      highlights: [
+        String(articlePayload.excerpt || '').slice(0, 350),
+        ...(Array.isArray(generatedStory.claimsToVerify) ? generatedStory.claimsToVerify.slice(0, 4).map(String) : []),
+      ].filter(Boolean),
+      category: inserted.category,
+      district: inserted.district,
+      sourceName: articlePayload.source_name,
+      sourceUrl: articlePayload.source_url,
+      articleId: inserted.id,
+      rawDetails: { figureName: figure.name, figureId: figure.id, isLive, liveUrl },
+    });
 
     return Response.json({
       success: true,

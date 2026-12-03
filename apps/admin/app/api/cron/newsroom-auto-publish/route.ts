@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { processPendingAutoPublishes } from '@/lib/newsroom/autonomous-discovery';
 import { processDueAiDrafts } from '@/lib/newsroom/news-intel';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,12 +33,39 @@ async function runAutoPublishWorker(request: Request) {
     return Response.json({ error: 'Supabase credentials not configured in environment.' }, { status: 500 });
   }
 
+  const startedAt = Date.now();
   try {
     const service = createClient(url, key, { auth: { persistSession: false } });
     const [scheduled, dueDrafts] = await Promise.all([
       processPendingAutoPublishes(service),
       processDueAiDrafts(service),
     ]);
+
+    const scheduledPublished = scheduled?.processed || 0;
+    const dueDraftsPublished = dueDrafts?.published || 0;
+    const totalPublished = scheduledPublished + dueDraftsPublished;
+    const allErrors = dueDrafts?.errors || [];
+    await recordAiHistoryEvent({
+      service,
+      eventType: 'cron_auto_publish_completed',
+      triggerSource: 'cron_auto_publish',
+      outcome: allErrors.length > 0 && totalPublished === 0 ? 'failed' : 'cron_run',
+      summary: `Backend Auto-Publish Cron: published ${totalPublished} story/stories (scheduled: ${scheduledPublished}, timer due: ${dueDraftsPublished})${allErrors.length > 0 ? ` · ${allErrors.length} errors` : ''}`,
+      highlights: [
+        `Scheduled queue published: ${scheduledPublished}`,
+        `Auto-approving countdown elapsed published: ${dueDraftsPublished}`,
+      ],
+      failures: allErrors,
+      error: allErrors[0] || null,
+      durationMs: Date.now() - startedAt,
+      counts: {
+        scheduledPublished,
+        dueDraftsPublished,
+        totalPublished,
+        errorCount: allErrors.length,
+      },
+      rawDetails: { scheduled, dueDrafts },
+    });
 
     return Response.json({
       success: true,
@@ -47,8 +75,17 @@ async function runAutoPublishWorker(request: Request) {
     });
   } catch (error) {
     console.error('[NewsroomAutoPublishCron] Worker failed:', error);
+    const message = error instanceof Error ? error.message : 'Auto-publish worker failed.';
+    await recordAiHistoryEvent({
+      eventType: 'cron_auto_publish_failed',
+      triggerSource: 'cron_auto_publish',
+      outcome: 'failed',
+      summary: `Backend Auto-Publish Cron crashed: ${message}`,
+      error: message,
+      durationMs: Date.now() - startedAt,
+    });
     return Response.json(
-      { error: error instanceof Error ? error.message : 'Auto-publish worker failed.' },
+      { error: message },
       { status: 500 }
     );
   }

@@ -3,6 +3,7 @@ import { classifyNewsGeographicalScope } from '../taxonomy-options';
 import { runAutomaticAiChecks } from './ai-checks';
 import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from './email-notifier';
 import { DuplicateTopicError, rewriteNewsWithGemini } from './required-ai-rewrite';
+import { recordAiHistoryEvent } from './ai-history-logger';
 import {
   areStoriesDuplicate,
   canonicalizeSourceUrl,
@@ -287,6 +288,12 @@ export async function scanLiveWiresIntoRewriteNews(
         minSentences: 7,
         maxSentences: 15,
         existingRecentTitles: [...fingerprints.recentTitles, ...stagedTitles],
+        historyContext: {
+          triggerSource: 'live_wire_scan',
+          sourceName: item.feedName,
+          sourceUrl,
+          skipSuccessLog: true,
+        },
       });
     } catch (rewriteError) {
       if (rewriteError instanceof DuplicateTopicError) {
@@ -396,6 +403,37 @@ export async function scanLiveWiresIntoRewriteNews(
     result.queuedToRewrite++;
     recordStoryForFeedToday(feed || { name: item.feedName, url: sourceUrl }, todayUsage, item.title);
     if (canonUrl) knownSourceUrls.add(canonUrl);
+    await recordAiHistoryEvent({
+      service,
+      eventType: scheduledLiveAt ? 'live_wire_auto_approved' : 'live_wire_queued',
+      triggerSource: 'live_wire_scan',
+      outcome: scheduledLiveAt ? 'auto_approved' : 'queued',
+      summary: scheduledLiveAt
+        ? `Live Wire -> Auto-approving (in ${delayMinutes}m): "${rewritten.title.slice(0, 130)}"`
+        : `Live Wire -> Queued in Rewrite News: "${rewritten.title.slice(0, 130)}"`,
+      headline: rewritten.title,
+      originalHeadline: item.title,
+      excerpt: leadExcerpt,
+      bodyPreview: rewrittenSummary.slice(0, 1800),
+      highlights: [
+        leadExcerpt || rewrittenSummary.slice(0, 300),
+        scheduledLiveAt
+          ? `Scheduled auto-publish at ${scheduledLiveAt.toISOString()} (${delayMinutes}m delay)`
+          : 'Held in Rewrite News (Gemini Done) for review',
+      ].filter(Boolean),
+      category: geo.category,
+      district: geo.district,
+      sourceName: item.feedName,
+      sourceUrl,
+      model: rewritten.modelUsed || null,
+      durationMs: rewritten.durationMs || null,
+      draftId: savedDraft.id,
+      rawDetails: {
+        scope: geo.scope,
+        scheduledLiveAt: scheduledLiveAt ? scheduledLiveAt.toISOString() : null,
+        aiEvaluationPassed: aiEvaluation.passed,
+      },
+    });
     knownRecords.push({
       id: savedDraft.id,
       source: 'staged',
@@ -673,6 +711,12 @@ export async function processNewsLatestAutoApproval(
         minSentences: 7,
         maxSentences: 15,
         existingRecentTitles: [...fingerprints.recentTitles, ...queuedTitles],
+        historyContext: {
+          triggerSource: 'auto_approve',
+          sourceName: item.feedName,
+          sourceUrl,
+          skipSuccessLog: true,
+        },
       });
       const rawBodyText = plainText(rewritten.content);
       const geo = classifyNewsGeographicalScope(
@@ -715,7 +759,25 @@ export async function processNewsLatestAutoApproval(
       });
       if (!aiEvaluation.passed) {
         result.failed++;
-        result.messages.push(`AI checks held "${rewritten.title.slice(0, 100)}": ${aiEvaluation.reasons.join('; ')}`);
+        const reasonText = `AI checks held "${rewritten.title.slice(0, 100)}": ${aiEvaluation.reasons.join('; ')}`;
+        result.messages.push(reasonText);
+        await recordAiHistoryEvent({
+          service,
+          eventType: 'auto_approve_ai_check_held',
+          triggerSource: 'auto_approve',
+          outcome: 'skipped_fluff',
+          summary: reasonText,
+          headline: rewritten.title,
+          originalHeadline: item.title,
+          excerpt: leadExcerpt,
+          category: geo.category,
+          district: geo.district,
+          sourceName: item.feedName,
+          sourceUrl,
+          model: rewritten.modelUsed || null,
+          durationMs: rewritten.durationMs || null,
+          failures: aiEvaluation.reasons,
+        });
         continue;
       }
 
@@ -802,6 +864,34 @@ export async function processNewsLatestAutoApproval(
       }
       result.queued++;
       recordStoryForFeedToday(feed || { name: item.feedName, url: sourceUrl }, todayUsage, item.title);
+      await recordAiHistoryEvent({
+        service,
+        eventType: 'auto_approve_queued',
+        triggerSource: 'auto_approve',
+        outcome: 'auto_approved',
+        summary: `Auto-Approve queued (${delayMinutes}m countdown): "${rewritten.title.slice(0, 130)}"`,
+        headline: rewritten.title,
+        originalHeadline: item.title,
+        excerpt: leadExcerpt,
+        bodyPreview: rewrittenSummary.slice(0, 1800),
+        highlights: [
+          leadExcerpt || rewrittenSummary.slice(0, 300),
+          `Scheduled live at ${scheduledLiveAt.toISOString()} (${delayMinutes}m delay)`,
+          `Notification email: ${emailSent ? 'Sent' : 'Failed / Skipped'}`,
+        ].filter(Boolean),
+        category: geo.category,
+        district: geo.district,
+        sourceName: item.feedName,
+        sourceUrl,
+        model: rewritten.modelUsed || null,
+        durationMs: rewritten.durationMs || null,
+        draftId: draft.id,
+        rawDetails: {
+          scheduledLiveAt: scheduledLiveAt.toISOString(),
+          delayMinutes,
+          emailSent,
+        },
+      });
       if (canonUrl) knownSourceUrls.add(canonUrl);
       knownRecords.push({
         id: draft.id,

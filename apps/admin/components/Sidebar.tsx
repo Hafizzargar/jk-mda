@@ -103,6 +103,18 @@ export function Sidebar({
           ),
         },
         {
+          name: 'AI Newsroom History',
+          href: '/newsroom/ai-history',
+          badge: 'Logs',
+          badgeColor: 'bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/30',
+          roles: ['owner', 'superadmin', 'admin', 'editor'],
+          icon: (
+            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          ),
+        },
+        {
           name: 'Voices & Editorial Desk',
           href: '/settings/editorial-records',
           roles: ['owner', 'superadmin', 'admin', 'editor'],

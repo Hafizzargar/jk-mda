@@ -42,6 +42,7 @@ import {
   processNewsLatestAutoApproval,
   scanLiveWiresIntoRewriteNews,
 } from '@/lib/newsroom/auto-news-latest';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 function countNarrativeSentences(text: string): number {
   const plain = text
@@ -3391,6 +3392,25 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           reviewer_name: reviewerName,
         },
         ...auth.auditContext,
+      });
+
+      await recordAiHistoryEvent({
+        service,
+        actorProfileId: profile.id,
+        actorLabel: reviewerName,
+        eventType: 'draft_published',
+        triggerSource: 'ai_queue_action',
+        outcome: 'published',
+        summary: `Approved & published live: "${finalTitle.slice(0, 140)}"`,
+        headline: finalTitle,
+        excerpt: String(finalSummary || '').slice(0, 1000),
+        category: canonicalCat.name,
+        district: districtVal ? String(districtVal) : null,
+        sourceName: draft.source_name || null,
+        sourceUrl: draft.source_url || null,
+        articleId: newArticle.id,
+        draftId,
+        rawDetails: { slug, reviewerName },
       });
 
       return Response.json({
