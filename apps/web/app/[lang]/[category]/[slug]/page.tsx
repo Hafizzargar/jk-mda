@@ -403,7 +403,12 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   // Canonical URL redirect if category in path does not match database canonical slug or district alias
   const articleCategorySlug = getCategorySlug(article.category);
   const canonicalSlug = article.slug;
-  const rawParamCategory = decodeURIComponent(resolvedParams.category || '').toLowerCase().trim();
+  let rawParamCategory = '';
+  try {
+    rawParamCategory = decodeURIComponent(resolvedParams.category || '').toLowerCase().trim();
+  } catch {
+    rawParamCategory = (resolvedParams.category || '').toLowerCase().trim();
+  }
   const targetCategory = articleCategorySlug;
 
   // Redirect aliases to the exact canonical category and persisted article slug.
@@ -599,12 +604,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const dbTemplateId = (settingRow?.value as { template_id?: string } | null)?.template_id as TemplateId | undefined;
   const theme = getTemplateTheme(dbTemplateId);
 
+  const safeCategoryName = displayArticle.category || article.category || 'Local News';
+
   // Extract clean text, enforce accurate geographic dateline by category, and sanitize article HTML using strict allowlist before rendering
   const cleanedRawText = extractCleanArticleText(displayArticle.content || '');
-  const datelineCorrectedContent = sanitizeDatelineByScope(cleanedRawText, displayArticle.category);
+  const datelineCorrectedContent = sanitizeDatelineByScope(cleanedRawText, safeCategoryName);
   const rawHtml = markdownToHtml(datelineCorrectedContent);
   const sanitizedContent = sanitizeArticleHtml(rawHtml);
-  const sanitizedExcerpt = cleanPlainExcerpt(displayArticle.excerpt || '', displayArticle.category);
+  const sanitizedExcerpt = cleanPlainExcerpt(displayArticle.excerpt || '', safeCategoryName);
   if (jsonLd.description) {
     jsonLd.description = sanitizedExcerpt || undefined;
   }
@@ -626,7 +633,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <SiteNavbar
           lang={resolvedParams.lang}
           theme={theme}
-          activeCategory={displayArticle.category.toLowerCase()}
+          activeCategory={safeCategoryName.toLowerCase()}
           navbarSettings={navbarSettings}
         />
 
