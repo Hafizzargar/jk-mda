@@ -273,6 +273,12 @@ export async function GET(request: Request) {
       (typeof settingsRow?.value?.last_scan_at === 'string' && settingsRow.value.last_scan_at) ||
       (typeof settingsRow?.value?.last_news_latest_refresh_at === 'string' && settingsRow.value.last_news_latest_refresh_at) ||
       null;
+    const rawNextScanAt = typeof settingsRow?.value?.next_scan_at === 'string' ? settingsRow.value.next_scan_at : null;
+    const nextAutoScanAt = rawNextScanAt && Number.isFinite(Date.parse(rawNextScanAt))
+      ? rawNextScanAt
+      : lastAutoScanAt && Number.isFinite(Date.parse(lastAutoScanAt))
+      ? new Date(Date.parse(lastAutoScanAt) + autoApproveIntervalMinutes * 60 * 1000).toISOString()
+      : null;
     const [fbSettings, breaker] = await Promise.all([
       getFacebookSettings(service),
       isGeminiInCooldown(service),
@@ -374,6 +380,7 @@ export async function GET(request: Request) {
       autoApproveIntervalMinutes,
       autoApproveDelayMinutes,
       lastAutoScanAt,
+      nextAutoScanAt,
       autoFbEnabled,
       geminiStatus,
       drafts: enrichedDrafts,
@@ -764,10 +771,19 @@ export async function POST(request: Request) {
         ? Math.round(rawDelay)
         : resolveAutoPublishDelayMinutes(existing?.value);
 
+      const baseScanIso =
+        (typeof existing?.value?.last_scan_at === 'string' && Number.isFinite(Date.parse(existing.value.last_scan_at))
+          ? existing.value.last_scan_at
+          : null) ||
+        new Date().toISOString();
+      const computedNextIso = new Date(Date.parse(baseScanIso) + intervalMinutes * 60 * 1000).toISOString();
+
       const mergedValue = {
         ...(existing?.value || {}),
         interval_minutes: intervalMinutes,
         auto_publish_delay_minutes: delayMinutes,
+        last_scan_at: baseScanIso,
+        next_scan_at: computedNextIso,
       };
 
       const { error: saveError } = await service.from('site_settings').upsert({
@@ -799,6 +815,8 @@ export async function POST(request: Request) {
         success: true,
         intervalMinutes,
         delayMinutes,
+        lastAutoScanAt: baseScanIso,
+        nextAutoScanAt: computedNextIso,
         message: `Auto-approve schedule saved: take live news every ${formatDuration(intervalMinutes)}, publish countdown ${formatDuration(delayMinutes)}.`,
       });
     }

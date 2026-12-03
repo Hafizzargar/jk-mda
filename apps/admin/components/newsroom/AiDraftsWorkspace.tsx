@@ -13,6 +13,11 @@ import { RawSourcesWorkspace } from '@/components/newsroom/RawSourcesWorkspace';
 import { SourceManagerWorkspace } from '@/components/newsroom/SourceManagerWorkspace';
 import { ArticlesHistoryPanel } from '@/components/newsroom/ArticlesHistoryPanel';
 import { DataTable, type Column } from '@/components/DataTable';
+import {
+  computeNextAutoTakeTargetMs,
+  formatTakeCountdown,
+  getRemainingSecondsToNextTake,
+} from '@/lib/newsroom/auto-approve-timer';
 
 const AUTO_FETCH_INTERVAL_OPTIONS: number[] = [0, 1, 2, 3, 4, 5, 10, 60, 120, 180, 240, 300, 600];
 const DRAFT_CACHE_STORAGE_KEY = 'kjcpl_ai_drafts_cache_v2';
@@ -217,6 +222,7 @@ export function AiDraftsWorkspace({
   const [autoApproveIntervalMinutes, setAutoApproveIntervalMinutes] = useState<number>(10);
   const [autoApproveDelayMinutes, setAutoApproveDelayMinutes] = useState<number>(5);
   const [lastAutoScanAt, setLastAutoScanAt] = useState<string | null>(null);
+  const [nextAutoScanAt, setNextAutoScanAt] = useState<string | null>(null);
   const [isSavingAutoSchedule, setIsSavingAutoSchedule] = useState(false);
   const [isTogglingAutoApproval, setIsTogglingAutoApproval] = useState(false);
   const [autoFbEnabled, setAutoFbEnabled] = useState(false);
@@ -340,8 +346,12 @@ export function AiDraftsWorkspace({
         if (!sessionData.session) return;
 
         const nowIso = new Date().toISOString();
+        const nextIso = new Date(Date.now() + intervalMs).toISOString();
         lastAutoScanAtRef.current = nowIso;
-        if (!cancelled) setLastAutoScanAt(nowIso);
+        if (!cancelled) {
+          setLastAutoScanAt(nowIso);
+          setNextAutoScanAt(nextIso);
+        }
 
         const syncRes = await fetch('/api/newsroom/ai-drafts', {
           method: 'POST',
@@ -402,6 +412,7 @@ export function AiDraftsWorkspace({
         autoApproveIntervalMinutes?: number;
         autoApproveDelayMinutes?: number;
         lastAutoScanAt?: string | null;
+        nextAutoScanAt?: string | null;
         autoFbEnabled?: boolean;
         geminiStatus?: any;
         fetchedAt: number;
@@ -496,6 +507,9 @@ export function AiDraftsWorkspace({
       if (cached.lastAutoScanAt !== undefined) {
         setLastAutoScanAt(cached.lastAutoScanAt);
       }
+      if (cached.nextAutoScanAt !== undefined) {
+        setNextAutoScanAt(cached.nextAutoScanAt);
+      }
       if (cached.autoFbEnabled !== undefined) {
         setAutoFbEnabled(cached.autoFbEnabled);
       }
@@ -564,6 +578,9 @@ export function AiDraftsWorkspace({
       if (data.lastAutoScanAt !== undefined) {
         setLastAutoScanAt(data.lastAutoScanAt);
       }
+      if (data.nextAutoScanAt !== undefined) {
+        setNextAutoScanAt(data.nextAutoScanAt);
+      }
       if (data.autoFbEnabled !== undefined) {
         setAutoFbEnabled(Boolean(data.autoFbEnabled));
       }
@@ -583,6 +600,7 @@ export function AiDraftsWorkspace({
         autoApproveIntervalMinutes: data.autoApproveIntervalMinutes,
         autoApproveDelayMinutes: data.autoApproveDelayMinutes,
         lastAutoScanAt: data.lastAutoScanAt,
+        nextAutoScanAt: data.nextAutoScanAt,
         autoFbEnabled: data.autoFbEnabled,
         geminiStatus: data.geminiStatus,
         fetchedAt: Date.now(),
@@ -1262,8 +1280,10 @@ export function AiDraftsWorkspace({
           });
           const syncJson = await syncRes.json().catch(() => ({}));
           const scanTimeIso = new Date().toISOString();
+          const nextScanTimeIso = new Date(Date.now() + autoApproveIntervalMinutes * 60 * 1000).toISOString();
           lastAutoScanAtRef.current = scanTimeIso;
           setLastAutoScanAt(scanTimeIso);
+          setNextAutoScanAt(nextScanTimeIso);
           window.dispatchEvent(new Event('raw-feeds-updated'));
 
           if (!syncRes.ok) {
@@ -1341,6 +1361,8 @@ export function AiDraftsWorkspace({
       }
       if (typeof json.intervalMinutes === 'number') setAutoApproveIntervalMinutes(json.intervalMinutes);
       if (typeof json.delayMinutes === 'number') setAutoApproveDelayMinutes(json.delayMinutes);
+      if (typeof json.lastAutoScanAt === 'string') setLastAutoScanAt(json.lastAutoScanAt);
+      if (typeof json.nextAutoScanAt === 'string') setNextAutoScanAt(json.nextAutoScanAt);
       invalidateDraftCache();
       toast.success(json.message || 'Auto-approve timing updated.');
     } catch (err) {
@@ -1867,6 +1889,14 @@ export function AiDraftsWorkspace({
   });
 
   const activeDraft = drafts.find((d) => d.id === selectedDraftId) || filteredDrafts[0] || null;
+  const nextTakeTargetMs = computeNextAutoTakeTargetMs({
+    autoApprovalEnabled,
+    intervalMinutes: autoApproveIntervalMinutes,
+    lastAutoScanAt,
+    nextAutoScanAt,
+    nowMs: currentTime,
+  });
+  const nextTakeRemainingSeconds = getRemainingSecondsToNextTake(nextTakeTargetMs, currentTime);
 
   return (
     <div className="mx-auto max-w-7xl px-2 py-2 sm:px-3 sm:py-3 space-y-4">
@@ -1976,6 +2006,21 @@ export function AiDraftsWorkspace({
               <option value={720}>12 hours</option>
               <option value={1440}>24 hours</option>
             </select>
+
+            {autoApprovalEnabled && nextTakeRemainingSeconds !== null && (
+              <span
+                data-testid="auto-take-countdown"
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-100/90 dark:bg-emerald-900/60 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-950 dark:text-emerald-200 tabular-nums whitespace-nowrap"
+                title="Live countdown until Auto-approve next scans feeds and takes fresh news"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>
+                  {isTogglingAutoApproval || nextTakeRemainingSeconds === 0
+                    ? 'Taking news...'
+                    : `Next in ${formatTakeCountdown(nextTakeRemainingSeconds)}`}
+                </span>
+              </span>
+            )}
 
             <label
               htmlFor="auto-approve-delay-minutes"
