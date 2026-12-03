@@ -12,6 +12,7 @@
 
 import { getCanonicalCategory } from '../taxonomy-options';
 import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from './gemini-keys';
+import { recordAiHistoryEvent } from './ai-history-logger';
 
 export interface EditorialImageOption {
   url: string;
@@ -1163,6 +1164,17 @@ STRICT EDITORIAL & READER-ENGAGEMENT DIRECTIVES:
   }
 
   if (!res.ok) {
+    await recordAiHistoryEvent({
+      eventType: 'wire_synthesizer_failed',
+      triggerSource: 'wire_synthesizer',
+      outcome: 'failed',
+      summary: `Gemini synthesizer failed (${res.status}) for "${headline.slice(0, 120)}"`,
+      headline,
+      sourceName: channelName,
+      category: scope || null,
+      model,
+      error: `Gemini API returned status ${res.status}: ${res.statusText}`,
+    });
     throw new Error(`Gemini API returned status ${res.status}: ${res.statusText}`);
   }
 
@@ -1173,8 +1185,22 @@ STRICT EDITORIAL & READER-ENGAGEMENT DIRECTIVES:
   try {
     const parsed = JSON.parse(rawOutputText);
     const sanitizedSum = sanitizeDatelineForScope(parsed.summary || summary, scope, targetDateline);
+    const synthesizedHeadline = parsed.headline || headline;
+    await recordAiHistoryEvent({
+      eventType: 'gemini_synthesized_draft',
+      triggerSource: 'wire_synthesizer',
+      outcome: 'rewritten',
+      summary: `Gemini synthesized draft: "${synthesizedHeadline.slice(0, 130)}"`,
+      headline: synthesizedHeadline,
+      originalHeadline: headline,
+      excerpt: sanitizedSum,
+      bodyPreview: String(parsed.bodyMarkdown || '').slice(0, 1500),
+      category: scope || null,
+      sourceName: channelName,
+      model,
+    });
     return {
-      headline: parsed.headline || headline,
+      headline: synthesizedHeadline,
       summary: sanitizedSum,
       bodyMarkdown: parsed.bodyMarkdown || '',
     };

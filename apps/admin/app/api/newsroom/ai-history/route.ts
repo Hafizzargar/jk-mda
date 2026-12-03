@@ -8,7 +8,16 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const VALID_EXPORT_FORMATS = new Set<AiHistoryExportFormat>(['json', 'csv', 'txt', 'md', 'html']);
+const VALID_EXPORT_FORMATS = new Set<AiHistoryExportFormat>([
+  'json',
+  'csv',
+  'tsv',
+  'txt',
+  'md',
+  'html',
+  'doc',
+  'xml',
+]);
 
 function matchesOutcomeFilter(entry: AiHistoryEntry, outcomeFilter: string): boolean {
   if (!outcomeFilter || outcomeFilter === 'all') return true;
@@ -80,7 +89,7 @@ export async function GET(request: Request) {
         .from('audit_logs')
         .select('id, actor_profile_id, action, target_type, target_id, result, reason, details, created_at')
         .eq('id', numericId)
-        .like('action', 'ai_newsroom.%')
+        .or('action.like.ai_newsroom.%,action.eq.ai_draft.approved_and_published')
         .maybeSingle();
 
       if (singleErr) {
@@ -125,7 +134,7 @@ export async function GET(request: Request) {
     let query = service
       .from('audit_logs')
       .select('id, actor_profile_id, action, target_type, target_id, result, reason, details, created_at')
-      .like('action', 'ai_newsroom.%')
+      .or('action.like.ai_newsroom.%,action.eq.ai_draft.approved_and_published')
       .order('created_at', { ascending: false })
       .limit(download ? 1000 : 400);
 

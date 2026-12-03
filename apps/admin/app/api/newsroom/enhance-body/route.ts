@@ -5,6 +5,7 @@ import {
   sanitizeHeadline,
   synthesizeFullOriginalBody,
 } from '@/lib/newsroom/source-sanitizer';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 export async function POST(request: Request) {
   try {
@@ -118,6 +119,17 @@ STRICT EDITORIAL & BRAND PROTECTION RULES:
 
           if (cleanHtml.length > 100) {
             markKeySuccess(apiKey);
+            await recordAiHistoryEvent({
+              eventType: 'body_enhanced',
+              triggerSource: 'manual_rewrite',
+              outcome: 'rewritten',
+              summary: `Gemini (${model}) enhanced body for "${String(title || '').slice(0, 120)}"`,
+              headline: String(title || ''),
+              category: typeof category === 'string' ? category : null,
+              district: typeof district === 'string' ? district : null,
+              model,
+              bodyPreview: cleanHtml.replace(/<[^>]+>/g, ' ').trim().slice(0, 1200),
+            });
             return Response.json({
               success: true,
               content: cleanHtml,
@@ -144,6 +156,16 @@ STRICT EDITORIAL & BRAND PROTECTION RULES:
       .split('\n\n')
       .map((p) => `<p>${p}</p>`)
       .join('\n');
+
+    await recordAiHistoryEvent({
+      eventType: 'body_enhance_deterministic_fallback',
+      triggerSource: 'manual_rewrite',
+      outcome: 'failed',
+      summary: `Gemini enhance-body failed; used deterministic fallback for "${String(title || '').slice(0, 120)}"`,
+      headline: String(title || ''),
+      error: `All Gemini body models failed (${failures.join(', ')})`,
+      failures,
+    });
 
     return Response.json({
       success: true,

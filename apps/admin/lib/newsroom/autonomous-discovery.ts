@@ -48,6 +48,7 @@ import {
   synthesizeFullOriginalBody,
 } from './source-sanitizer';
 import { classifyNewsGeographicalScope } from '../taxonomy-options';
+import { recordAiHistoryEvent } from './ai-history-logger';
 
 export const DEFAULT_MAX_NEWS_AGE_HOURS = 6;
 export const MAX_NEWS_AGE_HOURS = DEFAULT_MAX_NEWS_AGE_HOURS;
@@ -1540,6 +1541,31 @@ export async function processPendingAutoPublishes(
       const res = await executeAutoPublishArticle(service, item.articleId);
       if (res.success) {
         publishedIds.push(item.articleId);
+        await recordAiHistoryEvent({
+          service,
+          eventType: 'scheduled_article_published',
+          triggerSource: 'cron_auto_publish',
+          outcome: 'published',
+          summary: `Scheduled article published live: "${item.headline.slice(0, 140)}"`,
+          headline: item.headline,
+          category: item.category,
+          district: item.district || null,
+          articleId: item.articleId,
+          rawDetails: { scheduledFor: item.scheduledFor, scope: item.scope },
+        });
+      } else {
+        await recordAiHistoryEvent({
+          service,
+          eventType: 'scheduled_article_publish_failed',
+          triggerSource: 'cron_auto_publish',
+          outcome: 'failed',
+          summary: `Scheduled article auto-publish failed: "${item.headline.slice(0, 140)}"`,
+          headline: item.headline,
+          category: item.category,
+          district: item.district || null,
+          articleId: item.articleId,
+          error: res.error || 'Unknown publish failure',
+        });
       }
     }
 
@@ -1825,6 +1851,28 @@ export async function runAutonomousNewsDiscovery(
     articleId?: string;
     sourceUrl?: string;
   }) => {
+    const mappedOutcome =
+      logInput.status === 'generated'
+        ? 'queued'
+        : logInput.status === 'error'
+          ? 'failed'
+          : logInput.status === 'cooldown'
+            ? 'quota_reached'
+            : 'skipped_duplicate';
+    await recordAiHistoryEvent({
+      service,
+      eventType: `discovery_${logInput.status}`,
+      triggerSource: 'cron_radar',
+      outcome: mappedOutcome,
+      summary: `Discovery [${logInput.status.toUpperCase()}]: ${logInput.reason.slice(0, 200)}`,
+      headline: logInput.headline || null,
+      category: logInput.beat || null,
+      district: logInput.district || null,
+      sourceUrl: logInput.sourceUrl || null,
+      articleId: logInput.articleId || null,
+      error: logInput.status === 'error' ? logInput.reason : null,
+      rawDetails: { beat: logInput.beat, ageHours: logInput.ageHours ?? null },
+    });
     return recordScanLog(service, logInput).catch(() => []);
   };
 

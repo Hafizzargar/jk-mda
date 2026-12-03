@@ -24,9 +24,12 @@ interface AiHistoryStats {
 const EXPORT_FORMATS: { id: AiHistoryExportFormat; label: string; shortLabel: string }[] = [
   { id: 'json', label: 'JSON (.json)', shortLabel: 'JSON' },
   { id: 'csv', label: 'CSV / Excel (.csv)', shortLabel: 'CSV' },
+  { id: 'tsv', label: 'TSV (.tsv)', shortLabel: 'TSV' },
   { id: 'txt', label: 'Text Dossier (.txt)', shortLabel: 'TXT' },
   { id: 'md', label: 'Markdown (.md)', shortLabel: 'MD' },
-  { id: 'html', label: 'HTML / Print PDF (.html)', shortLabel: 'HTML / PDF' },
+  { id: 'html', label: 'HTML / Print PDF (.html)', shortLabel: 'HTML/PDF' },
+  { id: 'doc', label: 'Word Document (.doc)', shortLabel: 'WORD' },
+  { id: 'xml', label: 'XML (.xml)', shortLabel: 'XML' },
 ];
 
 const TRIGGER_LABELS: Record<AiHistoryTrigger, string> = {
@@ -531,8 +534,8 @@ export default function AiNewsroomHistoryPage() {
                             Single Details
                           </button>
                         </div>
-                        <div className="flex justify-end gap-1">
-                          {(['json', 'csv', 'txt', 'md'] as AiHistoryExportFormat[]).map((fmt) => (
+                        <div className="flex justify-end gap-1 flex-wrap">
+                          {(['json', 'csv', 'txt', 'md', 'doc', 'xml'] as AiHistoryExportFormat[]).map((fmt) => (
                             <button
                               key={fmt}
                               type="button"

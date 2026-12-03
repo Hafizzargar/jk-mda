@@ -13,7 +13,9 @@ import {
   exportAiHistoryAsHtml,
   exportAiHistoryAsJson,
   exportAiHistoryAsMarkdown,
+  exportAiHistoryAsTsv,
   exportAiHistoryAsTxt,
+  exportAiHistoryAsXml,
 } from '../lib/newsroom/ai-history-export';
 
 describe('AI Newsroom History Logger & Exporters', () => {
@@ -126,5 +128,16 @@ describe('AI Newsroom History Logger & Exporters', () => {
     assert.ok(built.mimeType.includes('text/csv'));
     assert.equal(built.extension, 'csv');
     assert.match(built.filename, /^kjcpl-ai-event-101-\d{4}-\d{2}-\d{2}\.csv$/);
+
+    const tsvOut = exportAiHistoryAsTsv(sample);
+    assert.ok(tsvOut.includes('Headline with, comma and "quotes"\t'));
+
+    const xmlOut = exportAiHistoryAsXml(sample);
+    assert.ok(xmlOut.includes('<event id="101">'));
+    assert.ok(xmlOut.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+
+    const docBuilt = buildAiHistoryExport(sample, 'doc', 'kjcpl-ai-event-101');
+    assert.equal(docBuilt.extension, 'doc');
+    assert.ok(docBuilt.mimeType.includes('application/msword'));
   });
 });

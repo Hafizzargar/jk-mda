@@ -1,5 +1,6 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from '@/lib/newsroom/gemini-keys';
+import { recordAiHistoryEvent } from '@/lib/newsroom/ai-history-logger';
 
 export async function POST(request: Request) {
   try {
@@ -131,6 +132,17 @@ Return only valid JSON with this format:
         }
 
         markKeySuccess(apiKey);
+        await recordAiHistoryEvent({
+          eventType: 'headline_enhanced',
+          triggerSource: 'manual_rewrite',
+          outcome: 'rewritten',
+          summary: `Gemini enhanced headline/excerpt for "${String(title || '').slice(0, 120)}"`,
+          headline: String((suggestions[0] as { title?: string })?.title || title || ''),
+          originalHeadline: String(title || ''),
+          category: typeof category === 'string' ? category : null,
+          model: 'gemini-2.0-flash',
+          highlights: suggestions.slice(0, 3).map((s: any) => `${s.style || 'Style'}: ${s.title}`),
+        });
         return Response.json({ success: true, suggestions });
       } catch {
         console.error('[EnhanceTitleAPI] Gemini returned invalid JSON.');
@@ -138,11 +150,23 @@ Return only valid JSON with this format:
       }
     }
 
+    const failMsg = failures.length > 0
+      ? `Gemini failed for all configured keys (${[...new Set(failures)].join(', ')}). Please try again later.`
+      : 'Gemini could not return valid headline suggestions. Please try again later.';
+    await recordAiHistoryEvent({
+      eventType: 'headline_enhance_failed',
+      triggerSource: 'manual_rewrite',
+      outcome: 'failed',
+      summary: `Gemini headline enhance failed for "${String(title || '').slice(0, 120)}"`,
+      headline: String(title || ''),
+      error: failMsg,
+      failures,
+      model: 'gemini-2.0-flash',
+    });
+
     return Response.json(
       {
-        error: failures.length > 0
-          ? `Gemini failed for all configured keys (${[...new Set(failures)].join(', ')}). Please try again later.`
-          : 'Gemini could not return valid headline suggestions. Please try again later.',
+        error: failMsg,
       },
       { status: 502 }
     );

@@ -1,6 +1,6 @@
 import type { AiHistoryEntry } from './ai-history-logger';
 
-export type AiHistoryExportFormat = 'json' | 'csv' | 'txt' | 'md' | 'html';
+export type AiHistoryExportFormat = 'json' | 'csv' | 'tsv' | 'txt' | 'md' | 'html' | 'doc' | 'xml';
 
 function toEntryList(input: AiHistoryEntry | AiHistoryEntry[]): AiHistoryEntry[] {
   return Array.isArray(input) ? input : [input];
@@ -264,6 +264,97 @@ export function exportAiHistoryAsHtml(input: AiHistoryEntry | AiHistoryEntry[]):
 </html>`;
 }
 
+export function exportAiHistoryAsTsv(input: AiHistoryEntry | AiHistoryEntry[]): string {
+  const entries = toEntryList(input);
+  const headers = [
+    'ID',
+    'Time (IST)',
+    'Time (UTC)',
+    'Outcome',
+    'Trigger Source',
+    'Event Type',
+    'Summary',
+    'Headline',
+    'Source Name',
+    'Source URL',
+    'Category',
+    'District',
+    'AI Model',
+    'Duration (ms)',
+    'Article ID',
+    'Draft ID',
+    'Error',
+    'Highlights',
+  ];
+  const sanitizeTsv = (v: unknown) =>
+    String(v ?? '')
+      .replace(/[\t\r\n]+/g, ' ')
+      .trim();
+
+  const rows = entries.map((e) =>
+    [
+      e.id,
+      e.istTime,
+      e.createdAt,
+      e.outcome,
+      e.triggerSource,
+      e.eventType,
+      e.summary,
+      e.headline,
+      e.sourceName,
+      e.sourceUrl,
+      e.category,
+      e.district,
+      e.model,
+      e.durationMs ?? '',
+      e.articleId ?? '',
+      e.draftId ?? '',
+      e.error,
+      e.highlights.join(' | '),
+    ]
+      .map(sanitizeTsv)
+      .join('\t'),
+  );
+  return `\uFEFF${[headers.join('\t'), ...rows].join('\n')}\n`;
+}
+
+export function exportAiHistoryAsXml(input: AiHistoryEntry | AiHistoryEntry[]): string {
+  const entries = toEntryList(input);
+  const itemsXml = entries
+    .map(
+      (e) => `  <event id="${escapeHtml(e.id)}">
+    <createdAt>${escapeHtml(e.createdAt)}</createdAt>
+    <istTime>${escapeHtml(e.istTime)}</istTime>
+    <outcome>${escapeHtml(e.outcome)}</outcome>
+    <auditResult>${escapeHtml(e.auditResult)}</auditResult>
+    <triggerSource>${escapeHtml(e.triggerSource)}</triggerSource>
+    <action>${escapeHtml(e.action)}</action>
+    <summary>${escapeHtml(e.summary)}</summary>
+    <headline>${escapeHtml(e.headline)}</headline>
+    <originalHeadline>${escapeHtml(e.originalHeadline)}</originalHeadline>
+    <excerpt>${escapeHtml(e.excerpt)}</excerpt>
+    <sourceName>${escapeHtml(e.sourceName)}</sourceName>
+    <sourceUrl>${escapeHtml(e.sourceUrl)}</sourceUrl>
+    <category>${escapeHtml(e.category)}</category>
+    <district>${escapeHtml(e.district)}</district>
+    <model>${escapeHtml(e.model)}</model>
+    <durationMs>${e.durationMs ?? ''}</durationMs>
+    <articleId>${escapeHtml(e.articleId || '')}</articleId>
+    <draftId>${escapeHtml(e.draftId || '')}</draftId>
+    <error>${escapeHtml(e.error)}</error>
+    <highlights>
+${e.highlights.map((h) => `      <highlight>${escapeHtml(h)}</highlight>`).join('\n')}
+    </highlights>
+    <failures>
+${e.failures.map((f) => `      <failure>${escapeHtml(f)}</failure>`).join('\n')}
+    </failures>
+  </event>`,
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<aiNewsroomHistory exportedAt="${escapeHtml(new Date().toISOString())}" count="${entries.length}">\n${itemsXml}\n</aiNewsroomHistory>\n`;
+}
+
 export function buildAiHistoryExport(
   input: AiHistoryEntry | AiHistoryEntry[],
   format: AiHistoryExportFormat,
@@ -287,6 +378,13 @@ export function buildAiHistoryExport(
         extension: 'csv',
         filename: `${safePrefix}-${stamp}.csv`,
       };
+    case 'tsv':
+      return {
+        content: exportAiHistoryAsTsv(input),
+        mimeType: 'text/tab-separated-values;charset=utf-8',
+        extension: 'tsv',
+        filename: `${safePrefix}-${stamp}.tsv`,
+      };
     case 'txt':
       return {
         content: exportAiHistoryAsTxt(input),
@@ -307,6 +405,20 @@ export function buildAiHistoryExport(
         mimeType: 'text/html;charset=utf-8',
         extension: 'html',
         filename: `${safePrefix}-${stamp}.html`,
+      };
+    case 'doc':
+      return {
+        content: exportAiHistoryAsHtml(input),
+        mimeType: 'application/msword;charset=utf-8',
+        extension: 'doc',
+        filename: `${safePrefix}-${stamp}.doc`,
+      };
+    case 'xml':
+      return {
+        content: exportAiHistoryAsXml(input),
+        mimeType: 'application/xml;charset=utf-8',
+        extension: 'xml',
+        filename: `${safePrefix}-${stamp}.xml`,
       };
   }
 }
