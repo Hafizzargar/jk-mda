@@ -263,6 +263,10 @@ export class Harness {
           return ok({ session: { access_token: 'dummy.dummy.dummy', user: { id: this.actor.id } } });
         },
         admin: {
+          getUserById: async (id: string) => {
+            recordAuth('getUserById', id);
+            return this.getUserResult;
+          },
           createUser: async (params: { email: string }) => {
             recordAuth('createUser', params.email);
             return this.createUserResult;

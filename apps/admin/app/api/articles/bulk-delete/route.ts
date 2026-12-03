@@ -32,6 +32,7 @@ export async function POST(request: Request) {
       articleIds?: unknown;
       otp?: unknown;
       reason?: unknown;
+      requireOtp?: unknown;
     };
 
     const rawIds = Array.isArray(body?.articleIds) ? body.articleIds : [];
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     // Fetch existing articles from DB
     const { data: targetArticles, error: fetchErr } = await authorization.service
       .from('articles')
-      .select('id, title, slug, category, district, status, author_id, author_display_name, view_count')
+      .select('id, title, slug, category, district, status, author_id, author_display_name, view_count, source_url')
       .in('id', validIds);
 
     if (fetchErr || !targetArticles || targetArticles.length === 0) {
@@ -58,9 +59,10 @@ export async function POST(request: Request) {
     const liveArticles = targetArticles.filter((a) => a.status === 'published');
     const draftArticles = targetArticles.filter((a) => a.status !== 'published');
     const hasLiveArticles = liveArticles.length > 0;
+    const otpRequired = hasLiveArticles || body.requireOtp === true;
 
-    // HIGH-SECURITY GATE: If any article is LIVE, OTP verification is strictly required!
-    if (hasLiveArticles) {
+    // HIGH-SECURITY GATE: If any article is LIVE or requireOtp is requested (e.g. AI History), OTP is strictly required!
+    if (otpRequired) {
       const providedOtp = typeof body.otp === 'string' ? body.otp.trim() : '';
 
       if (!providedOtp || providedOtp.length !== 6) {
@@ -117,7 +119,7 @@ export async function POST(request: Request) {
 
     const deleteReason = typeof body.reason === 'string' && body.reason.trim()
       ? body.reason.trim()
-      : hasLiveArticles
+      : otpRequired
       ? 'Bulk deletion with verified OTP authorization'
       : 'Bulk clean-up of drafts/inactive stories';
 
@@ -132,7 +134,7 @@ export async function POST(request: Request) {
         total_deleted: targetArticles.length,
         live_count: liveArticles.length,
         draft_count: draftArticles.length,
-        otp_verified: hasLiveArticles,
+        otp_verified: otpRequired,
         deleted_articles: targetArticles.map((a) => ({
           id: a.id,
           title: a.title,
@@ -156,6 +158,18 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Failed to delete articles from database.' }, { status: 500 });
     }
 
+    // Best-effort sync cleanup for matching approved ai_drafts records
+    const deletedSourceUrls = Array.from(
+      new Set(targetArticles.map((a) => (typeof a.source_url === 'string' ? a.source_url.trim() : '')).filter(Boolean))
+    );
+    if (deletedSourceUrls.length > 0) {
+      await authorization.service
+        .from('ai_drafts')
+        .delete()
+        .eq('status', 'approved')
+        .in('source_url', deletedSourceUrls);
+    }
+
     // Clean up social broadcasts from Facebook & Instagram for deleted articles
     for (const a of targetArticles) {
       unbroadcastArticleFromSocial(authorization.service, a.id).catch(() => {});
@@ -166,8 +180,8 @@ export async function POST(request: Request) {
       deletedCount: targetArticles.length,
       liveCount: liveArticles.length,
       draftCount: draftArticles.length,
-      message: hasLiveArticles
-        ? `Successfully purged ${targetArticles.length} article(s) (${liveArticles.length} live) with verified OTP authorization.`
+      message: otpRequired
+        ? `Successfully purged ${targetArticles.length} article(s) with verified OTP authorization.`
         : `Successfully deleted ${targetArticles.length} draft/inactive article(s).`,
     });
   } catch (err: unknown) {

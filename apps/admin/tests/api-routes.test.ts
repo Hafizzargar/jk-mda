@@ -30,6 +30,7 @@ const footerRoute = await import('../app/api/settings/footer/route.ts');
 const telemetryRoute = await import('../app/api/settings/telemetry/route.ts');
 const profileRoute = await import('../app/api/profile/route.ts');
 const uploadRoute = await import('../app/api/upload/route.ts');
+const bulkDeleteRoute = await import('../app/api/articles/bulk-delete/route.ts');
 
 const VALID_UUID = TARGET_ID;
 
@@ -2005,6 +2006,52 @@ test('upload: valid image uploads to storage and returns 200 with URL', async ()
   // Verify audit log
   const audit = harness.audits.find((a) => a.action === 'article.image_uploaded');
   assert.ok(audit, 'Audit log entry must be created when image is uploaded');
+});
+
+test('bulk-delete: requires OTP even for non-live articles when requireOtp is true (AI History)', async () => {
+  configure({ role: 'admin', grants: ['article.delete'] });
+  const idA = '11111111-1111-4111-8111-111111111111';
+  const idB = '22222222-2222-4222-8222-222222222222';
+  harness.fixtures.articles = [
+    { id: idA, title: 'Archived A', slug: 'archived-a', category: 'Local News', status: 'archived', source_url: 'https://example.com/a' },
+    { id: idB, title: 'Draft B', slug: 'draft-b', category: 'Local News', status: 'draft', source_url: 'https://example.com/b' },
+  ];
+
+  const deniedRes = await bulkDeleteRoute.POST(
+    jsonRequest('http://localhost/api/articles/bulk-delete', {
+      token: MFA_VALID_TOKEN,
+      body: { articleIds: [idA, idB], requireOtp: true },
+    })
+  );
+  assert.equal(deniedRes.status, 403);
+  const deniedBody = (await deniedRes.json()) as { requiresOtp?: boolean };
+  assert.equal(deniedBody.requiresOtp, true);
+
+  const crypto = await import('node:crypto');
+  const otpHash = crypto.createHash('sha256').update('654321').digest('hex');
+  harness.getUserResult = {
+    data: {
+      user: {
+        id: ACTOR_ID,
+        user_metadata: {
+          delete_otp_hash: otpHash,
+          delete_otp_expires_at: Date.now() + 60_000,
+        },
+      },
+    },
+    error: null,
+  };
+
+  const allowedRes = await bulkDeleteRoute.POST(
+    jsonRequest('http://localhost/api/articles/bulk-delete', {
+      token: MFA_VALID_TOKEN,
+      body: { articleIds: [idA, idB], otp: '654321', requireOtp: true },
+    })
+  );
+  assert.equal(allowedRes.status, 200);
+  const allowedBody = (await allowedRes.json()) as { success: boolean; deletedCount: number };
+  assert.equal(allowedBody.success, true);
+  assert.equal(allowedBody.deletedCount, 2);
 });
 
 
