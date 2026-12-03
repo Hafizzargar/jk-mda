@@ -1,5 +1,15 @@
 import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from './gemini-keys';
 import { sanitizeHeadline, stripExternalSourcesFromText } from './source-sanitizer';
+import { areStoriesDuplicate, type ExistingStoryRecord } from './duplicate-guard';
+
+export class DuplicateTopicError extends Error {
+  matchedHeadline: string;
+  constructor(matchedHeadline: string) {
+    super(`Duplicate topic detected: already covered by "${matchedHeadline}"`);
+    this.name = 'DuplicateTopicError';
+    this.matchedHeadline = matchedHeadline;
+  }
+}
 
 export interface RequiredAiRewriteInput {
   title: string;
@@ -11,6 +21,7 @@ export interface RequiredAiRewriteInput {
   maxDurationMs?: number;
   minSentences?: number;
   maxSentences?: number;
+  existingRecentTitles?: string[];
 }
 
 export interface RequiredAiRewriteResult {
@@ -67,15 +78,31 @@ export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Prom
     ? Math.round(Number(input.maxSentences))
     : 15;
 
+  const recentTitlesList = (input.existingRecentTitles || [])
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter(Boolean)
+    .slice(0, 60);
+  const duplicateGuardRecords: ExistingStoryRecord[] = recentTitlesList.map((item, idx) => ({
+    id: `recent-${idx}`,
+    source: 'article',
+    title: item,
+  }));
+  const duplicateBlock =
+    recentTitlesList.length > 0
+      ? `\n\nALREADY PUBLISHED / QUEUED STORIES (DO NOT DUPLICATE):\n${recentTitlesList
+          .map((t, i) => `${i + 1}. ${t}`)
+          .join('\n')}\nCRITICAL ANTI-DUPLICATE RULE: If this source report covers the SAME news event, match, official statement, incident, organizational profile, or announcement already represented by ANY headline above (even if reworded or reported from a different angle or source), DO NOT rewrite it — immediately return JSON: {"duplicateTopic": true, "duplicateOf": "<exact matched headline>"}.`
+      : '';
+
   const prompt = `You are a careful KJCPL newsroom editor. ${languageInstruction} Preserve only verifiable facts. Do not invent quotes, dates, numbers, official actions, or context. If the source does not contain enough information for a factual rewrite, return "sourceInsufficient": true and do not invent missing details.
 
-Rewrite the headline, short excerpt, and full article body with fresh sentence structures. Return JSON only with these fields: "title", "excerpt", "content", "suggestedCategory", "suggestedDistrict", and optional "sourceInsufficient".
+Rewrite the headline, short excerpt, and full article body with fresh sentence structures. Return JSON only with these fields: "title", "excerpt", "content", "suggestedCategory", "suggestedDistrict", optional "duplicateTopic", optional "duplicateOf", and optional "sourceInsufficient".
 
 Requirements:
-- "title": clear, original news headline (not copied verbatim from the source).
+- "title": clear, original news headline (not copied verbatim from the source, and completely distinct from all headlines listed below).
 - "excerpt": strictly 1 to 2 concise sentences (20-45 words) summarizing the main takeaway WITHOUT any uppercase dateline prefix. It MUST read differently from the body paragraphs of "content".
 - "content": a thorough, multi-paragraph HTML article using 3 to 4 <p>...</p> paragraphs, containing between ${targetMinSentences} and ${targetMaxSentences} sentences total (minimum ${targetMinSentences} lines/sentences, maximum ${targetMaxSentences} lines/sentences — NEVER a 2-3 sentence blurb). Start Paragraph 1 with an uppercase location dateline (e.g. "SRINAGAR — " or "NEW DELHI — "), and organize the verified who/what/where/when, administrative/institutional context, and public implications across the paragraphs without copying "excerpt" verbatim or fabricating unverified numbers/quotes.
-- Category: ${category}. District: ${district}.
+- Category: ${category}. District: ${district}.${duplicateBlock}
 
 SOURCE HEADLINE:
 ${title}
@@ -140,13 +167,26 @@ ${content}`;
             break;
           }
 
-          let parsed: Partial<RequiredAiRewriteResult> & { sourceInsufficient?: boolean };
+          let parsed: Partial<RequiredAiRewriteResult> & {
+            sourceInsufficient?: boolean;
+            duplicateTopic?: boolean;
+            duplicateOf?: string;
+          };
           try {
             const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
             parsed = JSON.parse(cleaned);
           } catch {
             failures.push(`${model}: invalid JSON response`);
             break;
+          }
+
+          if (parsed.duplicateTopic === true) {
+            markKeySuccess(apiKey);
+            throw new DuplicateTopicError(
+              typeof parsed.duplicateOf === 'string' && parsed.duplicateOf.trim()
+                ? parsed.duplicateOf.trim()
+                : title
+            );
           }
 
           if (parsed.sourceInsufficient === true) {
@@ -187,6 +227,17 @@ ${content}`;
             break;
           }
 
+          if (duplicateGuardRecords.length > 0) {
+            const dupCheck = areStoriesDuplicate(
+              { title: rewrittenTitle, rawTitle: title, body: articleText },
+              duplicateGuardRecords
+            );
+            if (dupCheck.duplicate) {
+              markKeySuccess(apiKey);
+              throw new DuplicateTopicError(dupCheck.matchedTitle || rewrittenTitle);
+            }
+          }
+
           markKeySuccess(apiKey);
           return {
             title: rewrittenTitle.slice(0, 250),
@@ -200,6 +251,9 @@ ${content}`;
               : input.district || null,
           };
         } catch (error) {
+          if (error instanceof DuplicateTopicError) {
+            throw error;
+          }
           failures.push(`${model}: ${error instanceof Error ? error.message : String(error)}`);
           break;
         }

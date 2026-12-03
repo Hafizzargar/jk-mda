@@ -28,6 +28,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import Parser from 'rss-parser';
 import { generateSlug } from './gemini-drafter';
+import { areStoriesDuplicate, canonicalizeSourceUrl, type ExistingStoryRecord } from './duplicate-guard';
 import { getCanonicalCategory } from '../taxonomy-options';
 import { sendNewsApprovalAlert, sendAutoApprovedEmailAlert } from './email-notifier';
 import {
@@ -1267,20 +1268,40 @@ async function findDuplicateArticleInDatabase(
   headline: string,
   context: DuplicateArticleContext,
 ) {
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const { data: recent, error } = await service
     .from('articles')
     .select('id, title, slug, excerpt, content, category, district, status, source_name, source_url, author_id')
-    .gte('created_at', sevenDaysAgo)
     .in('status', ['draft', 'review', 'published', 'archived'])
     .order('created_at', { ascending: false })
-    .limit(160);
+    .limit(600);
 
   if (error) {
     throw new Error(`Could not check recent articles for duplicates: ${error.message}`);
   }
 
-  return findDuplicateArticle(headline, recent || [], context);
+  const directHit = findDuplicateArticle(headline, recent || [], context);
+  if (directHit) return directHit;
+
+  const candidateRecords: ExistingStoryRecord[] = (recent || []).map((art) => ({
+    id: art.id,
+    source: 'article',
+    status: art.status,
+    title: art.title || '',
+    body: `${art.excerpt || ''} ${(art.content || '').slice(0, 2000)}`.trim(),
+    sourceUrl: canonicalizeSourceUrl(art.source_url),
+  }));
+  const guardMatch = areStoriesDuplicate(
+    {
+      title: headline,
+      body: `${context.summary || ''} ${(context.content || '').slice(0, 2000)}`,
+    },
+    candidateRecords
+  );
+  if (guardMatch.duplicate && guardMatch.matchedId) {
+    return (recent || []).find((a) => a.id === guardMatch.matchedId) || null;
+  }
+
+  return null;
 }
 
 /**

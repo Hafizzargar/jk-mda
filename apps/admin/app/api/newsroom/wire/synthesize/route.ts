@@ -5,6 +5,7 @@ import {
   type SynthesizedDraft,
 } from '@/lib/newsroom/ai-synthesizer';
 import { isGeminiInCooldown } from '@/lib/newsroom/gemini-circuit-breaker';
+import { areStoriesDuplicate, loadExistingNewsFingerprintSet } from '@/lib/newsroom/duplicate-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +76,32 @@ export async function POST(request: Request) {
     const finalTitle = draft.headline.trim().slice(0, 250);
     const finalExcerpt = draft.summary.trim();
     const finalContent = draft.body_markdown.trim();
+
+    const fingerprints = await loadExistingNewsFingerprintSet(service, {
+      includeRejectedDrafts: true,
+      articleLimit: 1000,
+      draftLimit: 400,
+    });
+    const dupCheck = areStoriesDuplicate(
+      {
+        title: finalTitle,
+        rawTitle: headline,
+        body: finalContent,
+        sourceUrl: source_url || null,
+      },
+      fingerprints.records,
+      fingerprints.urls
+    );
+    if (dupCheck.duplicate) {
+      return Response.json(
+        {
+          error: `Duplicate blocked: this story matches an already covered story ("${String(dupCheck.matchedTitle || '').slice(0, 160)}").`,
+          duplicate: dupCheck,
+        },
+        { status: 409 }
+      );
+    }
+
     const slug = generateSlug(finalTitle);
 
     // Get author display name

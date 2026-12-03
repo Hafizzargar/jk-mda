@@ -5,6 +5,7 @@ import { getCanonicalCategory } from '@/lib/taxonomy-options';
 import { getRecommendedEditorialImage } from '@/lib/newsroom/ai-synthesizer';
 import { sendNewsApprovalAlert } from '@/lib/newsroom/email-notifier';
 import { runAutomaticAiChecks } from '@/lib/newsroom/ai-checks';
+import { areStoriesDuplicate, loadExistingNewsFingerprintSet } from '@/lib/newsroom/duplicate-guard';
 
 export async function POST(request: Request) {
   try {
@@ -187,6 +188,30 @@ Output strictly valid JSON with keys:
     const isEligible = parsed.is_priority_eligible !== false;
     const finalHeadline = (parsed.headline || 'Breaking Ground Report').trim();
     const finalSummary = (parsed.summary || parsed.articleBodyMarkdown || '').trim();
+    const socialFingerprints = await loadExistingNewsFingerprintSet(auth.service, {
+      includeRejectedDrafts: true,
+      articleLimit: 1000,
+      draftLimit: 400,
+    });
+    const socialDup = areStoriesDuplicate(
+      {
+        title: finalHeadline,
+        rawTitle: extractedTitle || finalHeadline,
+        body: `${finalSummary} ${parsed.articleBodyMarkdown || ''}`,
+        sourceUrl: url || null,
+      },
+      socialFingerprints.records,
+      socialFingerprints.urls
+    );
+    if (socialDup.duplicate) {
+      return Response.json(
+        {
+          error: `Duplicate blocked: this story matches an existing story ("${String(socialDup.matchedTitle || '').slice(0, 160)}").`,
+          duplicate: socialDup,
+        },
+        { status: 409 }
+      );
+    }
     const claimsList = Array.isArray(parsed.claims) && parsed.claims.length > 0
       ? parsed.claims
       : (Array.isArray(parsed.keyFacts) ? parsed.keyFacts : []);

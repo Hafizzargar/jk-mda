@@ -27,7 +27,13 @@ import {
   rewriteHeadlineOriginal,
 } from '@/lib/newsroom/source-sanitizer';
 import { validateSourceUrl } from '@/lib/newsroom/ssrf-guard';
-import { rewriteNewsWithGemini } from '@/lib/newsroom/required-ai-rewrite';
+import { DuplicateTopicError, rewriteNewsWithGemini } from '@/lib/newsroom/required-ai-rewrite';
+import {
+  areStoriesDuplicate,
+  canonicalizeSourceUrl,
+  loadExistingNewsFingerprintSet,
+  type ExistingStoryRecord,
+} from '@/lib/newsroom/duplicate-guard';
 import { fetchSourceArticleContext } from '@/lib/newsroom/source-fetcher';
 import {
   findSimilarNewsHeadline,
@@ -462,68 +468,28 @@ export async function POST(request: Request) {
           ? new Date(Date.now() + delayMinutes * 60 * 1000)
           : null;
 
-      const { data: existingDraft, error: existingDraftError } = await service
-        .from('ai_drafts')
-        .select('id, status')
-        .eq('source_url', sourceUrlCheck.normalizedUrl)
-        .maybeSingle();
-
-      if (existingDraftError) {
-        console.error('Error checking rewritten feed item duplicate:', existingDraftError);
-        return Response.json({ error: 'Could not check whether this story is already queued.' }, { status: 500 });
-      }
-      if (existingDraft && !isRetryableNewsDraft(existingDraft.status)) {
-        return Response.json({ error: 'This story is already in Rewrite News.' }, { status: 409 });
-      }
-
-      const { data: recentArticles, error: recentArticlesError } = await service
-        .from('articles')
-        .select('title, source_url')
-        .eq('status', 'published')
-        .order('created_at', { ascending: false })
-        .limit(200);
-      if (recentArticlesError) {
-        return Response.json({ error: 'Could not check published stories for similar headlines.' }, { status: 500 });
-      }
-      const { data: recentDrafts, error: recentDraftsError } = await service
-        .from('ai_drafts')
-        .select('source_title, claims')
-        .in('status', ['pending', 'ready'])
-        .order('created_at', { ascending: false })
-        .limit(200);
-      if (recentDraftsError) {
-        return Response.json({ error: 'Could not check queued stories for similar headlines.' }, { status: 500 });
-      }
       const rawSourceTitle = typeof body.rawTitle === 'string' ? body.rawTitle : '';
-      const exactPublishedStory = (recentArticles || []).find(
-        (article) => typeof article.source_url === 'string' &&
-          article.source_url.trim() === sourceUrlCheck.normalizedUrl
+      const rawSourceSummary = typeof body.rawSummary === 'string' ? body.rawSummary : '';
+      const fingerprints = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: true,
+        articleLimit: 1000,
+        draftLimit: 600,
+      });
+      const dupCheck = areStoriesDuplicate(
+        {
+          title: sourceTitle,
+          rawTitle: rawSourceTitle,
+          body: `${summary} ${rawSourceSummary}`,
+          sourceUrl: sourceUrlCheck.normalizedUrl,
+        },
+        fingerprints.records,
+        fingerprints.urls
       );
-      const knownStories = [
-        ...(recentArticles || []).flatMap((article) =>
-          typeof article.title === 'string' ? [{ title: article.title, location: 'published' as const }] : []
-        ),
-        ...(recentDrafts || []).flatMap((draft) => [
-          ...(typeof draft.source_title === 'string'
-            ? [{ title: draft.source_title, location: 'queued' as const }]
-            : []),
-          ...(draft.claims && typeof draft.claims === 'object' && !Array.isArray(draft.claims) &&
-          typeof draft.claims.raw_source_title === 'string'
-            ? [{ title: draft.claims.raw_source_title, location: 'queued' as const }]
-            : []),
-        ]),
-      ];
-      const similarStory = knownStories.find(({ title }) =>
-        findSimilarNewsHeadline(sourceTitle, [title]) !== null ||
-        findSimilarNewsHeadline(rawSourceTitle, [title]) !== null
-      );
-      const duplicateStory = exactPublishedStory
-        ? { title: exactPublishedStory.title, location: 'published' as const }
-        : similarStory;
-      if (duplicateStory) {
+      if (dupCheck.duplicate) {
+        const label = dupCheck.matchedSource === 'draft' ? 'queued or rejected' : 'published';
         return Response.json({
-          error: `This story is similar to an already ${duplicateStory.location} story: "${String(duplicateStory.title || '').slice(0, 180)}".`,
-          duplicate: duplicateStory,
+          error: `Duplicate blocked: this story matches an already ${label} story ("${String(dupCheck.matchedTitle || '').slice(0, 180)}").`,
+          duplicate: { title: dupCheck.matchedTitle || sourceTitle, location: label, reason: dupCheck.reason },
         }, { status: 409 });
       }
 
@@ -559,18 +525,11 @@ export async function POST(request: Request) {
         claims,
         status: scheduledLiveAt ? 'pending' : 'ready',
       };
-      const { data: draft, error: insertError } = existingDraft
-        ? await service
-            .from('ai_drafts')
-            .update({ ...draftPayload, reviewed_by: null, created_at: new Date().toISOString() })
-            .eq('id', existingDraft.id)
-            .select('id')
-            .single()
-        : await service
-            .from('ai_drafts')
-            .insert(draftPayload)
-            .select('id')
-            .single();
+      const { data: draft, error: insertError } = await service
+        .from('ai_drafts')
+        .insert(draftPayload)
+        .select('id')
+        .single();
 
       if (insertError) {
         console.error('Error adding rewritten feed item to queue:', insertError);
@@ -900,16 +859,14 @@ export async function POST(request: Request) {
         });
       }
 
-      const { data: recentArticles } = await service
-        .from('articles')
-        .select('title, source_url')
-        .eq('status', 'published')
-        .order('published_at', { ascending: false })
-        .limit(120);
-      const knownTitles = (recentArticles || []).map((a) => a.title).filter(Boolean);
-      const knownUrls = new Set(
-        (recentArticles || []).map((a) => (typeof a.source_url === 'string' ? a.source_url.trim() : '')).filter(Boolean)
-      );
+      const fingerprints = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: true,
+        articleLimit: 1000,
+        draftLimit: 600,
+      });
+      const knownRecords: ExistingStoryRecord[] = [...fingerprints.records];
+      const knownUrls = fingerprints.urls;
+      const stagedTitles: string[] = [];
 
       let scheduledCount = 0;
       let skippedCount = 0;
@@ -929,12 +886,20 @@ export async function POST(request: Request) {
           }
 
           const dUrl = typeof d.source_url === 'string' ? d.source_url.trim() : '';
+          const canonDUrl = canonicalizeSourceUrl(dUrl);
           const existingClaims = d.claims && typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {};
           const cleanTitle = sanitizeHeadline((d.source_title || '').trim());
-          if (
-            (dUrl && knownUrls.has(dUrl)) ||
-            knownTitles.some((kt) => areNewsTitlesDuplicate(cleanTitle, kt))
-          ) {
+          const recordsExcludingSelf = knownRecords.filter((rec) => rec.id !== d.id);
+          const preDup = areStoriesDuplicate(
+            {
+              title: cleanTitle,
+              rawTitle: typeof existingClaims.raw_source_title === 'string' ? existingClaims.raw_source_title : undefined,
+              body: d.summary || '',
+              sourceUrl: dUrl,
+            },
+            recordsExcludingSelf,
+          );
+          if (preDup.duplicate) {
             await service
               .from('ai_drafts')
               .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
@@ -972,12 +937,31 @@ export async function POST(request: Request) {
               maxDurationMs: 25_000,
               minSentences: 7,
               maxSentences: 15,
+              existingRecentTitles: [...fingerprints.recentTitles, ...stagedTitles],
             });
             finalTitle = sanitizeHeadline(rewritten.title);
             finalBody = stripExternalSourcesFromText(rewritten.content);
             finalExcerpt = stripLeadingDateline(stripExternalSourcesFromText(rewritten.excerpt));
             finalCategory = rewritten.suggestedCategory || finalCategory;
             finalDistrict = rewritten.suggestedDistrict || finalDistrict;
+
+            const postDup = areStoriesDuplicate(
+              {
+                title: finalTitle,
+                rawTitle: cleanTitle,
+                body: finalBody,
+                sourceUrl: dUrl,
+              },
+              recordsExcludingSelf
+            );
+            if (postDup.duplicate) {
+              await service
+                .from('ai_drafts')
+                .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+                .eq('id', d.id);
+              skippedCount++;
+              continue;
+            }
           }
 
           const geoResult = classifyNewsGeographicalScope(
@@ -1056,8 +1040,16 @@ export async function POST(request: Request) {
             continue;
           }
 
-          knownTitles.push(finalTitle);
-          if (dUrl) knownUrls.add(dUrl);
+          if (canonDUrl) knownUrls.add(canonDUrl);
+          knownRecords.push({
+            id: d.id,
+            source: 'staged',
+            title: finalTitle,
+            rawTitle: cleanTitle,
+            body: finalBody,
+            sourceUrl: dUrl,
+          });
+          stagedTitles.push(finalTitle);
           scheduledDraftIds.push(d.id);
           batchAlertItems.push({
             articleId: d.id,
@@ -1076,7 +1068,14 @@ export async function POST(request: Request) {
           });
           scheduledCount++;
         } catch (err) {
-          console.warn('[AutoApproveBatch] Could not rewrite/schedule draft', d.id, err);
+          if (err instanceof DuplicateTopicError) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+              .eq('id', d.id);
+          } else {
+            console.warn('[AutoApproveBatch] Could not rewrite/schedule draft', d.id, err);
+          }
           skippedCount++;
         }
       }
@@ -1125,24 +1124,24 @@ export async function POST(request: Request) {
         return Response.json({ error: 'Draft not found.' }, { status: 404 });
       }
 
-      // 1. Check duplicate against recent published articles in DB
-      const { data: recentArticles } = await service
-        .from('articles')
-        .select('title')
-        .order('published_at', { ascending: false })
-        .limit(60);
-
-      let isDuplicate = false;
-      let matchedDuplicateTitle: string | null = null;
-      if (recentArticles && recentArticles.length > 0) {
-        for (const art of recentArticles) {
-          if (areNewsTitlesDuplicate(draft.source_title, art.title)) {
-            isDuplicate = true;
-            matchedDuplicateTitle = art.title;
-            break;
-          }
-        }
-      }
+      // 1. Check duplicate against articles and drafts in DB
+      const dupFingerprints = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: true,
+        ignoreDraftId: draft.id,
+        articleLimit: 1000,
+        draftLimit: 600,
+      });
+      const dupPreCheck = areStoriesDuplicate(
+        {
+          title: draft.source_title,
+          body: draft.summary || '',
+          sourceUrl: draft.source_url,
+        },
+        dupFingerprints.records,
+        dupFingerprints.urls
+      );
+      const isDuplicate = dupPreCheck.duplicate;
+      const matchedDuplicateTitle: string | null = dupPreCheck.matchedTitle || null;
 
       // 2. Determine geographic scope with strict 3-tier classifier
       // - Local News: J&K districts (Srinagar, Jammu, Doda, Kishtwar, Bhaderwah, etc.) and civic problems.
@@ -1593,6 +1592,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         });
       }
 
+      const fingerprints = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: false,
+        articleLimit: 1000,
+        draftLimit: 600,
+      });
+      const knownRecords: ExistingStoryRecord[] = [...fingerprints.records];
+      const stagedTitles: string[] = [];
+
       const batchDelayMinutes = resolveAutoPublishDelayMinutes(freshnessSettings?.value);
       let scheduledCount = 0;
       let publishedCount = 0;
@@ -1617,6 +1624,25 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             await service
               .from('ai_drafts')
               .update({ status: 'rejected', reviewed_by: `Auto-Skipped (>${freshnessHours}h Freshness Window)` })
+              .eq('id', d.id);
+            staleCount++;
+            continue;
+          }
+
+          const recordsExcludingSelf = knownRecords.filter((rec) => rec.id !== d.id && rec.source === 'article' || (rec.id !== d.id && rec.source === 'staged') || (rec.id !== d.id && rec.status === 'approved'));
+          const preDup = areStoriesDuplicate(
+            {
+              title: d.source_title || '',
+              rawTitle: typeof existingClaimsObj.raw_source_title === 'string' ? existingClaimsObj.raw_source_title : undefined,
+              body: d.summary || '',
+              sourceUrl: d.source_url,
+            },
+            recordsExcludingSelf
+          );
+          if (preDup.duplicate) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
               .eq('id', d.id);
             staleCount++;
             continue;
@@ -1662,10 +1688,29 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               district: d.district,
               minSentences: 7,
               maxSentences: 15,
+              existingRecentTitles: [...fingerprints.recentTitles, ...stagedTitles],
             });
             title = rewritten.title;
             summary = rewritten.content;
             leadExcerpt = stripLeadingDateline(stripExternalSourcesFromText(rewritten.excerpt));
+          }
+
+          const postDup = areStoriesDuplicate(
+            {
+              title,
+              rawTitle: d.source_title || undefined,
+              body: summary,
+              sourceUrl: d.source_url,
+            },
+            recordsExcludingSelf
+          );
+          if (postDup.duplicate) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+              .eq('id', d.id);
+            staleCount++;
+            continue;
           }
           const geoResult = classifyNewsGeographicalScope(
             title,
@@ -1820,6 +1865,15 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             });
 
             publishedCount++;
+            knownRecords.push({
+              id: newArt.id,
+              source: 'staged',
+              title,
+              rawTitle: d.source_title,
+              body: fullContent,
+              sourceUrl: d.source_url,
+            });
+            stagedTitles.push(title);
           } else {
             // 5-Minute Grace Buffer Mode:
             // Persist rewritten text; hold in Auto-approving only once the owner alert email is confirmed.
@@ -1868,12 +1922,29 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
               dashboardUrl: `${process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.kjcpl.site'}/newsroom/ai-drafts`,
             });
 
+            knownRecords.push({
+              id: d.id,
+              source: 'staged',
+              title,
+              rawTitle: d.source_title,
+              body: summary,
+              sourceUrl: d.source_url,
+            });
+            stagedTitles.push(title);
             scheduledCount++;
           }
         } catch (e) {
-          failedCount++;
-          lastError = e instanceof Error ? e.message : String(e);
-          console.error('Failed to auto-approve draft', d.id, e);
+          if (e instanceof DuplicateTopicError) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+              .eq('id', d.id);
+            staleCount++;
+          } else {
+            failedCount++;
+            lastError = e instanceof Error ? e.message : String(e);
+            console.error('Failed to auto-approve draft', d.id, e);
+          }
         }
       }
 
@@ -2106,13 +2177,13 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         return Response.json({ error: `Could not load pending stories: ${pendingDraftsError.message}` }, { status: 500 });
       }
 
-      const { data: recentArticles } = await service
-        .from('articles')
-        .select('title')
-        .eq('status', 'published')
-        .order('published_at', { ascending: false })
-        .limit(60);
-      const knownTitles = (recentArticles || []).map((a) => a.title).filter(Boolean);
+      const fingerprints = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: true,
+        articleLimit: 1000,
+        draftLimit: 600,
+      });
+      const knownRecords: ExistingStoryRecord[] = [...fingerprints.records];
+      const stagedTitles: string[] = [];
 
       let rewrittenCount = 0;
       let scheduledCount = 0;
@@ -2139,6 +2210,23 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             continue;
           }
 
+          const recordsExcludingSelf = knownRecords.filter((rec) => rec.id !== d.id);
+          const preDup = areStoriesDuplicate(
+            {
+              title: d.source_title || '',
+              body: d.summary || '',
+              sourceUrl: d.source_url,
+            },
+            recordsExcludingSelf
+          );
+          if (preDup.duplicate) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+              .eq('id', d.id);
+            continue;
+          }
+
           const enrichedSource = await fetchSourceArticleContext(d.source_url, d.summary || d.source_title || '');
           const rewritten = await rewriteNewsWithGemini({
             title: d.source_title || '',
@@ -2148,6 +2236,7 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             district: d.district,
             minSentences: 7,
             maxSentences: 15,
+            existingRecentTitles: [...fingerprints.recentTitles, ...stagedTitles],
           });
           const geoResult = classifyNewsGeographicalScope(
             rewritten.title,
@@ -2165,7 +2254,23 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             rawSourceTitle: d.source_title,
             isAiRewritten: true,
           });
-          const isDuplicate = knownTitles.some((kt) => areNewsTitlesDuplicate(rewritten.title, kt));
+          const postDup = areStoriesDuplicate(
+            {
+              title: rewritten.title,
+              rawTitle: d.source_title || undefined,
+              body: rewritten.content,
+              sourceUrl: d.source_url,
+            },
+            recordsExcludingSelf
+          );
+          const isDuplicate = postDup.duplicate;
+          if (isDuplicate) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+              .eq('id', d.id);
+            continue;
+          }
           const shouldAutoSchedule = autoApproveOn && !isDuplicate && aiEvaluation.passed;
           const baseClaims = {
             ...(typeof d.claims === 'object' && !Array.isArray(d.claims) ? d.claims : {}),
@@ -2205,7 +2310,15 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             .eq('id', d.id);
           if (rewriteError) throw rewriteError;
           rewrittenCount++;
-          knownTitles.push(rewritten.title);
+          knownRecords.push({
+            id: d.id,
+            source: 'staged',
+            title: rewritten.title,
+            rawTitle: d.source_title,
+            body: rewritten.content,
+            sourceUrl: d.source_url,
+          });
+          stagedTitles.push(rewritten.title);
           if (shouldAutoSchedule) {
             scheduledCount++;
             scheduledIds.push(d.id);
@@ -2332,6 +2445,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
       const delayMinutes = resolveAutoPublishDelayMinutes(settingsRow?.value);
       const scheduledLiveAt = new Date(Date.now() + delayMinutes * 60 * 1000);
 
+      const instantFingerprints = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: true,
+        articleLimit: 1000,
+        draftLimit: 600,
+      });
+      const instantKnownRecords: ExistingStoryRecord[] = [...instantFingerprints.records];
+      const instantStagedTitles: string[] = [];
+
       let processedCount = 0;
       let approvedCount = 0;
       const scheduledIds: string[] = [];
@@ -2372,6 +2493,28 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           continue;
         }
 
+        const recordsExcludingSelf = instantKnownRecords.filter((rec) => rec.id !== d.id);
+        const preDup = areStoriesDuplicate(
+          {
+            title: d.source_title || '',
+            body: d.summary || '',
+            sourceUrl: d.source_url,
+          },
+          recordsExcludingSelf
+        );
+        if (preDup.duplicate) {
+          await service
+            .from('ai_drafts')
+            .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+            .eq('id', d.id);
+          results.push({
+            id: d.id,
+            error: `Duplicate blocked: matches "${String(preDup.matchedTitle || '').slice(0, 120)}".`,
+            reason: 'stale',
+          });
+          continue;
+        }
+
         let rewritten: Awaited<ReturnType<typeof rewriteNewsWithGemini>>;
         try {
           const enrichedSource = await fetchSourceArticleContext(d.source_url, d.summary || d.source_title || '');
@@ -2383,8 +2526,21 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
             district: d.district,
             minSentences: 7,
             maxSentences: 15,
+            existingRecentTitles: [...instantFingerprints.recentTitles, ...instantStagedTitles],
           });
         } catch (error) {
+          if (error instanceof DuplicateTopicError) {
+            await service
+              .from('ai_drafts')
+              .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+              .eq('id', d.id);
+            results.push({
+              id: d.id,
+              error: error.message.slice(0, 320),
+              reason: 'stale',
+            });
+            continue;
+          }
           console.error('[AiDrafts] Required rewrite failed in instant generation:', d.id, error);
           results.push({
             id: d.id,
@@ -2404,22 +2560,17 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         const originalHeadline = rewritten.title;
         const originalSummary = rewritten.content;
 
-        // Duplicate check
-        const { data: recentArticles } = await service
-          .from('articles')
-          .select('title')
-          .order('published_at', { ascending: false })
-          .limit(40);
-
-        let isDuplicate = false;
-        let matchedDup: string | null = null;
-        for (const art of recentArticles || []) {
-          if (areNewsTitlesDuplicate(originalHeadline, art.title)) {
-            isDuplicate = true;
-            matchedDup = art.title;
-            break;
-          }
-        }
+        const postDup = areStoriesDuplicate(
+          {
+            title: originalHeadline,
+            rawTitle: d.source_title || undefined,
+            body: originalSummary,
+            sourceUrl: d.source_url,
+          },
+          recordsExcludingSelf
+        );
+        const isDuplicate = postDup.duplicate;
+        const matchedDup: string | null = postDup.matchedTitle || null;
 
         const aiEvaluation = runAutomaticAiChecks({
           headline: originalHeadline,
@@ -2469,10 +2620,22 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
                   auto_approved: false,
                   manual_review_required: !aiEvaluation.passed,
                 },
-            status: shouldSchedule ? 'pending' : 'ready',
-            reviewed_by: reviewerName,
+            status: isDuplicate ? 'rejected' : shouldSchedule ? 'pending' : 'ready',
+            reviewed_by: isDuplicate ? 'Auto-Skipped (Duplicate Story)' : reviewerName,
           })
           .eq('id', d.id);
+
+        if (!isDuplicate) {
+          instantKnownRecords.push({
+            id: d.id,
+            source: 'staged',
+            title: originalHeadline,
+            rawTitle: d.source_title,
+            body: originalSummary,
+            sourceUrl: d.source_url,
+          });
+          instantStagedTitles.push(originalHeadline);
+        }
 
         if (shouldSchedule) {
           approvedCount++;
@@ -2676,6 +2839,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         ? await fetchSourceArticleContext(draft.source_url, fullContent)
         : fullContent;
 
+      const dupGuardSet = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: false,
+        ignoreDraftId: draft.id,
+        articleLimit: 1000,
+        draftLimit: 400,
+      });
+      const existingArticlesOnly = dupGuardSet.records.filter((r) => r.source === 'article');
+
       try {
         const rewritten = await rewriteNewsWithGemini({
           title: finalTitle,
@@ -2685,15 +2856,35 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           district: districtVal ? String(districtVal) : null,
           minSentences: 7,
           maxSentences: 15,
+          existingRecentTitles: dupGuardSet.recentTitles,
         });
         finalTitle = rewritten.title;
         finalSummary = stripLeadingDateline(rewritten.excerpt);
         fullContent = rewritten.content;
       } catch (error) {
+        if (error instanceof DuplicateTopicError) {
+          return Response.json({ error: error.message }, { status: 409 });
+        }
         console.error('[AiDrafts] Required rewrite failed during draft conversion:', error);
         return Response.json(
           { error: 'AI could not rewrite this story. It was not converted to an article draft.' },
           { status: 502 }
+        );
+      }
+
+      const finalDupCheck = areStoriesDuplicate(
+        {
+          title: finalTitle,
+          rawTitle: draft.source_title,
+          body: fullContent,
+          sourceUrl: draft.source_url,
+        },
+        existingArticlesOnly
+      );
+      if (finalDupCheck.duplicate) {
+        return Response.json(
+          { error: `Duplicate blocked: this story matches an existing article ("${String(finalDupCheck.matchedTitle || '').slice(0, 140)}").` },
+          { status: 409 }
         );
       }
 
@@ -2951,6 +3142,14 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
         ? await fetchSourceArticleContext(draft.source_url, fullContent)
         : fullContent;
 
+      const dupGuardSet = await loadExistingNewsFingerprintSet(service, {
+        includeRejectedDrafts: false,
+        ignoreDraftId: draft.id,
+        articleLimit: 1000,
+        draftLimit: 400,
+      });
+      const existingArticlesOnly = dupGuardSet.records.filter((r) => r.source === 'article');
+
       try {
         const rewritten = await rewriteNewsWithGemini({
           title: finalTitle,
@@ -2960,15 +3159,35 @@ Return valid JSON with keys: "headline", "excerpt", "summary", "category", "dist
           district: districtVal ? String(districtVal) : null,
           minSentences: 7,
           maxSentences: 15,
+          existingRecentTitles: dupGuardSet.recentTitles,
         });
         finalTitle = rewritten.title;
         finalSummary = stripLeadingDateline(rewritten.excerpt);
         fullContent = rewritten.content;
       } catch (error) {
+        if (error instanceof DuplicateTopicError) {
+          return Response.json({ error: error.message }, { status: 409 });
+        }
         console.error('[AiDrafts] Required rewrite failed during approval:', error);
         return Response.json(
           { error: 'AI could not rewrite this story. It was not published.' },
           { status: 502 }
+        );
+      }
+
+      const finalDupCheck = areStoriesDuplicate(
+        {
+          title: finalTitle,
+          rawTitle: draft.source_title,
+          body: fullContent,
+          sourceUrl: draft.source_url,
+        },
+        existingArticlesOnly
+      );
+      if (finalDupCheck.duplicate) {
+        return Response.json(
+          { error: `Duplicate blocked: this story matches an existing article ("${String(finalDupCheck.matchedTitle || '').slice(0, 140)}").` },
+          { status: 409 }
         );
       }
 

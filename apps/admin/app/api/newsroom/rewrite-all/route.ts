@@ -1,14 +1,16 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
-import { rewriteNewsWithGemini } from '@/lib/newsroom/required-ai-rewrite';
+import { DuplicateTopicError, rewriteNewsWithGemini } from '@/lib/newsroom/required-ai-rewrite';
+import { loadExistingNewsFingerprintSet } from '@/lib/newsroom/duplicate-guard';
 
 export async function POST(request: Request) {
   try {
-    const auth = await authorizeEmployeeRequest(request, 'article.edit');
-    if (!isEmployeeAuthorization(auth)) {
+    let activeAuth = await authorizeEmployeeRequest(request, 'article.edit');
+    if (!isEmployeeAuthorization(activeAuth)) {
       const authCreate = await authorizeEmployeeRequest(request, 'article.create');
       if (!isEmployeeAuthorization(authCreate)) {
-        return auth;
+        return activeAuth;
       }
+      activeAuth = authCreate;
     }
 
     const body = await request.json();
@@ -21,6 +23,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const fingerprints = await loadExistingNewsFingerprintSet(activeAuth.service, {
+      includeRejectedDrafts: false,
+      articleLimit: 250,
+      draftLimit: 100,
+    }).catch(() => ({ recentTitles: [] as string[] }));
+
     const rewritten = await rewriteNewsWithGemini({
       title: typeof title === 'string' ? title : '',
       excerpt: typeof excerpt === 'string' ? excerpt : '',
@@ -28,10 +36,14 @@ export async function POST(request: Request) {
       category: typeof category === 'string' ? category : 'General',
       district: typeof district === 'string' ? district : null,
       preserveSourceLanguage: preserveSourceLanguage === true,
+      existingRecentTitles: fingerprints.recentTitles,
     });
 
     return Response.json({ success: true, ...rewritten });
   } catch (error) {
+    if (error instanceof DuplicateTopicError) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     const message = error instanceof Error ? error.message : 'AI rewrite failed.';
     console.error('[RewriteAllAPI] Rewrite failed:', error);
     return Response.json(

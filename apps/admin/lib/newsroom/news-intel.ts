@@ -20,7 +20,13 @@ import { generateSlug } from './gemini-drafter';
 import { selectThematicSocialImage } from '../social/thematic-images';
 import { getFacebookSettings, postArticleToFacebook } from '../social/facebook';
 import { getConfiguredWireFeeds } from './wire-feeds';
-import { rewriteNewsWithGemini } from './required-ai-rewrite';
+import { DuplicateTopicError, rewriteNewsWithGemini } from './required-ai-rewrite';
+import {
+  areStoriesDuplicate,
+  canonicalizeSourceUrl,
+  loadExistingNewsFingerprintSet,
+  type ExistingStoryRecord,
+} from './duplicate-guard';
 import { fetchSourceArticleContext } from './source-fetcher';
 
 function countIntelSentences(text: string): number {
@@ -512,39 +518,26 @@ export async function runNewsIntelCycle(
     : [];
   const activeModels = rawEnvModels.length > 0 ? rawEnvModels : FALLBACK_FREE_MODELS;
 
-  // Pre-fetch recent articles and drafts to build an in-memory cross-feed deduplication registry
-  const recentKnownTitles: string[] = [];
+  // Pre-fetch articles, drafts (including rejected), and Facebook titles for cross-feed deduplication
+  const cycleFingerprints = await loadExistingNewsFingerprintSet(sb, {
+    includeRejectedDrafts: true,
+    articleLimit: 1000,
+    draftLimit: 600,
+  });
+  const cycleKnownRecords: ExistingStoryRecord[] = [...cycleFingerprints.records];
+  const cycleKnownUrls = cycleFingerprints.urls;
+  const recentKnownTitles: string[] = [...cycleFingerprints.recentTitles];
   try {
-    const { data: recentArticles } = await sb
-      .from('articles')
-      .select('title')
-      .order('created_at', { ascending: false })
-      .limit(150);
-    if (recentArticles) {
-      recentArticles.forEach((a) => {
-        if (a.title) recentKnownTitles.push(a.title);
-      });
-    }
-
-    const { data: recentDrafts } = await sb
-      .from('ai_drafts')
-      .select('source_title')
-      .neq('status', 'rejected')
-      .order('created_at', { ascending: false })
-      .limit(150);
-    if (recentDrafts) {
-      recentDrafts.forEach((d) => {
-        if (d.source_title) recentKnownTitles.push(d.source_title);
-      });
-    }
-
-    // Also pull recent Facebook posts from KJCPL's Facebook page so duplicate news is never re-drafted
     const fbTitles = await fetchRecentFacebookPosts().catch(() => []);
-    if (fbTitles.length > 0) {
-      recentKnownTitles.push(...fbTitles);
+    for (const fbTitle of fbTitles) {
+      recentKnownTitles.push(fbTitle);
+      cycleKnownRecords.push({
+        source: 'staged',
+        title: fbTitle,
+      });
     }
   } catch (cacheErr) {
-    console.warn('[NewsIntel] Could not pre-fetch known titles for deduplication cache:', cacheErr);
+    console.warn('[NewsIntel] Could not pre-fetch Facebook titles for deduplication cache:', cacheErr);
   }
 
   const autoApprovedCycleBatch: Parameters<typeof sendBatchAutoApprovedDigestEmail>[0]['articles'] = [];
@@ -595,7 +588,23 @@ export async function runNewsIntelCycle(
       }
       const pubDate = new Date(rawPublicationDate);
 
-      // Check duplicates in ai_drafts
+      // Multi-layer cross-feed semantic, canonical URL, and body-fact deduplication check
+      const preDup = areStoriesDuplicate(
+        {
+          title,
+          body: (it.contentSnippet || it.content || '').slice(0, 1500),
+          sourceUrl: link,
+        },
+        cycleKnownRecords,
+        cycleKnownUrls
+      );
+      if (preDup.duplicate) {
+        console.log(`[NewsIntel] Skipping duplicate news story (${preDup.reason}): "${title}" matches existing "${preDup.matchedTitle}"`);
+        skipped++;
+        continue;
+      }
+
+      // Check duplicates in ai_drafts (even beyond cached 600 limit)
       const { data: seenDraft, error: seenErr } = await sb
         .from('ai_drafts')
         .select('id')
@@ -611,7 +620,7 @@ export async function runNewsIntelCycle(
         continue;
       }
 
-      // Check duplicates in articles table
+      // Check duplicates in articles table (even beyond cached 1000 limit)
       const { data: seenArticle } = await sb
         .from('articles')
         .select('id')
@@ -619,16 +628,6 @@ export async function runNewsIntelCycle(
         .maybeSingle();
 
       if (seenArticle) {
-        skipped++;
-        continue;
-      }
-
-      // Multi-layer cross-feed semantic deduplication check
-      const matchedKnownTitle = recentKnownTitles.find((known) =>
-        areNewsTitlesDuplicate(title, known)
-      );
-      if (matchedKnownTitle) {
-        console.log(`[NewsIntel] Skipping duplicate news story: "${title}" matches existing "${matchedKnownTitle}"`);
         skipped++;
         continue;
       }
@@ -875,12 +874,36 @@ Text: ${snippet || title}`;
         console.log(`  👤 [NewsIntel] Routed to Manual Editor Review (${aiEvaluation.passed ? 'Auto-pilot disabled' : aiEvaluation.reasons.join('; ')}) [${aiEvaluation.priorityLabel}]: "${cleanEnglishHeadline.slice(0, 60)}..."`);
       }
 
+      const postDup = areStoriesDuplicate(
+        {
+          title: cleanEnglishHeadline,
+          rawTitle: title,
+          body: cleanSummary,
+          sourceUrl: link,
+        },
+        cycleKnownRecords,
+        cycleKnownUrls
+      );
+      if (postDup.duplicate) {
+        skipped++;
+        continue;
+      }
+
       const { error: insertErr } = await sb.from('ai_drafts').insert(payload);
       if (insertErr) {
         console.error(`[NewsIntel] Insert error:`, insertErr.message);
         errors.push(insertErr.message);
       } else {
         made++;
+        const canonLink = canonicalizeSourceUrl(link);
+        if (canonLink) cycleKnownUrls.add(canonLink);
+        cycleKnownRecords.push({
+          source: 'staged',
+          title: cleanEnglishHeadline,
+          rawTitle: title,
+          body: cleanSummary,
+          sourceUrl: link,
+        });
         recentKnownTitles.push(title);
         if (parsed.headline) recentKnownTitles.push(parsed.headline);
 
@@ -953,6 +976,14 @@ export async function processDueAiDrafts(
     const defaultAuthorName = defaultAuthor?.display_name || 'KJCPL Ground Bureau';
 
     const now = new Date();
+    const dueFingerprints = await loadExistingNewsFingerprintSet(sb, {
+      includeRejectedDrafts: false,
+      articleLimit: 1000,
+      draftLimit: 400,
+    }).catch(() => ({ urls: new Set<string>(), records: [] as ExistingStoryRecord[], recentTitles: [] as string[] }));
+    const liveRecords: ExistingStoryRecord[] = dueFingerprints.records.filter(
+      (r) => r.source === 'article' || r.status === 'approved'
+    );
 
     for (const d of pendingDrafts) {
       const claims = d.claims;
@@ -1011,6 +1042,7 @@ export async function processDueAiDrafts(
               maxDurationMs: 20_000,
               minSentences: 7,
               maxSentences: 15,
+              existingRecentTitles: dueFingerprints.recentTitles,
             });
             headline = sanitizeHeadline(rewritten.title) || headline;
             summary = stripExternalSourcesFromText(rewritten.content) || summary;
@@ -1018,6 +1050,13 @@ export async function processDueAiDrafts(
               .replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,30})\s*(?:—|–|-|:)\s*/, '')
               .trim();
           } catch (enrichErr) {
+            if (enrichErr instanceof DuplicateTopicError) {
+              await sb
+                .from('ai_drafts')
+                .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+                .eq('id', d.id);
+              continue;
+            }
             console.warn(`[processDueAiDrafts] Enrichment fallback for ${d.id}:`, enrichErr instanceof Error ? enrichErr.message : enrichErr);
           }
         }
@@ -1030,6 +1069,25 @@ export async function processDueAiDrafts(
           continue;
         }
         summary = sanitizeDateline(summary, geoResult.dateline, geoResult.scope);
+
+        // Pre-publish multi-layer duplicate guard against live articles and intra-batch articles
+        const publishDupCheck = areStoriesDuplicate(
+          {
+            title: headline,
+            rawTitle: typeof claims.raw_source_title === 'string' ? claims.raw_source_title : d.source_title,
+            body: summary,
+            sourceUrl: d.source_url,
+          },
+          liveRecords.filter((r) => r.id !== d.id)
+        );
+        if (publishDupCheck.duplicate) {
+          await sb
+            .from('ai_drafts')
+            .update({ status: 'rejected', reviewed_by: 'Auto-Skipped (Duplicate Story)' })
+            .eq('id', d.id);
+          console.log(`[processDueAiDrafts] Blocked duplicate story "${headline.slice(0, 60)}..." (${publishDupCheck.reason}: matches "${publishDupCheck.matchedTitle}").`);
+          continue;
+        }
 
         // Strict Anti-Copy Gate: Check against original raw wire title (not the AI draft headline)
         const rawWire = (claims.raw_source_title || claims.ai_evaluation?.rawSourceTitle || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1142,6 +1200,15 @@ export async function processDueAiDrafts(
         }
 
         if (liveArticle) {
+          liveRecords.push({
+            id: liveArticle.id,
+            source: 'staged',
+            title: headline,
+            rawTitle: d.source_title,
+            body: summary,
+            sourceUrl: d.source_url,
+          });
+          dueFingerprints.recentTitles.unshift(headline);
           // Version history
           try {
             await sb.from('article_versions').insert({

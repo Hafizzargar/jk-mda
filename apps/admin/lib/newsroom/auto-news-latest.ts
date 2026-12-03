@@ -2,7 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { classifyNewsGeographicalScope } from '../taxonomy-options';
 import { runAutomaticAiChecks } from './ai-checks';
 import { sendAutoApprovedEmailAlert, sendBatchAutoApprovedDigestEmail } from './email-notifier';
-import { rewriteNewsWithGemini } from './required-ai-rewrite';
+import { DuplicateTopicError, rewriteNewsWithGemini } from './required-ai-rewrite';
+import {
+  areStoriesDuplicate,
+  canonicalizeSourceUrl,
+  loadExistingNewsFingerprintSet,
+  type ExistingStoryRecord,
+} from './duplicate-guard';
 import { fetchSourceArticleContext } from './source-fetcher';
 import { sanitizeDateline } from './source-sanitizer';
 import { validateSourceUrl } from './ssrf-guard';
@@ -178,42 +184,13 @@ export async function scanLiveWiresIntoRewriteNews(
     return result;
   }
 
-  const [{ data: articles, error: articlesError }, { data: drafts, error: draftsError }] = await Promise.all([
-    service
-      .from('articles')
-      .select('title, source_url')
-      .eq('status', 'published')
-      .order('created_at', { ascending: false })
-      .limit(250),
-    service
-      .from('ai_drafts')
-      .select('id, status, source_title, source_url, claims')
-      .order('created_at', { ascending: false })
-      .limit(250),
-  ]);
-  if (articlesError) throw new Error(`Could not check published stories: ${articlesError.message}`);
-  if (draftsError) throw new Error(`Could not check Rewrite News queue: ${draftsError.message}`);
-
-  const knownSourceUrls = new Set<string>();
-  const knownTitles: string[] = [];
-  const rejectedDraftsBySourceUrl = new Map<string, { id: string }>();
-  for (const article of articles || []) {
-    if (typeof article.source_url === 'string') knownSourceUrls.add(article.source_url.trim());
-    if (typeof article.title === 'string') knownTitles.push(article.title);
-  }
-  for (const draft of drafts || []) {
-    if (isRetryableNewsDraft(draft.status)) {
-      if (typeof draft.id === 'string' && typeof draft.source_url === 'string') {
-        rejectedDraftsBySourceUrl.set(draft.source_url.trim(), { id: draft.id });
-      }
-      continue;
-    }
-    if (typeof draft.source_url === 'string') knownSourceUrls.add(draft.source_url.trim());
-    if (typeof draft.source_title === 'string') knownTitles.push(draft.source_title);
-    if (isRecord(draft.claims) && typeof draft.claims.raw_source_title === 'string') {
-      knownTitles.push(draft.claims.raw_source_title);
-    }
-  }
+  const fingerprints = await loadExistingNewsFingerprintSet(service, {
+    includeRejectedDrafts: true,
+    articleLimit: 1000,
+    draftLimit: 600,
+  });
+  const knownSourceUrls = fingerprints.urls;
+  const knownRecords: ExistingStoryRecord[] = [...fingerprints.records];
 
   const disabledFeeds: string[] = Array.isArray(settings.disabled_wire_feeds)
     ? settings.disabled_wire_feeds.filter((item): item is string => typeof item === 'string')
@@ -253,7 +230,17 @@ export async function scanLiveWiresIntoRewriteNews(
       continue;
     }
     const sourceUrl = urlValidation.normalizedUrl;
-    if (knownSourceUrls.has(sourceUrl) || hasSimilarNewsHeadline(item.title, [...knownTitles, ...stagedTitles])) {
+    const canonUrl = canonicalizeSourceUrl(sourceUrl);
+    const preCheck = areStoriesDuplicate(
+      {
+        title: item.title,
+        body: plainText(item.contentSnippet),
+        sourceUrl,
+      },
+      knownRecords,
+      knownSourceUrls
+    );
+    if (preCheck.duplicate) {
       result.skippedDuplicate++;
       continue;
     }
@@ -278,8 +265,13 @@ export async function scanLiveWiresIntoRewriteNews(
         maxDurationMs: 20_000,
         minSentences: 7,
         maxSentences: 15,
+        existingRecentTitles: [...fingerprints.recentTitles, ...stagedTitles],
       });
     } catch (rewriteError) {
+      if (rewriteError instanceof DuplicateTopicError) {
+        result.skippedDuplicate++;
+        continue;
+      }
       result.failed++;
       const reason = rewriteError instanceof Error ? rewriteError.message : 'Gemini rewrite failed';
       result.messages.push(`Gemini skipped "${item.title.slice(0, 70)}": ${reason}`);
@@ -300,7 +292,17 @@ export async function scanLiveWiresIntoRewriteNews(
       .trim()
       .slice(0, 320);
 
-    if (hasSimilarNewsHeadline(rewritten.title, [...knownTitles, ...stagedTitles])) {
+    const postCheck = areStoriesDuplicate(
+      {
+        title: rewritten.title,
+        rawTitle: item.title,
+        body: rewrittenSummary,
+        sourceUrl,
+      },
+      knownRecords,
+      knownSourceUrls
+    );
+    if (postCheck.duplicate) {
       result.skippedDuplicate++;
       continue;
     }
@@ -356,19 +358,11 @@ export async function scanLiveWiresIntoRewriteNews(
       status: scheduledLiveAt ? 'pending' : 'ready',
     };
 
-    const existingRejected = rejectedDraftsBySourceUrl.get(sourceUrl);
-    const { data: savedDraft, error: saveError } = existingRejected
-      ? await service
-          .from('ai_drafts')
-          .update({ ...payload, reviewed_by: null, created_at: new Date().toISOString() })
-          .eq('id', existingRejected.id)
-          .select('id')
-          .single()
-      : await service
-          .from('ai_drafts')
-          .insert(payload)
-          .select('id')
-          .single();
+    const { data: savedDraft, error: saveError } = await service
+      .from('ai_drafts')
+      .insert(payload)
+      .select('id')
+      .single();
 
     if (saveError || !savedDraft) {
       if (saveError?.code === '23505') {
@@ -379,8 +373,16 @@ export async function scanLiveWiresIntoRewriteNews(
     }
 
     result.queuedToRewrite++;
-    knownSourceUrls.add(sourceUrl);
-    stagedTitles.push(item.title, rewritten.title);
+    if (canonUrl) knownSourceUrls.add(canonUrl);
+    knownRecords.push({
+      id: savedDraft.id,
+      source: 'staged',
+      title: rewritten.title,
+      rawTitle: item.title,
+      body: rewrittenSummary,
+      sourceUrl,
+    });
+    stagedTitles.push(rewritten.title);
 
     if (scheduledLiveAt) {
       pendingEmailDrafts.push({
@@ -524,47 +526,22 @@ export async function processNewsLatestAutoApproval(
     return result;
   }
 
-  const [{ data: articles, error: articlesError }, { data: drafts, error: draftsError }, { data: attemptsRow, error: attemptsError }] =
-    await Promise.all([
-      service.from('articles')
-        .select('title, source_url')
-        .eq('status', 'published')
-        .order('created_at', { ascending: false })
-        .limit(200),
-      service.from('ai_drafts')
-        .select('id, status, source_title, source_url, claims')
-        .order('created_at', { ascending: false })
-        .limit(200),
-      service.from('site_settings')
-        .select('value')
-        .eq('key', ATTEMPT_SETTINGS_KEY)
-        .maybeSingle(),
-    ]);
-  if (articlesError) throw new Error(`Could not check published stories for duplicates: ${articlesError.message}`);
-  if (draftsError) throw new Error(`Could not check queued stories for duplicates: ${draftsError.message}`);
+  const [fingerprints, { data: attemptsRow, error: attemptsError }] = await Promise.all([
+    loadExistingNewsFingerprintSet(service, {
+      includeRejectedDrafts: true,
+      articleLimit: 1000,
+      draftLimit: 600,
+    }),
+    service
+      .from('site_settings')
+      .select('value')
+      .eq('key', ATTEMPT_SETTINGS_KEY)
+      .maybeSingle(),
+  ]);
   if (attemptsError) throw new Error(`Could not read News Latest rewrite attempts: ${attemptsError.message}`);
 
-  const knownSourceUrls = new Set<string>();
-  const knownTitles: string[] = [];
-  const rejectedDraftsBySourceUrl = new Map<string, { id: string }>();
-  for (const article of articles || []) {
-    if (typeof article.source_url === 'string') knownSourceUrls.add(article.source_url.trim());
-    if (typeof article.title === 'string') knownTitles.push(article.title);
-  }
-  for (const draft of drafts || []) {
-    if (isRetryableNewsDraft(draft.status)) {
-      if (typeof draft.id === 'string' && typeof draft.source_url === 'string') {
-        rejectedDraftsBySourceUrl.set(draft.source_url.trim(), { id: draft.id });
-      }
-      continue;
-    }
-    if (draft.status !== 'pending' && draft.status !== 'ready') continue;
-    if (typeof draft.source_url === 'string') knownSourceUrls.add(draft.source_url.trim());
-    if (typeof draft.source_title === 'string') knownTitles.push(draft.source_title);
-    if (isRecord(draft.claims) && typeof draft.claims.raw_source_title === 'string') {
-      knownTitles.push(draft.claims.raw_source_title);
-    }
-  }
+  const knownSourceUrls = fingerprints.urls;
+  const knownRecords: ExistingStoryRecord[] = [...fingerprints.records];
 
   const disabledFeeds: string[] = Array.isArray(settings.disabled_wire_feeds)
     ? settings.disabled_wire_feeds.filter((item): item is string => typeof item === 'string')
@@ -596,16 +573,22 @@ export async function processNewsLatestAutoApproval(
       continue;
     }
     const sourceUrl = urlValidation.normalizedUrl;
-    if (knownSourceUrls.has(sourceUrl)) {
-      result.skippedSimilar++;
-      continue;
-    }
-    if (hasSimilarNewsHeadline(item.title, [...knownTitles, ...queuedTitles])) {
+    const canonUrl = canonicalizeSourceUrl(sourceUrl);
+    const preCheck = areStoriesDuplicate(
+      {
+        title: item.title,
+        body: plainText(item.contentSnippet),
+        sourceUrl,
+      },
+      knownRecords,
+      knownSourceUrls
+    );
+    if (preCheck.duplicate) {
       result.skippedSimilar++;
       continue;
     }
 
-    const priorAttempt = attempts.find((attempt) => attempt.sourceUrl === sourceUrl);
+    const priorAttempt = attempts.find((attempt) => canonicalizeSourceUrl(attempt.sourceUrl) === (canonUrl || sourceUrl));
     if (
       priorAttempt &&
       Date.now() - Date.parse(priorAttempt.attemptedAt) < RETRY_FAILED_REWRITE_AFTER_MS
@@ -647,6 +630,7 @@ export async function processNewsLatestAutoApproval(
         maxDurationMs: 35_000,
         minSentences: 7,
         maxSentences: 15,
+        existingRecentTitles: [...fingerprints.recentTitles, ...queuedTitles],
       });
       const rawBodyText = plainText(rewritten.content);
       const geo = classifyNewsGeographicalScope(
@@ -662,7 +646,17 @@ export async function processNewsLatestAutoApproval(
         .trim()
         .slice(0, 320);
 
-      if (hasSimilarNewsHeadline(rewritten.title, [...knownTitles, ...queuedTitles])) {
+      const postCheck = areStoriesDuplicate(
+        {
+          title: rewritten.title,
+          rawTitle: item.title,
+          body: rewrittenSummary,
+          sourceUrl,
+        },
+        knownRecords,
+        knownSourceUrls
+      );
+      if (postCheck.duplicate) {
         result.skippedSimilar++;
         continue;
       }
@@ -711,19 +705,11 @@ export async function processNewsLatestAutoApproval(
         claims,
         status: 'pending',
       };
-      const rejectedDraft = rejectedDraftsBySourceUrl.get(sourceUrl);
-      const { data: draft, error: insertError } = rejectedDraft
-        ? await service
-            .from('ai_drafts')
-            .update({ ...draftPayload, reviewed_by: null, created_at: new Date().toISOString() })
-            .eq('id', rejectedDraft.id)
-            .select('id')
-            .single()
-        : await service
-            .from('ai_drafts')
-            .insert(draftPayload)
-            .select('id')
-            .single();
+      const { data: draft, error: insertError } = await service
+        .from('ai_drafts')
+        .insert(draftPayload)
+        .select('id')
+        .single();
       if (insertError) {
         if (insertError.code === '23505') {
           result.skippedSimilar++;
@@ -773,10 +759,21 @@ export async function processNewsLatestAutoApproval(
         result.emailFailures++;
       }
       result.queued++;
-      knownSourceUrls.add(sourceUrl);
-      queuedTitles.push(item.title);
+      if (canonUrl) knownSourceUrls.add(canonUrl);
+      knownRecords.push({
+        id: draft.id,
+        source: 'staged',
+        title: rewritten.title,
+        rawTitle: item.title,
+        body: rewrittenSummary,
+        sourceUrl,
+      });
       queuedTitles.push(rewritten.title);
     } catch (error) {
+      if (error instanceof DuplicateTopicError) {
+        result.skippedSimilar++;
+        continue;
+      }
       result.failed++;
       result.messages.push(error instanceof Error ? error.message : String(error));
       console.error('[AutoNewsLatest] Could not process RSS item:', item.link, error);
