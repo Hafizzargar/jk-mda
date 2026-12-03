@@ -237,6 +237,16 @@ export function AiDraftsWorkspace({
   const [deleteOtpMaskedEmail, setDeleteOtpMaskedEmail] = useState('');
   const [deleteOtpSending, setDeleteOtpSending] = useState(false);
   const [isDeletingRow, setIsDeletingRow] = useState(false);
+  const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([]);
+  const [allMatchingDraftsSelected, setAllMatchingDraftsSelected] = useState(false);
+  const [isSelectingAllDrafts, setIsSelectingAllDrafts] = useState(false);
+  const [showBulkDeleteDraftsModal, setShowBulkDeleteDraftsModal] = useState(false);
+  const [isBulkDeletingDrafts, setIsBulkDeletingDrafts] = useState(false);
+
+  useEffect(() => {
+    setSelectedDraftIds([]);
+    setAllMatchingDraftsSelected(false);
+  }, [activeTab, page, searchQuery]);
 
   // State per draft: verification checkbox & edit state
   const [checkedClaims, setCheckedClaims] = useState<Record<string, boolean>>({});
@@ -1704,6 +1714,134 @@ export function AiDraftsWorkspace({
     }
   }
 
+  function toggleSelectDraft(id: string) {
+    setSelectedDraftIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    setAllMatchingDraftsSelected(false);
+  }
+
+  function toggleSelectAllDrafts(visibleDrafts: AIDraft[]) {
+    if (visibleDrafts.length > 0 && visibleDrafts.every((d) => selectedDraftIds.includes(d.id))) {
+      setSelectedDraftIds([]);
+      setAllMatchingDraftsSelected(false);
+    } else {
+      setSelectedDraftIds(visibleDrafts.map((d) => d.id));
+      setAllMatchingDraftsSelected(false);
+    }
+  }
+
+  async function selectAllMatchingDrafts() {
+    setIsSelectingAllDrafts(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Session expired.');
+
+      const collectedIds: string[] = [];
+      const maxPages = Math.min(10, Math.max(1, Math.ceil((totalCount || filteredDrafts.length) / 50)));
+      for (let p = 1; p <= maxPages; p++) {
+        const params = new URLSearchParams({
+          status: activeTab,
+          page: String(p),
+          limit: '50',
+        });
+        if (searchQuery.trim()) params.set('q', searchQuery.trim());
+        const res = await fetch(`/api/newsroom/ai-drafts?${params.toString()}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !Array.isArray(json.drafts)) break;
+        for (const d of json.drafts) {
+          if (d?.id && !collectedIds.includes(d.id)) collectedIds.push(d.id);
+        }
+        if (json.drafts.length < 50) break;
+      }
+
+      if (collectedIds.length > 0) {
+        setSelectedDraftIds(collectedIds);
+        setAllMatchingDraftsSelected(true);
+        toast.success(`Selected all ${collectedIds.length} matching stories.`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not select all matching stories.');
+    } finally {
+      setIsSelectingAllDrafts(false);
+    }
+  }
+
+  async function handleExecuteBulkDeleteDrafts() {
+    if (selectedDraftIds.length === 0) return;
+    setIsBulkDeletingDrafts(true);
+    const toastId = toast.loading(`Deleting ${selectedDraftIds.length} selected stories...`);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Session expired.');
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'bulk_delete_drafts',
+          draftIds: selectedDraftIds,
+          reason: `Bulk delete from ${activeTab} queue tab`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Bulk deletion failed.');
+
+      toast.success(json.message || `Deleted ${selectedDraftIds.length} stories.`, { id: toastId });
+      setShowBulkDeleteDraftsModal(false);
+      setSelectedDraftIds([]);
+      setAllMatchingDraftsSelected(false);
+      invalidateDraftCache();
+      await loadDrafts(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Bulk deletion failed.', { id: toastId });
+    } finally {
+      setIsBulkDeletingDrafts(false);
+    }
+  }
+
+  async function handleBulkRejectDrafts() {
+    if (selectedDraftIds.length === 0) return;
+    setIsBulkDeletingDrafts(true);
+    const toastId = toast.loading(`Moving ${selectedDraftIds.length} stories to Rejected...`);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Session expired.');
+
+      const res = await fetch('/api/newsroom/ai-drafts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'bulk_reject',
+          draftIds: selectedDraftIds,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Bulk reject failed.');
+
+      toast.success(json.message || `Moved ${selectedDraftIds.length} stories to Rejected.`, { id: toastId });
+      setSelectedDraftIds([]);
+      setAllMatchingDraftsSelected(false);
+      invalidateDraftCache();
+      await loadDrafts(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Bulk reject failed.', { id: toastId });
+    } finally {
+      setIsBulkDeletingDrafts(false);
+    }
+  }
+
   function copyToClipboard(text: string) {
     navigator.clipboard.writeText(text);
     setCopiedSql(true);
@@ -2296,7 +2434,14 @@ export function AiDraftsWorkspace({
           {
             key: 'story',
             header: (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={filteredDrafts.length > 0 && filteredDrafts.every((d) => selectedDraftIds.includes(d.id))}
+                  onChange={() => toggleSelectAllDrafts(filteredDrafts)}
+                  aria-label="Select all stories on this page"
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
                 <span>Story</span>
                 <span className="text-[11px] font-normal text-slate-400">
                   {filteredDrafts.length} of {totalCount || filteredDrafts.length} stor{(totalCount || filteredDrafts.length) === 1 ? 'y' : 'ies'}
@@ -2310,9 +2455,19 @@ export function AiDraftsWorkspace({
               const displayCategory = linked?.category || draft.category;
               const displayDistrict = linked?.district || draft.district;
               const thumbUrl = linked?.featured_image_url || draft.claims?.featured_image_url || null;
+              const isSelected = selectedDraftIds.includes(draft.id);
 
               return (
                 <div className="flex items-start gap-3.5">
+                  <div className="pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelectDraft(draft.id)}
+                      aria-label={`Select story ${displayTitle}`}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                  </div>
                   <div className="w-14 h-11 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 flex items-center justify-center shrink-0 overflow-hidden text-slate-400">
                     {thumbUrl ? (
                       <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
@@ -2754,7 +2909,77 @@ export function AiDraftsWorkspace({
         ];
 
         return (
-          <DataTable<AIDraft>
+          <div className="space-y-3">
+            {selectedDraftIds.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 border border-slate-700/80 px-4 py-3 shadow-lg">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold border border-emerald-500/40">
+                      {selectedDraftIds.length}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-200">
+                      stor{selectedDraftIds.length === 1 ? 'y' : 'ies'} selected
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isBulkDeletingDrafts}
+                      onClick={() => {
+                        setSelectedDraftIds([]);
+                        setAllMatchingDraftsSelected(false);
+                      }}
+                      className="text-slate-400 hover:text-white text-xs px-2 py-1 transition cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                    {activeTab !== 'rejected' && (
+                      <button
+                        type="button"
+                        disabled={isBulkDeletingDrafts}
+                        onClick={() => void handleBulkRejectDrafts()}
+                        className="flex items-center gap-1.5 rounded-lg border border-amber-800/60 bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 text-xs px-3 py-1.5 transition cursor-pointer disabled:opacity-50"
+                      >
+                        ✕ Reject Selected ({selectedDraftIds.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isBulkDeletingDrafts}
+                      onClick={() => setShowBulkDeleteDraftsModal(true)}
+                      className="flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs px-3.5 py-1.5 shadow-md shadow-rose-950/40 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Delete Selected ({selectedDraftIds.length})
+                    </button>
+                  </div>
+                </div>
+
+                {filteredDrafts.length > 0 &&
+                  filteredDrafts.every((d) => selectedDraftIds.includes(d.id)) &&
+                  (totalCount || filteredDrafts.length) > filteredDrafts.length &&
+                  !allMatchingDraftsSelected && (
+                    <div className="flex items-center justify-between rounded-lg bg-slate-800/90 border border-slate-700 px-4 py-2.5 text-xs text-slate-200">
+                      <span>All {filteredDrafts.length} stories on this page are selected.</span>
+                      <button
+                        type="button"
+                        disabled={isSelectingAllDrafts}
+                        onClick={() => void selectAllMatchingDrafts()}
+                        className="text-cyan-400 hover:text-cyan-300 font-semibold underline cursor-pointer"
+                      >
+                        {isSelectingAllDrafts
+                          ? 'Loading matching stories...'
+                          : `Select all ${totalCount} stories in this tab`}
+                      </button>
+                    </div>
+                  )}
+              </div>
+            )}
+
+            <DataTable<AIDraft>
             columns={columns}
             data={filteredDrafts}
             keyExtractor={(d) => d.id}
@@ -2806,6 +3031,7 @@ export function AiDraftsWorkspace({
               },
             }}
           />
+          </div>
         );
       })()}
 
@@ -3344,6 +3570,51 @@ export function AiDraftsWorkspace({
                 className="rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 cursor-pointer"
               >
                 {isDeletingRow ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 10. Bulk Draft Delete Modal for Rewrite News / Auto-approving / Rejected */}
+      {showBulkDeleteDraftsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Delete {selectedDraftIds.length} Selected Stor{selectedDraftIds.length === 1 ? 'y' : 'ies'}?
+                </h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  This will permanently remove {selectedDraftIds.length} unpublished entry{selectedDraftIds.length === 1 ? '' : ' entries'} from the AI queue.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isBulkDeletingDrafts}
+                onClick={() => setShowBulkDeleteDraftsModal(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={isBulkDeletingDrafts}
+                onClick={() => setShowBulkDeleteDraftsModal(false)}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isBulkDeletingDrafts}
+                onClick={() => void handleExecuteBulkDeleteDrafts()}
+                className="rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 cursor-pointer"
+              >
+                {isBulkDeletingDrafts ? 'Deleting...' : `Delete Selected (${selectedDraftIds.length})`}
               </button>
             </div>
           </div>
