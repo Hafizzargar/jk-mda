@@ -19,7 +19,7 @@ import { sanitizeDatelineForScope, determineDatelineForScope } from './ai-synthe
 import { generateSlug } from './gemini-drafter';
 import { selectThematicSocialImage } from '../social/thematic-images';
 import { getFacebookSettings, postArticleToFacebook } from '../social/facebook';
-import { getConfiguredWireFeeds } from './wire-feeds';
+import { getAllConfiguredIntakeFeeds } from './wire-feeds';
 import { DuplicateTopicError, rewriteNewsWithGemini } from './required-ai-rewrite';
 import { recordAiHistoryEvent } from './ai-history-logger';
 import {
@@ -564,7 +564,7 @@ export async function runNewsIntelCycle(
     ? newsroomSettings.disabled_wire_feeds
     : [];
 
-  const allCandidateFeeds = getConfiguredWireFeeds(newsroomSettings, OFFICIAL_NEWS_FEEDS);
+  const allCandidateFeeds = getAllConfiguredIntakeFeeds(newsroomSettings, OFFICIAL_NEWS_FEEDS);
   const activeFeeds = allCandidateFeeds.filter(
     (f) => !disabledFeeds.includes(f.id) && !disabledFeeds.includes(f.url) && !disabledFeeds.includes(f.name)
   );

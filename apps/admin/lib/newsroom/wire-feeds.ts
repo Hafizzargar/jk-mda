@@ -1,5 +1,6 @@
 import type { OfficialNewsFeed } from './news-intel';
 import { normalizeDailyLimit } from './editorial-importance';
+import { facebookChannelsToWireFeeds, getConfiguredFacebookChannels } from './facebook-channels';
 
 export interface ManagedWireFeed extends OfficialNewsFeed {
   id: string;
@@ -64,4 +65,25 @@ export function getConfiguredWireFeeds(
   }
 
   return normalized;
+}
+
+/**
+ * Merges configured Wire Feeds and active Managed Facebook Channels into one
+ * de-duplicated intake feed list for live news collection and auto-approval.
+ */
+export function getAllConfiguredIntakeFeeds(
+  settings: unknown,
+  defaultFeeds: OfficialNewsFeed[]
+): ManagedWireFeed[] {
+  const wireFeeds = getConfiguredWireFeeds(settings, defaultFeeds);
+  const fbFeeds = facebookChannelsToWireFeeds(getConfiguredFacebookChannels(settings));
+  const seenUrls = new Set(wireFeeds.map((f) => f.url));
+  const merged: ManagedWireFeed[] = [...wireFeeds];
+  for (const fb of fbFeeds) {
+    if (!seenUrls.has(fb.url)) {
+      seenUrls.add(fb.url);
+      merged.push(fb);
+    }
+  }
+  return merged;
 }

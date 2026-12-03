@@ -6,7 +6,7 @@ import {
   type OfficialNewsFeed,
 } from './news-intel';
 import { evaluateNewsImportance } from './editorial-importance';
-import { getConfiguredWireFeeds } from './wire-feeds';
+import { getAllConfiguredIntakeFeeds } from './wire-feeds';
 
 export const NEWS_LATEST_CACHE_KEY = 'news_latest_feed_cache';
 export const NEWS_LATEST_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
@@ -95,12 +95,16 @@ async function fetchSingleFeed(
         const link = item.link?.trim();
         if (!title || !link) return [];
         const pubDate = item.isoDate || item.pubDate || '';
+        const snippet = item.contentSnippet || item.summary || item.content || '';
+        if (evaluateNewsImportance(title, snippet).blockedAsFluff) {
+          return [];
+        }
         return [{
           feedName: feed.name,
           title,
           link,
           pubDate,
-          contentSnippet: item.contentSnippet || item.summary || item.content || '',
+          contentSnippet: snippet,
         }];
       })
       .sort((a, b) => parseItemTimestamp(b.pubDate) - parseItemTimestamp(a.pubDate))
@@ -214,7 +218,7 @@ export async function refreshRawNewsFeedCache(
   const disabledFeeds: string[] = Array.isArray(settings?.disabled_wire_feeds)
     ? settings.disabled_wire_feeds
     : [];
-  const activeFeeds = getConfiguredWireFeeds(settings, OFFICIAL_NEWS_FEEDS)
+  const activeFeeds = getAllConfiguredIntakeFeeds(settings, OFFICIAL_NEWS_FEEDS)
     .filter((feed) => !disabledFeeds.includes(feed.id) && !disabledFeeds.includes(feed.url) && !disabledFeeds.includes(feed.name));
   const result = await fetchRawNewsFeeds(activeFeeds);
   if (activeFeeds.length > 0 && result.errors.length === activeFeeds.length) {

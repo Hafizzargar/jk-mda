@@ -117,6 +117,8 @@ export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Prom
 
   const prompt = `You are a careful KJCPL newsroom editor. ${languageInstruction} Preserve only verifiable facts. Do not invent quotes, dates, numbers, official actions, or context. If the source does not contain enough information for a factual rewrite, return "sourceInsufficient": true and do not invent missing details.
 
+ANTI-PROMOTION RULE (STRICT): If the source text is a promotional post, advertisement, grand opening, discount/sale offer, admissions/batch advertisement for a private coaching institute, academy, school, shop, showroom, restaurant, salon, or private business (rather than genuine public-interest news, civic issue, accident, administration work, health impact, or incident), return {"sourceInsufficient": true} immediately.
+
 Rewrite the headline, short excerpt, and full article body with fresh sentence structures. Return JSON only with these fields: "title", "excerpt", "content", "suggestedCategory", "suggestedDistrict", optional "duplicateTopic", optional "duplicateOf", and optional "sourceInsufficient".
 
 Requirements:

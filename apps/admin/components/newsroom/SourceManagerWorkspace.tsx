@@ -57,18 +57,37 @@ interface FamousPersonItem {
   usedToday?: number;
 }
 
+interface FacebookChannelItem {
+  id: string;
+  name: string;
+  facebookUrl: string;
+  feedUrl: string;
+  region: string;
+  district: string | null;
+  category: string;
+  priorityTier: 1 | 2 | 3 | 4;
+  dailyLimit: number;
+  usedToday?: number;
+  status: 'active' | 'disabled';
+  blockPromotions: boolean;
+  notes?: string;
+}
+
 export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
-  const [activeRegistryTab, setActiveRegistryTab] = useState<'feeds' | 'sources' | 'famous'>('feeds');
+  const [activeRegistryTab, setActiveRegistryTab] = useState<'feeds' | 'sources' | 'famous' | 'facebook'>('feeds');
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [wireFeeds, setWireFeeds] = useState<WireFeedItem[]>([]);
   const [famousPersons, setFamousPersons] = useState<FamousPersonItem[]>([]);
+  const [fbChannels, setFbChannels] = useState<FacebookChannelItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showWireModal, setShowWireModal] = useState(false);
   const [showFamousModal, setShowFamousModal] = useState(false);
+  const [showFbModal, setShowFbModal] = useState(false);
   const [editingWireId, setEditingWireId] = useState<string | null>(null);
   const [editingFamousId, setEditingFamousId] = useState<string | null>(null);
+  const [editingFbId, setEditingFbId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [wireName, setWireName] = useState('');
@@ -80,6 +99,20 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
   const [wireLimitDrafts, setWireLimitDrafts] = useState<Record<string, number>>({});
   const [wireBusyId, setWireBusyId] = useState<string | null>(null);
   const [famousBusyId, setFamousBusyId] = useState<string | null>(null);
+  const [fbBusyId, setFbBusyId] = useState<string | null>(null);
+  const [fbLimitDrafts, setFbLimitDrafts] = useState<Record<string, number>>({});
+
+  // Facebook Channel modal form state
+  const [fbName, setFbName] = useState('');
+  const [fbUrl, setFbUrl] = useState('');
+  const [fbFeedUrl, setFbFeedUrl] = useState('');
+  const [fbRegion, setFbRegion] = useState('Chenab Valley');
+  const [fbDistrict, setFbDistrict] = useState('doda');
+  const [fbCategory, setFbCategory] = useState('Local News');
+  const [fbPriority, setFbPriority] = useState<1 | 2 | 3 | 4>(1);
+  const [fbDailyLimit, setFbDailyLimit] = useState<number>(5);
+  const [fbBlockPromotions, setFbBlockPromotions] = useState<boolean>(true);
+  const [fbNotes, setFbNotes] = useState('');
 
   // Famous Person modal form state
   const [famousName, setFamousName] = useState('');
@@ -130,15 +163,17 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
       }
 
       const headers = { Authorization: `Bearer ${sessionData.session.access_token}` };
-      const [sourcesResponse, wiresResponse, famousResponse] = await Promise.all([
+      const [sourcesResponse, wiresResponse, famousResponse, fbResponse] = await Promise.all([
         fetch('/api/newsroom/sources', { headers }),
         fetch('/api/newsroom/youtube/channels', { headers }),
         fetch('/api/newsroom/public-figures', { headers }),
+        fetch('/api/newsroom/facebook-channels', { headers }),
       ]);
-      const [sourcesResult, wiresResult, famousResult] = await Promise.all([
+      const [sourcesResult, wiresResult, famousResult, fbResult] = await Promise.all([
         sourcesResponse.json(),
         wiresResponse.json(),
         famousResponse.json().catch(() => ({ figures: [] })),
+        fbResponse.json().catch(() => ({ channels: [] })),
       ]);
 
       const failures: string[] = [];
@@ -166,6 +201,15 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           nextFamousLimits[p.id] = typeof p.dailyLimit === 'number' ? p.dailyLimit : 2;
         }
         setFamousLimitDrafts(nextFamousLimits);
+      }
+      if (fbResponse.ok && Array.isArray(fbResult.channels)) {
+        const nextFb = fbResult.channels as FacebookChannelItem[];
+        setFbChannels(nextFb);
+        const nextFbLimits: Record<string, number> = {};
+        for (const ch of nextFb) {
+          nextFbLimits[ch.id] = typeof ch.dailyLimit === 'number' ? ch.dailyLimit : 5;
+        }
+        setFbLimitDrafts(nextFbLimits);
       }
       if (failures.length > 0) throw new Error(failures.join(' '));
     } catch (err) {
@@ -450,6 +494,174 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
       });
     } finally {
       setWireBusyId(null);
+    }
+  }
+
+  function openFbModal(channel?: FacebookChannelItem) {
+    setEditingFbId(channel?.id || null);
+    setFbName(channel?.name || '');
+    setFbUrl(channel?.facebookUrl || '');
+    setFbFeedUrl(channel?.feedUrl || '');
+    setFbRegion(channel?.region || 'Chenab Valley');
+    setFbDistrict(channel?.district || '');
+    setFbCategory(channel?.category || 'Local News');
+    setFbPriority(channel?.priorityTier || 1);
+    setFbDailyLimit(typeof channel?.dailyLimit === 'number' ? channel.dailyLimit : 5);
+    setFbBlockPromotions(channel ? channel.blockPromotions !== false : true);
+    setFbNotes(channel?.notes || '');
+    setShowFbModal(true);
+    setMessage(null);
+  }
+
+  async function handleSaveFbChannel(event: FormEvent) {
+    event.preventDefault();
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+      const method = editingFbId ? 'PATCH' : 'POST';
+      const res = await fetch('/api/newsroom/facebook-channels', {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          ...(editingFbId ? { id: editingFbId } : {}),
+          name: fbName.trim(),
+          facebookUrl: fbUrl.trim(),
+          feedUrl: fbFeedUrl.trim(),
+          region: fbRegion.trim(),
+          district: fbDistrict.trim() || null,
+          category: fbCategory.trim(),
+          priorityTier: fbPriority,
+          dailyLimit: fbDailyLimit,
+          blockPromotions: fbBlockPromotions,
+          notes: fbNotes.trim(),
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Could not save Facebook channel.');
+
+      setShowFbModal(false);
+      setMessage({ text: result.message || 'Facebook channel saved cleanly.', type: 'success' });
+      await loadSources();
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to save Facebook channel.',
+        type: 'error',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleFbChannel(channel: FacebookChannelItem) {
+    setFbBusyId(channel.id);
+    setMessage(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+      const nextStatus = channel.status === 'active' ? 'disabled' : 'active';
+      const res = await fetch('/api/newsroom/facebook-channels', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          id: channel.id,
+          action: 'toggle_status',
+          status: nextStatus,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Could not update channel status.');
+
+      setFbChannels((prev) =>
+        prev.map((c) => (c.id === channel.id ? { ...c, status: nextStatus } : c))
+      );
+      setMessage({
+        text: `${channel.name} ${nextStatus === 'active' ? 'enabled' : 'disabled'}.`,
+        type: 'success',
+      });
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to toggle Facebook channel.',
+        type: 'error',
+      });
+    } finally {
+      setFbBusyId(null);
+    }
+  }
+
+  async function handleUpdateFbDailyLimit(channel: FacebookChannelItem, newLimit: number) {
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(newLimit) || 0)));
+    if (clamped === channel.dailyLimit) return;
+    setFbBusyId(channel.id);
+    setMessage(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+      const res = await fetch('/api/newsroom/facebook-channels', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          id: channel.id,
+          action: 'update_daily_limit',
+          dailyLimit: clamped,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Could not update daily limit.');
+
+      setFbChannels((prev) =>
+        prev.map((c) => (c.id === channel.id ? { ...c, dailyLimit: clamped } : c))
+      );
+      setMessage({
+        text: `${channel.name} daily quota saved (${clamped}/day).`,
+        type: 'success',
+      });
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to update daily limit.',
+        type: 'error',
+      });
+    } finally {
+      setFbBusyId(null);
+    }
+  }
+
+  async function handleDeleteFbChannel(channel: FacebookChannelItem) {
+    if (!confirm(`Remove Facebook channel "${channel.name}" from monitoring?`)) return;
+    setFbBusyId(channel.id);
+    setMessage(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return;
+      const res = await fetch(`/api/newsroom/facebook-channels?id=${encodeURIComponent(channel.id)}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Could not delete channel.');
+
+      setFbChannels((prev) => prev.filter((c) => c.id !== channel.id));
+      setMessage({ text: result.message || `Removed "${channel.name}".`, type: 'success' });
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to remove Facebook channel.',
+        type: 'error',
+      });
+    } finally {
+      setFbBusyId(null);
     }
   }
 
@@ -778,10 +990,21 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
               </Button>
             </>
           )}
+          {activeRegistryTab === 'facebook' && (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              icon="+"
+              onClick={() => openFbModal()}
+            >
+              Add Social / FB Channel
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* 3 Sub-Tabs: 1. Feeds | 2. Source & Authority | 3. Famous Person */}
+      {/* 4 Sub-Tabs: 1. Feeds | 2. Source & Authority | 3. Famous Person | 4. FB Channels */}
       <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
         <button
           type="button"
@@ -828,6 +1051,22 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           <span>3. Famous Person</span>
           <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] dark:bg-slate-800">
             {famousPersons.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveRegistryTab('facebook')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+            activeRegistryTab === 'facebook'
+              ? 'border-blue-500 bg-blue-50 text-blue-900 shadow-2xs dark:bg-blue-950/60 dark:text-blue-200'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <span>📱</span>
+          <span>4. Social Media (FB)</span>
+          <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] dark:bg-slate-800">
+            {fbChannels.length}
           </span>
         </button>
       </div>
@@ -1297,6 +1536,305 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           </table>
         </div>
       </section>
+      )}
+
+      {/* Tab 4: Regional Facebook News Channels (Doda, Kishtwar, Bhaderwah, Leh, Kargil, Reasi, Udhampur, Remote Areas) */}
+      {activeRegistryTab === 'facebook' && (
+      <section className="mt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+              Regional Facebook News Channels &amp; Daily Wires (No Institute/Shop Promotions)
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Covers Doda, Kishtwar, Bhaderwah, Leh, Fast Kargil, Reasi, Udhampur &amp; remote blocks. Strictly blocks shop, coaching institute, and business ads.
+            </p>
+          </div>
+          <Button type="button" variant="primary" size="sm" onClick={() => openFbModal()}>
+            + Add FB Channel
+          </Button>
+        </div>
+
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <table className="min-w-[980px] divide-y divide-slate-200 text-left text-xs dark:divide-slate-800 w-full">
+            <thead className="bg-slate-50 font-mono text-[11px] font-bold uppercase text-slate-500 dark:bg-slate-800/60">
+              <tr>
+                <th className="px-4 py-3">Channel &amp; Facebook / Daily URL</th>
+                <th className="px-4 py-3">Region &amp; District</th>
+                <th className="px-4 py-3">Daily Limit</th>
+                <th className="px-4 py-3">Promo Guard</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {loading ? (
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Loading regional Facebook channels...</td></tr>
+              ) : fbChannels.length === 0 ? (
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">No Facebook channels added yet.</td></tr>
+              ) : fbChannels.map((ch) => {
+                const draftLimit = fbLimitDrafts[ch.id] ?? ch.dailyLimit ?? 5;
+                const used = ch.usedToday ?? 0;
+                return (
+                  <tr key={ch.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-3 max-w-sm">
+                      <p className="font-bold text-slate-900 dark:text-white">{ch.name}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] font-mono">
+                        <a
+                          href={ch.facebookUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:underline dark:text-blue-400 truncate max-w-[260px]"
+                        >
+                          FB: {ch.facebookUrl}
+                        </a>
+                        <span className="text-slate-300 dark:text-slate-700">|</span>
+                        <a
+                          href={ch.feedUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-cyan-600 hover:underline dark:text-cyan-400"
+                        >
+                          Daily Stream ↗
+                        </a>
+                      </div>
+                      {ch.notes && (
+                        <p className="mt-1 text-[11px] text-slate-500 line-clamp-1">{ch.notes}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">{ch.region}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {ch.district ? `📍 ${ch.district} · ` : ''}{ch.category} · Tier {ch.priorityTier}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          aria-label={`Daily limit for ${ch.name}`}
+                          value={draftLimit}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                            setFbLimitDrafts((prev) => ({ ...prev, [ch.id]: val }));
+                          }}
+                          onBlur={() => void handleUpdateFbDailyLimit(ch, draftLimit)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleUpdateFbDailyLimit(ch, draftLimit);
+                            }
+                          }}
+                          disabled={fbBusyId === ch.id}
+                          className="w-14 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                        <span className="text-[11px] font-semibold text-slate-500">/ day</span>
+                        {draftLimit !== ch.dailyLimit && (
+                          <button
+                            type="button"
+                            onClick={() => void handleUpdateFbDailyLimit(ch, draftLimit)}
+                            disabled={fbBusyId === ch.id}
+                            className="rounded-md bg-blue-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-blue-500 cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1 font-mono text-[10px] text-slate-400">
+                        {used} / {ch.dailyLimit} today
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300">
+                        {ch.blockPromotions ? 'No Shop/Inst. Ads' : 'Standard'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span
+                        className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
+                          ch.status === 'active'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {ch.status === 'active' ? 'ACTIVE' : 'DISABLED'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={fbBusyId === ch.id}
+                        onClick={() => openFbModal(ch)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={ch.status === 'active' ? 'amber' : 'secondary'}
+                        disabled={fbBusyId === ch.id}
+                        onClick={() => void handleToggleFbChannel(ch)}
+                      >
+                        {ch.status === 'active' ? 'Disable' : 'Enable'}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        disabled={fbBusyId === ch.id}
+                        onClick={() => void handleDeleteFbChannel(ch)}
+                      >
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      )}
+
+      {/* Add / Edit Facebook Channel Modal */}
+      {showFbModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <form onSubmit={handleSaveFbChannel} className="w-full max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto text-xs font-semibold">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                {editingFbId ? 'Edit Regional Facebook Channel' : 'Add Regional Facebook Channel'}
+              </h2>
+              <button type="button" onClick={() => setShowFbModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">Channel / Page Name</label>
+              <input
+                required
+                placeholder="e.g. Fast Kargil Daily Updates (FB)"
+                value={fbName}
+                onChange={(e) => setFbName(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">Facebook Page URL</label>
+              <input
+                required
+                type="url"
+                placeholder="https://www.facebook.com/TheChenabTimes"
+                value={fbUrl}
+                onChange={(e) => setFbUrl(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">
+                Daily News RSS / Feed URL (Optional — auto-built from region if empty)
+              </label>
+              <input
+                type="url"
+                placeholder="Leave blank to auto-monitor this channel & region daily"
+                value={fbFeedUrl}
+                onChange={(e) => setFbFeedUrl(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Region</label>
+                <input
+                  required
+                  placeholder="Chenab Valley / Kargil & Ladakh"
+                  value={fbRegion}
+                  onChange={(e) => setFbRegion(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">District (Optional)</label>
+                <input
+                  placeholder="doda / kishtwar / kargil / reasi"
+                  value={fbDistrict}
+                  onChange={(e) => setFbDistrict(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Daily Limit</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={fbDailyLimit}
+                  onChange={(e) => setFbDailyLimit(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono font-bold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Category</label>
+                <input
+                  required
+                  value={fbCategory}
+                  onChange={(e) => setFbCategory(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Priority Tier</label>
+                <select
+                  value={fbPriority}
+                  onChange={(e) => setFbPriority(Number(e.target.value) as 1 | 2 | 3 | 4)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  <option value={1}>Tier 1 — Regional / Remote Focus</option>
+                  <option value={2}>Tier 2 — National</option>
+                  <option value={3}>Tier 3 — Strategic</option>
+                  <option value={4}>Tier 4 — Global</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-700 dark:text-slate-300">Coverage Notes (optional)</label>
+              <input
+                placeholder="e.g. Covers Reasi, Katra & Mahore local issues"
+                value={fbNotes}
+                onChange={(e) => setFbNotes(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={fbBlockPromotions}
+                onChange={(e) => setFbBlockPromotions(e.target.checked)}
+                className="rounded border-slate-300"
+              />
+              <span className="text-slate-700 dark:text-slate-200">
+                Strictly block institute, shop, store, showroom &amp; business promotions
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <Button type="button" variant="secondary" size="md" onClick={() => setShowFbModal(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting} isLoading={submitting}>
+                {submitting ? 'Saving...' : editingFbId ? 'Save Changes' : 'Add FB Channel'}
+              </Button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Add Source Modal */}

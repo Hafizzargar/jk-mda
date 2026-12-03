@@ -20,7 +20,7 @@ import {
 import { fetchSourceArticleContext } from './source-fetcher';
 import { sanitizeDateline } from './source-sanitizer';
 import { validateSourceUrl } from './ssrf-guard';
-import { getConfiguredWireFeeds } from './wire-feeds';
+import { getAllConfiguredIntakeFeeds } from './wire-feeds';
 import {
   areNewsTitlesDuplicate,
   isNewsWithinFreshnessWindow,
@@ -203,7 +203,7 @@ export async function scanLiveWiresIntoRewriteNews(
   const disabledFeeds: string[] = Array.isArray(settings.disabled_wire_feeds)
     ? settings.disabled_wire_feeds.filter((item): item is string => typeof item === 'string')
     : [];
-  const feeds = getConfiguredWireFeeds(settings, OFFICIAL_NEWS_FEEDS).filter((feed) =>
+  const feeds = getAllConfiguredIntakeFeeds(settings, OFFICIAL_NEWS_FEEDS).filter((feed) =>
     !disabledFeeds.includes(feed.id) &&
     !disabledFeeds.includes(feed.url) &&
     !disabledFeeds.includes(feed.name)
@@ -606,7 +606,7 @@ export async function processNewsLatestAutoApproval(
   const disabledFeeds: string[] = Array.isArray(settings.disabled_wire_feeds)
     ? settings.disabled_wire_feeds.filter((item): item is string => typeof item === 'string')
     : [];
-  const feeds = getConfiguredWireFeeds(settings, OFFICIAL_NEWS_FEEDS).filter((feed) =>
+  const feeds = getAllConfiguredIntakeFeeds(settings, OFFICIAL_NEWS_FEEDS).filter((feed) =>
     !disabledFeeds.includes(feed.id) &&
     !disabledFeeds.includes(feed.url) &&
     !disabledFeeds.includes(feed.name)

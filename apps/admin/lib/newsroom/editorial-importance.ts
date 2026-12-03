@@ -69,6 +69,29 @@ const UNNECESSARY_FLUFF_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
   },
 ];
 
+// Explicit commercial self-promotion: coaching institutes, academies, shops, boutiques, showrooms, ads
+const COMMERCIAL_SELF_PROMO_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
+  {
+    label: 'Coaching Institute / Tuition / Admission Promotion',
+    pattern:
+      /\b(?:admissions?\s+open|enroll\s+now|enrol\s+now|register\s+today|new\s+batch(?:es)?\s+(?:starting|starts|commencing)|coaching\s+(?:institute|centre|center|classes)\s+(?:for|launches|opens|offers)|tuition\s+(?:classes|centre|center)|scholarship\s+cum\s+admission|limited\s+seats?\s+(?:available|left)|crash\s+course\s+(?:for|batch)|free\s+demo\s+class(?:es)?|join\s+our\s+(?:academy|institute|coaching))\b/i,
+  },
+  {
+    label: 'Shop / Showroom / Local Business Advertisement',
+    pattern:
+      /\b(?:grand\s+opening\s+of|now\s+open\s+(?:in|at)\b|visit\s+(?:our\s+)?(?:shop|store|showroom|outlet|boutique|clinic|salon)|inaugurates?\s+(?:new\s+)?(?:shop|store|showroom|outlet|boutique|jewellery|salon|restaurant|cafe|bakery)|flat\s+\d{1,2}%\s*off|upto\s+\d{1,2}%\s*(?:off|discount)|bumper\s+(?:offer|sale|discount)|mega\s+(?:sale|discount|exchange\s+offer)|festive\s+(?:bonanza|sale|offer)|special\s+discount\s+on|book\s+your\s+(?:slot|order|appointment)\s+now|call\s+(?:us\s+)?(?:now|today)\s+(?:at|on)\s+\+?\d|whatsapp\s+(?:us\s+)?(?:at|on)\s+\+?\d|deals?\s+in\s+all\s+kinds\s+of|exclusive\s+collection\s+at|best\s+price\s+guaranteed|paid\s+promotion|advertisement|sponsored\s+post)\b/i,
+  },
+  {
+    label: 'Real Estate / Commercial Plot / Salon & Banquet Promotion',
+    pattern:
+      /\b(?:plots?\s+for\s+sale|residential\s+plots?\s+(?:available|booking)|book\s+your\s+(?:flat|plot|villa|banquet)|wedding\s+hall\s+booking|bridal\s+makeup\s+package|bridal\s+package|opening\s+shortly\s+at)\b/i,
+  },
+];
+
+// Hard civic/public-safety keywords that override fluff only if story is an actual incident/enforcement action
+const HARD_PUBLIC_INCIDENT_PATTERN =
+  /\b(?:fire\b|blaze|accident|crash|killed|injured|arrested|seized|raided|sealed|sealed\s+by|scam|fraud|protest|protests|collapse|collapsed|flood|landslide|closure)\b/i;
+
 export function normalizeDailyLimit(value: unknown, fallback = 5): number {
   const parsed = typeof value === 'number'
     ? value
@@ -102,10 +125,23 @@ export function getFeedDailyLimit(feed: { name?: string; url?: string; dailyLimi
   return normalizeDailyLimit(feed.dailyLimit, fallback);
 }
 
+export function isPromotionalOrSponsoredPost(title: string, snippetOrBody = ''): {
+  promotional: boolean;
+  reason?: string;
+} {
+  const combined = `${title || ''} ${snippetOrBody || ''}`.trim();
+  if (!combined) return { promotional: false };
+  const matchedPromo = COMMERCIAL_SELF_PROMO_PATTERNS.find((item) => item.pattern.test(combined));
+  if (matchedPromo && !HARD_PUBLIC_INCIDENT_PATTERN.test(combined)) {
+    return { promotional: true, reason: matchedPromo.label };
+  }
+  return { promotional: false };
+}
+
 /**
  * Evaluates editorial importance so wars, accidents, incidents, works progress,
- * hospital effects, civic issues, and dangers rank highest while promotional business
- * and lifestyle fluff without civic stakes is filtered out.
+ * hospital effects, civic issues, and dangers rank highest while promotional business,
+ * coaching institute, shop/store ads, and lifestyle fluff without civic stakes is filtered out.
  */
 export function evaluateNewsImportance(
   title: string,
@@ -115,6 +151,17 @@ export function evaluateNewsImportance(
   const combined = `${title || ''} ${snippetOrBody || ''} ${category || ''}`.trim();
   if (!combined) {
     return { important: true, blockedAsFluff: false, score: 0, matchedSignals: [] };
+  }
+
+  const promoCheck = isPromotionalOrSponsoredPost(title, snippetOrBody);
+  if (promoCheck.promotional) {
+    return {
+      important: false,
+      blockedAsFluff: true,
+      score: -150,
+      matchedSignals: [],
+      reason: `Blocked promotional post (${promoCheck.reason})`,
+    };
   }
 
   let score = 0;
