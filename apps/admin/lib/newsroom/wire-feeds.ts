@@ -1,7 +1,9 @@
 import type { OfficialNewsFeed } from './news-intel';
+import { normalizeDailyLimit } from './editorial-importance';
 
 export interface ManagedWireFeed extends OfficialNewsFeed {
   id: string;
+  dailyLimit?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -20,6 +22,12 @@ function normalizeFeed(value: unknown): ManagedWireFeed | null {
     ? tier as 1 | 2 | 3 | 4
     : 3;
 
+  const hasExplicitLimit =
+    value.dailyLimit !== undefined &&
+    value.dailyLimit !== null &&
+    value.dailyLimit !== '' &&
+    Number.isFinite(Number(value.dailyLimit));
+
   return {
     id: typeof value.id === 'string' && value.id.trim() ? value.id.trim() : url,
     name,
@@ -27,6 +35,7 @@ function normalizeFeed(value: unknown): ManagedWireFeed | null {
     priorityTier,
     region: typeof value.region === 'string' && value.region.trim() ? value.region.trim() : 'Jammu & Kashmir',
     category: typeof value.category === 'string' && value.category.trim() ? value.category.trim() : 'Regional News',
+    ...(hasExplicitLimit ? { dailyLimit: normalizeDailyLimit(value.dailyLimit) } : {}),
   };
 }
 

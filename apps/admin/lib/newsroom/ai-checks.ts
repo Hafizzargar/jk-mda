@@ -12,6 +12,7 @@
  */
 
 import { COMPETITOR_OUTLETS } from './source-sanitizer';
+import { evaluateNewsImportance } from './editorial-importance';
 
 export type EditorialPriority =
   | 'P1_JAMMU_KASHMIR'
@@ -290,6 +291,16 @@ export function runAutomaticAiChecks(input: {
       relevanceNotes.push('Detected promotional / commercial spam keywords');
       break;
     }
+  }
+
+  // Check promotional fluff / non-important corporate business PR
+  const importanceEval = evaluateNewsImportance(headline, summary, category);
+  if (importanceEval.blockedAsFluff) {
+    relevancePassed = false;
+    relevanceScore = 0;
+    relevanceNotes.push(
+      importanceEval.reason || 'Low-priority business promotion or entertainment fluff (not public-interest news)'
+    );
   }
 
   // Check category validity

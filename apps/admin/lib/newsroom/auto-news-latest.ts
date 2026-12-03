@@ -9,6 +9,13 @@ import {
   loadExistingNewsFingerprintSet,
   type ExistingStoryRecord,
 } from './duplicate-guard';
+import {
+  countTodaysStoriesBySource,
+  evaluateNewsImportance,
+  getCountForFeedToday,
+  getFeedDailyLimit,
+  recordStoryForFeedToday,
+} from './editorial-importance';
 import { fetchSourceArticleContext } from './source-fetcher';
 import { sanitizeDateline } from './source-sanitizer';
 import { validateSourceUrl } from './ssrf-guard';
@@ -202,12 +209,21 @@ export async function scanLiveWiresIntoRewriteNews(
   );
   const feedByName = new Map(feeds.map((feed) => [feed.name, feed]));
 
-  const prioritizedItems = [...refreshed.items].sort((a, b) => {
-    const tierA = feedByName.get(a.feedName)?.priorityTier ?? 3;
-    const tierB = feedByName.get(b.feedName)?.priorityTier ?? 3;
-    if (tierA !== tierB) return tierA - tierB;
-    return Date.parse(b.pubDate || '') - Date.parse(a.pubDate || '');
-  });
+  const todayUsage = await countTodaysStoriesBySource(service);
+
+  const prioritizedItems = [...refreshed.items]
+    .filter((item) => !evaluateNewsImportance(item.title, item.contentSnippet, feedByName.get(item.feedName)?.category).blockedAsFluff)
+    .sort((a, b) => {
+      const feedA = feedByName.get(a.feedName);
+      const feedB = feedByName.get(b.feedName);
+      const tierA = feedA?.priorityTier ?? 3;
+      const tierB = feedB?.priorityTier ?? 3;
+      if (tierA !== tierB) return tierA - tierB;
+      const impA = evaluateNewsImportance(a.title, a.contentSnippet, feedA?.category).score;
+      const impB = evaluateNewsImportance(b.title, b.contentSnippet, feedB?.category).score;
+      if (impB !== impA) return impB - impA;
+      return Date.parse(b.pubDate || '') - Date.parse(a.pubDate || '');
+    });
 
   const maxQueue = Math.max(1, Math.min(10, Math.floor(requestedLimit) || 5));
   const stagedTitles: string[] = [];
@@ -222,6 +238,12 @@ export async function scanLiveWiresIntoRewriteNews(
     if (result.queuedToRewrite >= maxQueue) break;
     if (!isNewsWithinFreshnessWindow(item.pubDate, freshnessHours)) {
       result.skippedStale++;
+      continue;
+    }
+
+    const feed = feedByName.get(item.feedName);
+    const feedLimit = feed ? getFeedDailyLimit(feed) : 5;
+    if (getCountForFeedToday(feed || { name: item.feedName, url: item.link }, todayUsage) >= feedLimit) {
       continue;
     }
 
@@ -252,7 +274,6 @@ export async function scanLiveWiresIntoRewriteNews(
       continue;
     }
 
-    const feed = feedByName.get(item.feedName);
     const enrichedSourceText = await fetchSourceArticleContext(sourceUrl, sourceText);
     let rewritten;
     try {
@@ -373,6 +394,7 @@ export async function scanLiveWiresIntoRewriteNews(
     }
 
     result.queuedToRewrite++;
+    recordStoryForFeedToday(feed || { name: item.feedName, url: sourceUrl }, todayUsage, item.title);
     if (canonUrl) knownSourceUrls.add(canonUrl);
     knownRecords.push({
       id: savedDraft.id,
@@ -552,7 +574,21 @@ export async function processNewsLatestAutoApproval(
     !disabledFeeds.includes(feed.name)
   );
   const feedByName = new Map(feeds.map((feed) => [feed.name, feed]));
-  items = items.filter((item) => feedByName.has(item.feedName));
+  const todayUsage = await countTodaysStoriesBySource(service);
+  items = items
+    .filter((item) => feedByName.has(item.feedName))
+    .filter((item) => !evaluateNewsImportance(item.title, item.contentSnippet, feedByName.get(item.feedName)?.category).blockedAsFluff)
+    .sort((a, b) => {
+      const feedA = feedByName.get(a.feedName);
+      const feedB = feedByName.get(b.feedName);
+      const tierA = feedA?.priorityTier ?? 3;
+      const tierB = feedB?.priorityTier ?? 3;
+      if (tierA !== tierB) return tierA - tierB;
+      const impA = evaluateNewsImportance(a.title, a.contentSnippet, feedA?.category).score;
+      const impB = evaluateNewsImportance(b.title, b.contentSnippet, feedB?.category).score;
+      if (impB !== impA) return impB - impA;
+      return Date.parse(b.pubDate || '') - Date.parse(a.pubDate || '');
+    });
   let attempts = readAttempts(attemptsRow?.value)
     .filter((attempt) => Date.now() - Date.parse(attempt.attemptedAt) < 24 * 60 * 60 * 1000);
   const maxStories = Math.max(1, Math.min(3, Math.floor(requestedLimit) || 1));
@@ -563,6 +599,12 @@ export async function processNewsLatestAutoApproval(
 
     if (!isNewsWithinFreshnessWindow(item.pubDate, freshnessHours)) {
       result.skippedStale++;
+      continue;
+    }
+
+    const feed = feedByName.get(item.feedName);
+    const feedLimit = feed ? getFeedDailyLimit(feed) : 5;
+    if (getCountForFeedToday(feed || { name: item.feedName, url: item.link }, todayUsage) >= feedLimit) {
       continue;
     }
 
@@ -759,6 +801,7 @@ export async function processNewsLatestAutoApproval(
         result.emailFailures++;
       }
       result.queued++;
+      recordStoryForFeedToday(feed || { name: item.feedName, url: sourceUrl }, todayUsage, item.title);
       if (canonUrl) knownSourceUrls.add(canonUrl);
       knownRecords.push({
         id: draft.id,

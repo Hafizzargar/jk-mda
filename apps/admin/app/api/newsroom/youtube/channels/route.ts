@@ -2,6 +2,13 @@ import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employe
 import { resolveChannelFromUrlOrHandle } from '@/lib/newsroom/youtube-monitor';
 import { OFFICIAL_NEWS_FEEDS } from '@/lib/newsroom/news-intel';
 import { getConfiguredWireFeeds, type ManagedWireFeed } from '@/lib/newsroom/wire-feeds';
+import {
+  countTodaysStoriesBySource,
+  getCountForFeedToday,
+  getDefaultFeedDailyLimit,
+  getFeedDailyLimit,
+  normalizeDailyLimit,
+} from '@/lib/newsroom/editorial-importance';
 import { validateSourceUrl } from '@/lib/newsroom/ssrf-guard';
 
 function getSettingsRecord(value: unknown): Record<string, unknown> {
@@ -68,12 +75,15 @@ export async function GET(request: Request) {
 
     const settings = getSettingsRecord(settingsRow?.value);
     const disabledFeeds = getDisabledWireFeeds(settings);
+    const todayUsage = await countTodaysStoriesBySource(service);
     const wireFeeds = getConfiguredWireFeeds(settings, OFFICIAL_NEWS_FEEDS).map((feed) => {
       const isDisabled = disabledFeeds.includes(feed.id) ||
         disabledFeeds.includes(feed.url) ||
         disabledFeeds.includes(feed.name);
       return {
         ...feed,
+        dailyLimit: getFeedDailyLimit(feed),
+        usedToday: getCountForFeedToday(feed, todayUsage),
         type: 'rss',
         status: isDisabled ? 'disabled' : 'active',
         pollInterval: 'Every 30 min (Autonomous)',
@@ -151,6 +161,11 @@ export async function POST(request: Request) {
         return Response.json({ error: 'This wire feed is already registered.' }, { status: 409 });
       }
 
+      const dailyLimit = normalizeDailyLimit(
+        body.dailyLimit,
+        getDefaultFeedDailyLimit(`${wireName} ${normalizedUrl}`)
+      );
+
       const newFeed: ManagedWireFeed = {
         id: crypto.randomUUID(),
         name: wireName,
@@ -158,6 +173,7 @@ export async function POST(request: Request) {
         region,
         category,
         priorityTier,
+        dailyLimit,
       };
       const disabledFeeds = withoutDisabledFeed(getDisabledWireFeeds(currentSettings), newFeed);
       const { error: saveError } = await auth.service.from('site_settings').upsert({
@@ -293,6 +309,53 @@ export async function PATCH(request: Request) {
       });
     }
 
+    if (body.action === 'update_wire_limit') {
+      const wireId = typeof body.wire_id === 'string' ? body.wire_id.trim() : '';
+      if (!wireId) {
+        return Response.json({ error: 'wire_id is required.' }, { status: 400 });
+      }
+
+      const { data: settingsRow, error: settingsError } = await auth.service
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'newsroom_auto_pilot')
+        .maybeSingle();
+      if (settingsError) {
+        return Response.json({ error: 'Could not load wire feed settings.' }, { status: 500 });
+      }
+
+      const currentSettings = getSettingsRecord(settingsRow?.value);
+      const feeds = getConfiguredWireFeeds(currentSettings, OFFICIAL_NEWS_FEEDS);
+      const targetFeed = feeds.find((feed) => feed.id === wireId);
+      if (!targetFeed) {
+        return Response.json({ error: 'Wire feed not found.' }, { status: 404 });
+      }
+
+      const nextLimit = normalizeDailyLimit(body.dailyLimit, getFeedDailyLimit(targetFeed));
+      const nextFeeds = feeds.map((feed) =>
+        feed.id === wireId ? { ...feed, dailyLimit: nextLimit } : feed
+      );
+
+      const { error: saveError } = await auth.service.from('site_settings').upsert({
+        key: 'newsroom_auto_pilot',
+        value: {
+          ...currentSettings,
+          managed_wire_feeds: nextFeeds,
+        },
+        updated_at: new Date().toISOString(),
+        updated_by: auth.profile.id,
+      });
+      if (saveError) {
+        return Response.json({ error: 'Could not update wire feed daily limit.' }, { status: 500 });
+      }
+
+      return Response.json({
+        success: true,
+        dailyLimit: nextLimit,
+        message: `${targetFeed.name} daily limit updated to ${nextLimit}/day.`,
+      });
+    }
+
     if (body.action === 'update_wire') {
       const wireId = typeof body.wire_id === 'string' ? body.wire_id.trim() : '';
       const wireName = typeof body.name === 'string' ? body.name.trim() : '';
@@ -333,6 +396,9 @@ export async function PATCH(request: Request) {
       }
 
       const previousFeed = feeds[index];
+      const updatedDailyLimit = body.dailyLimit !== undefined
+        ? normalizeDailyLimit(body.dailyLimit, getFeedDailyLimit(previousFeed))
+        : getFeedDailyLimit(previousFeed);
       const updatedFeed: ManagedWireFeed = {
         ...previousFeed,
         name: wireName,
@@ -340,6 +406,7 @@ export async function PATCH(request: Request) {
         region,
         category,
         priorityTier,
+        dailyLimit: updatedDailyLimit,
       };
       const nextFeeds = feeds.map((feed) => feed.id === wireId ? updatedFeed : feed);
       const previousDisabled = getDisabledWireFeeds(currentSettings);

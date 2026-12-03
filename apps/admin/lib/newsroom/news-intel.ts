@@ -27,6 +27,13 @@ import {
   loadExistingNewsFingerprintSet,
   type ExistingStoryRecord,
 } from './duplicate-guard';
+import {
+  countTodaysStoriesBySource,
+  evaluateNewsImportance,
+  getCountForFeedToday,
+  getFeedDailyLimit,
+  recordStoryForFeedToday,
+} from './editorial-importance';
 import { fetchSourceArticleContext } from './source-fetcher';
 
 function countIntelSentences(text: string): number {
@@ -65,6 +72,7 @@ export interface OfficialNewsFeed {
   priorityTier: 1 | 2 | 3 | 4;
   region: string;
   category: string;
+  dailyLimit?: number;
 }
 
 export function normalizeNewsFreshnessHours(value: unknown, fallbackHours = 6): number {
@@ -98,6 +106,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     priorityTier: 1,
     region: 'Kashmir Valley',
     category: 'Local News',
+    dailyLimit: 10,
   },
   {
     name: 'Kashmir Observer',
@@ -105,6 +114,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     priorityTier: 1,
     region: 'Kashmir Valley',
     category: 'Local News',
+    dailyLimit: 7,
   },
   {
     name: 'Kashmir Times',
@@ -112,6 +122,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     priorityTier: 1,
     region: 'Jammu & Kashmir',
     category: 'Local News',
+    dailyLimit: 6,
   },
   {
     name: 'Daily Excelsior',
@@ -119,6 +130,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     priorityTier: 1,
     region: 'Jammu & Kashmir',
     category: 'Local News',
+    dailyLimit: 8,
   },
   {
     name: 'Kashmir Life',
@@ -126,6 +138,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     priorityTier: 1,
     region: 'Kashmir Valley',
     category: 'Local News',
+    dailyLimit: 6,
   },
   {
     name: 'Rising Kashmir',
@@ -133,6 +146,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     priorityTier: 1,
     region: 'Kashmir Valley',
     category: 'Local News',
+    dailyLimit: 6,
   },
   {
     name: 'The Chenab Times (Rural Ground Bureau)',
@@ -140,6 +154,7 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     priorityTier: 1,
     region: 'Chenab Valley',
     category: 'Local News',
+    dailyLimit: 6,
   },
   {
     name: 'Cross Town News (Rural Administration & Civic)',
@@ -380,7 +395,8 @@ export async function askOpenRouter(
 ): Promise<string | null> {
   // 1. First attempt Google Gemini cascade using managed key cascade
   const geminiKeys = getOrderedKeyCascade();
-  const geminiModels = ['gemini-2.0-flash', 'gemini-1.5-flash-latest'];
+  const configuredModel = process.env.GEMINI_MODEL?.trim().replace(/^models\//, '') || 'gemini-flash-lite-latest';
+  const geminiModels = Array.from(new Set([configuredModel, 'gemini-flash-lite-latest', 'gemini-2.0-flash']));
 
   for (const model of geminiModels) {
     for (const key of geminiKeys) {
@@ -558,9 +574,14 @@ export async function runNewsIntelCycle(
   // Tier 3: Strategic Bilateral & Frontier Developments (China-India Border, LAC, Defense)
   // Tier 4: Major International News Wire
   activeFeeds.sort((a, b) => (a.priorityTier || 3) - (b.priorityTier || 3));
+  const todayUsage = await countTodaysStoriesBySource(sb);
 
   for (const feed of activeFeeds) {
     if (made >= maxStories) break;
+    const feedDailyLimit = getFeedDailyLimit(feed);
+    if (getCountForFeedToday(feed, todayUsage) >= feedDailyLimit) {
+      continue;
+    }
 
     let items: Array<{ title?: string; link?: string; guid?: string; isoDate?: string; pubDate?: string; contentSnippet?: string; content?: string }> = [];
     try {
@@ -573,8 +594,18 @@ export async function runNewsIntelCycle(
       continue;
     }
 
-    for (const it of items.slice(0, 10)) {
+    const prioritizedItems = items
+      .filter((it) => !evaluateNewsImportance(it.title || '', it.contentSnippet || it.content || '', feed.category).blockedAsFluff)
+      .sort((a, b) => {
+        const impA = evaluateNewsImportance(a.title || '', a.contentSnippet || a.content || '', feed.category).score;
+        const impB = evaluateNewsImportance(b.title || '', b.contentSnippet || b.content || '', feed.category).score;
+        if (impB !== impA) return impB - impA;
+        return Date.parse(b.isoDate || b.pubDate || '') - Date.parse(a.isoDate || a.pubDate || '');
+      });
+
+    for (const it of prioritizedItems.slice(0, 10)) {
       if (made >= maxStories) break;
+      if (getCountForFeedToday(feed, todayUsage) >= feedDailyLimit) break;
 
       const link = (it.link || it.guid || '').trim();
       const title = (it.title || '').trim();
@@ -895,6 +926,7 @@ Text: ${snippet || title}`;
         errors.push(insertErr.message);
       } else {
         made++;
+        recordStoryForFeedToday(feed, todayUsage, title);
         const canonLink = canonicalizeSourceUrl(link);
         if (canonLink) cycleKnownUrls.add(canonLink);
         cycleKnownRecords.push({

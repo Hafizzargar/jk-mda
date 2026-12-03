@@ -5,6 +5,7 @@ import {
   OFFICIAL_NEWS_FEEDS,
   type OfficialNewsFeed,
 } from './news-intel';
+import { evaluateNewsImportance } from './editorial-importance';
 import { getConfiguredWireFeeds } from './wire-feeds';
 
 export const NEWS_LATEST_CACHE_KEY = 'news_latest_feed_cache';
@@ -121,15 +122,26 @@ export function paginateFreshRawNews(
   customRange?: { fromMs: number; toMs: number }
 ): { items: RawNewsFeedItem[]; total: number; page: number; limit: number; totalPages: number } {
   const safeLimit = Math.min(50, Math.max(1, Math.floor(limit) || 10));
-  const freshItems = items.filter((item) => {
-    if (customRange) {
-      const publishedAtMs = Date.parse(item.pubDate);
-      return Number.isFinite(publishedAtMs) &&
-        publishedAtMs >= customRange.fromMs &&
-        publishedAtMs <= customRange.toMs;
-    }
-    return isNewsWithinFreshnessWindow(item.pubDate, freshnessHours, nowMs);
-  });
+  const freshItems = items
+    .filter((item) => {
+      if (customRange) {
+        const publishedAtMs = Date.parse(item.pubDate);
+        const inRange =
+          Number.isFinite(publishedAtMs) &&
+          publishedAtMs >= customRange.fromMs &&
+          publishedAtMs <= customRange.toMs;
+        if (!inRange) return false;
+      } else if (!isNewsWithinFreshnessWindow(item.pubDate, freshnessHours, nowMs)) {
+        return false;
+      }
+      return !evaluateNewsImportance(item.title, item.contentSnippet).blockedAsFluff;
+    })
+    .map((item) => ({
+      item,
+      importanceScore: evaluateNewsImportance(item.title, item.contentSnippet).score,
+    }))
+    .sort((a, b) => b.importanceScore - a.importanceScore)
+    .map((entry) => entry.item);
   const total = freshItems.length;
   const totalPages = Math.max(1, Math.ceil(total / safeLimit));
   const safePage = Math.min(totalPages, Math.max(1, Math.floor(page) || 1));

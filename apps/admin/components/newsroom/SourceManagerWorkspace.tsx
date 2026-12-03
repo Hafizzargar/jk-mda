@@ -33,6 +33,8 @@ interface WireFeedItem {
   region: string;
   category: string;
   priorityTier: 1 | 2 | 3 | 4;
+  dailyLimit?: number;
+  usedToday?: number;
   status: 'active' | 'disabled';
 }
 
@@ -51,6 +53,8 @@ interface FamousPersonItem {
   priority?: 'high' | 'normal';
   trackingMode?: 'auto' | 'manual';
   approvalPolicy?: 'mandatory_review' | 'auto_publish';
+  dailyLimit?: number;
+  usedToday?: number;
 }
 
 export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolean }) {
@@ -72,6 +76,8 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
   const [wireRegion, setWireRegion] = useState('Chenab Valley');
   const [wireCategory, setWireCategory] = useState('Local News');
   const [wirePriority, setWirePriority] = useState<1 | 2 | 3 | 4>(1);
+  const [wireDailyLimit, setWireDailyLimit] = useState<number>(5);
+  const [wireLimitDrafts, setWireLimitDrafts] = useState<Record<string, number>>({});
   const [wireBusyId, setWireBusyId] = useState<string | null>(null);
   const [famousBusyId, setFamousBusyId] = useState<string | null>(null);
 
@@ -87,6 +93,8 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
   const [famousBio, setFamousBio] = useState('');
   const [famousTrackingMode, setFamousTrackingMode] = useState<'auto' | 'manual'>('auto');
   const [famousApprovalPolicy, setFamousApprovalPolicy] = useState<'mandatory_review' | 'auto_publish'>('mandatory_review');
+  const [famousDailyLimit, setFamousDailyLimit] = useState<number>(2);
+  const [famousLimitDrafts, setFamousLimitDrafts] = useState<Record<string, number>>({});
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -142,10 +150,22 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
       if (!wiresResponse.ok) {
         failures.push(wiresResult.error || 'Failed to load newsroom wire feeds.');
       } else {
-        setWireFeeds(wiresResult.wireFeeds || []);
+        const nextWires = (wiresResult.wireFeeds || []) as WireFeedItem[];
+        setWireFeeds(nextWires);
+        const nextLimits: Record<string, number> = {};
+        for (const f of nextWires) {
+          nextLimits[f.id] = typeof f.dailyLimit === 'number' ? f.dailyLimit : 5;
+        }
+        setWireLimitDrafts(nextLimits);
       }
       if (famousResponse.ok && Array.isArray(famousResult.figures)) {
-        setFamousPersons(famousResult.figures);
+        const nextFigs = famousResult.figures as FamousPersonItem[];
+        setFamousPersons(nextFigs);
+        const nextFamousLimits: Record<string, number> = {};
+        for (const p of nextFigs) {
+          nextFamousLimits[p.id] = typeof p.dailyLimit === 'number' ? p.dailyLimit : 2;
+        }
+        setFamousLimitDrafts(nextFamousLimits);
       }
       if (failures.length > 0) throw new Error(failures.join(' '));
     } catch (err) {
@@ -269,6 +289,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
     setWireRegion(feed?.region || 'Chenab Valley');
     setWireCategory(feed?.category || 'Local News');
     setWirePriority(feed?.priorityTier || 1);
+    setWireDailyLimit(typeof feed?.dailyLimit === 'number' ? feed.dailyLimit : 5);
     setShowWireModal(true);
     setMessage(null);
   }
@@ -296,6 +317,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           region: wireRegion,
           category: wireCategory,
           priorityTier: wirePriority,
+          dailyLimit: wireDailyLimit,
         } : {
           type: 'wire',
           wire_name: wireName,
@@ -303,6 +325,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           region: wireRegion,
           category: wireCategory,
           priorityTier: wirePriority,
+          dailyLimit: wireDailyLimit,
         }),
       });
       const result = await res.json();
@@ -391,6 +414,45 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
     }
   }
 
+  async function handleUpdateWireDailyLimit(feed: WireFeedItem, nextValue: number) {
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(nextValue) || 0)));
+    setWireLimitDrafts((prev) => ({ ...prev, [feed.id]: clamped }));
+    if (feed.dailyLimit === clamped) return;
+
+    try {
+      setWireBusyId(feed.id);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error('Your session expired. Please sign in again.');
+
+      const res = await fetch('/api/newsroom/youtube/channels', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: 'update_wire_limit',
+          wire_id: feed.id,
+          dailyLimit: clamped,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Failed to update daily limit.');
+
+      setWireFeeds((prev) =>
+        prev.map((item) => (item.id === feed.id ? { ...item, dailyLimit: clamped } : item))
+      );
+      setMessage({ text: `${feed.name} daily quota saved (${clamped}/day).`, type: 'success' });
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to save feed daily limit.',
+        type: 'error',
+      });
+    } finally {
+      setWireBusyId(null);
+    }
+  }
+
   function openFamousModal(person?: FamousPersonItem) {
     setEditingFamousId(person?.id || null);
     setFamousName(person?.name || '');
@@ -404,6 +466,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
     setFamousBio(person?.bio || '');
     setFamousTrackingMode(person?.trackingMode || 'auto');
     setFamousApprovalPolicy(person?.approvalPolicy || 'mandatory_review');
+    setFamousDailyLimit(typeof person?.dailyLimit === 'number' ? person.dailyLimit : 2);
     setShowFamousModal(true);
     setMessage(null);
   }
@@ -442,6 +505,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
         .map((t) => t.trim())
         .filter(Boolean);
 
+      const clampedFamousLimit = Math.max(0, Math.min(20, Math.round(Number(famousDailyLimit) || 0)));
       let nextList: FamousPersonItem[];
       if (editingFamousId) {
         nextList = famousPersons.map((p) =>
@@ -459,6 +523,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                 bio: famousBio.trim() || undefined,
                 trackingMode: famousTrackingMode,
                 approvalPolicy: famousApprovalPolicy,
+                dailyLimit: clampedFamousLimit,
               }
             : p
         );
@@ -483,6 +548,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           priority: 'high',
           trackingMode: famousTrackingMode,
           approvalPolicy: famousApprovalPolicy,
+          dailyLimit: clampedFamousLimit,
         };
         nextList = [created, ...famousPersons];
       }
@@ -491,6 +557,11 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
         nextList,
         editingFamousId ? `Updated ${famousName.trim()} in Famous Person registry.` : `Added ${famousName.trim()} to Famous Person registry.`
       );
+      setFamousLimitDrafts((prev) => {
+        const nextMap = { ...prev };
+        for (const p of nextList) nextMap[p.id] = typeof p.dailyLimit === 'number' ? p.dailyLimit : 2;
+        return nextMap;
+      });
       setShowFamousModal(false);
     } catch (err) {
       setMessage({
@@ -539,6 +610,31 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
     }
   }
 
+  async function handleUpdateFamousDailyLimit(person: FamousPersonItem, nextValue: number) {
+    const clamped = Math.max(0, Math.min(20, Math.round(Number(nextValue) || 0)));
+    setFamousLimitDrafts((prev) => ({ ...prev, [person.id]: clamped }));
+    if (person.dailyLimit === clamped) return;
+
+    try {
+      setFamousBusyId(person.id);
+      const nextList = famousPersons.map((p) =>
+        p.id === person.id ? { ...p, dailyLimit: clamped } : p
+      );
+      await persistFamousPersons(
+        nextList,
+        `${person.name} daily quota updated to ${clamped}/day.`
+      );
+      await loadSources();
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to save famous person daily limit.',
+        type: 'error',
+      });
+    } finally {
+      setFamousBusyId(null);
+    }
+  }
+
   async function handleAddFamousToWireFeeds(person: FamousPersonItem) {
     try {
       setFamousBusyId(person.id);
@@ -560,6 +656,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
           region: person.region || 'Jammu & Kashmir',
           category: person.category || 'Local News',
           priorityTier: 1,
+          dailyLimit: typeof person.dailyLimit === 'number' ? person.dailyLimit : 2,
         }),
       });
       const result = await res.json().catch(() => ({}));
@@ -772,6 +869,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
             <thead className="bg-slate-50 font-mono text-[11px] font-bold uppercase text-slate-500 dark:bg-slate-800/60">
               <tr>
                 <th className="px-4 py-3">Feed</th>
+                <th className="px-4 py-3">Daily Limit</th>
                 <th className="px-4 py-3">Region &amp; Category</th>
                 <th className="px-4 py-3">Priority</th>
                 <th className="px-4 py-3">Status</th>
@@ -780,16 +878,62 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {loading ? (
-                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Loading news intake feeds...</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Loading news intake feeds...</td></tr>
               ) : wireFeeds.length === 0 ? (
-                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">No wire feeds configured. Add a feed to start monitoring it.</td></tr>
-              ) : wireFeeds.map((feed) => (
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">No wire feeds configured. Add a feed to start monitoring it.</td></tr>
+              ) : wireFeeds.map((feed) => {
+                const draftLimit = wireLimitDrafts[feed.id] ?? feed.dailyLimit ?? 5;
+                const used = feed.usedToday ?? 0;
+                const currentLimit = feed.dailyLimit ?? 5;
+                return (
                 <tr key={feed.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                   <td className="px-4 py-3">
                     <p className="font-bold text-slate-900 dark:text-white">{feed.name}</p>
-                    <a href={feed.url} target="_blank" rel="noopener noreferrer" className="mt-1 block max-w-lg truncate font-mono text-[10px] text-cyan-600 hover:underline dark:text-cyan-400">
+                    <a href={feed.url} target="_blank" rel="noopener noreferrer" className="mt-1 block max-w-md truncate font-mono text-[10px] text-cyan-600 hover:underline dark:text-cyan-400">
                       {feed.url}
                     </a>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        aria-label={`Daily news limit for ${feed.name}`}
+                        value={draftLimit}
+                        onChange={(e) => {
+                          const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                          setWireLimitDrafts((prev) => ({ ...prev, [feed.id]: val }));
+                        }}
+                        onBlur={() => void handleUpdateWireDailyLimit(feed, draftLimit)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleUpdateWireDailyLimit(feed, draftLimit);
+                          }
+                        }}
+                        disabled={wireBusyId === feed.id}
+                        className="w-14 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <span className="text-[11px] font-semibold text-slate-500">/ day</span>
+                      {draftLimit !== currentLimit && (
+                        <button
+                          type="button"
+                          onClick={() => void handleUpdateWireDailyLimit(feed, draftLimit)}
+                          disabled={wireBusyId === feed.id}
+                          className="rounded-md bg-cyan-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-cyan-500 cursor-pointer"
+                        >
+                          Save
+                        </button>
+                      )}
+                    </div>
+                    <p className={`mt-1 font-mono text-[10px] font-semibold ${
+                      used >= currentLimit && currentLimit > 0
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-slate-400'
+                    }`}>
+                      {used} / {currentLimit} today
+                    </p>
                   </td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                     <p>{feed.region}</p>
@@ -815,7 +959,8 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                     </Button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -979,6 +1124,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                 <th className="px-4 py-3.5">Famous Person &amp; Role</th>
                 <th className="px-4 py-3.5">Region &amp; District</th>
                 <th className="px-4 py-3.5">Topics &amp; Search Query</th>
+                <th className="px-4 py-3.5">Daily Limit</th>
                 <th className="px-4 py-3.5">Tracking</th>
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
@@ -986,13 +1132,13 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500 font-semibold">
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500 font-semibold">
                     Loading famous person registry...
                   </td>
                 </tr>
               ) : famousPersons.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
                     No famous persons registered yet. Click &quot;Add Famous Person&quot; to add one.
                   </td>
                 </tr>
@@ -1002,6 +1148,9 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                     feed.name.toLowerCase().includes(person.name.toLowerCase()) ||
                     feed.url.toLowerCase().includes(encodeURIComponent(person.name.toLowerCase()).toLowerCase())
                   );
+                  const draftPersonLimit = famousLimitDrafts[person.id] ?? person.dailyLimit ?? 2;
+                  const currentPersonLimit = person.dailyLimit ?? 2;
+                  const usedPersonToday = person.usedToday ?? 0;
                   return (
                     <tr key={person.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                       <td className="px-4 py-3.5">
@@ -1033,6 +1182,48 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                             Query: {person.searchQuery}
                           </p>
                         )}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            max={20}
+                            aria-label={`Daily news limit for ${person.name}`}
+                            value={draftPersonLimit}
+                            onChange={(e) => {
+                              const val = Math.max(0, Math.min(20, Number(e.target.value) || 0));
+                              setFamousLimitDrafts((prev) => ({ ...prev, [person.id]: val }));
+                            }}
+                            onBlur={() => void handleUpdateFamousDailyLimit(person, draftPersonLimit)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                void handleUpdateFamousDailyLimit(person, draftPersonLimit);
+                              }
+                            }}
+                            disabled={famousBusyId === person.id}
+                            className="w-14 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                          <span className="text-[11px] font-semibold text-slate-500">/ day</span>
+                          {draftPersonLimit !== currentPersonLimit && (
+                            <button
+                              type="button"
+                              onClick={() => void handleUpdateFamousDailyLimit(person, draftPersonLimit)}
+                              disabled={famousBusyId === person.id}
+                              className="rounded-md bg-amber-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-amber-500 cursor-pointer"
+                            >
+                              Save
+                            </button>
+                          )}
+                        </div>
+                        <p className={`mt-1 font-mono text-[10px] font-semibold ${
+                          usedPersonToday >= currentPersonLimit && currentPersonLimit > 0
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-slate-400'
+                        }`}>
+                          {usedPersonToday} / {currentPersonLimit} today
+                        </p>
                       </td>
                       <td className="px-4 py-3.5">
                         <span
@@ -1331,7 +1522,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
               <label className="mb-1 block text-slate-700 dark:text-slate-300">RSS Feed URL</label>
               <input required type="url" value={wireUrl} onChange={(event) => setWireUrl(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="mb-1 block text-slate-700 dark:text-slate-300">Region</label>
                 <input required maxLength={100} value={wireRegion} onChange={(event) => setWireRegion(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
@@ -1348,6 +1539,17 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                   <option value={3}>Tier 3 — Strategic</option>
                   <option value={4}>Tier 4 — International</option>
                 </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">News / Day Limit</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={wireDailyLimit}
+                  onChange={(event) => setWireDailyLimit(Math.max(0, Math.min(100, Number(event.target.value) || 0)))}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono font-bold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
               </div>
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
@@ -1425,7 +1627,7 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="mb-1 block text-slate-700 dark:text-slate-300">Category</label>
                 <input
@@ -1445,6 +1647,17 @@ export function SourceManagerWorkspace({ embedded = false }: { embedded?: boolea
                   <option value="auto">Auto Active</option>
                   <option value="manual">Manual Only</option>
                 </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-700 dark:text-slate-300">Daily Limit (1–2 / Day)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={famousDailyLimit}
+                  onChange={(e) => setFamousDailyLimit(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono font-bold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
               </div>
             </div>
 

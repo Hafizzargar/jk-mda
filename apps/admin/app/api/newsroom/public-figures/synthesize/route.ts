@@ -1,6 +1,11 @@
 import { authorizeEmployeeRequest, isEmployeeAuthorization } from '@/lib/employee-server';
 import { getOrderedKeyCascade, markKeyCooldown, markKeySuccess } from '@/lib/newsroom/gemini-keys';
 import { getCategorySlug } from '@/lib/taxonomy-options';
+import {
+  countTodaysStoriesBySource,
+  getCountForPersonToday,
+  normalizeDailyLimit,
+} from '@/lib/newsroom/editorial-importance';
 
 interface PublicFigureItem {
   id: string;
@@ -15,6 +20,7 @@ interface PublicFigureItem {
   bio?: string;
   trackingMode?: 'auto' | 'manual';
   approvalPolicy?: 'mandatory_review' | 'auto_publish';
+  dailyLimit?: number;
 }
 
 export async function POST(request: Request) {
@@ -44,6 +50,18 @@ export async function POST(request: Request) {
 
     if (!figure) {
       return Response.json({ error: `Public figure "${figureId}" not found in registry.` }, { status: 404 });
+    }
+
+    const dailyLimit = normalizeDailyLimit(figure.dailyLimit, 2);
+    const todayUsage = await countTodaysStoriesBySource(service);
+    const usedToday = getCountForPersonToday(figure.name, todayUsage);
+    if (body.bypassDailyLimit !== true && usedToday >= dailyLimit) {
+      return Response.json(
+        {
+          error: `Daily quota reached for ${figure.name} (${usedToday}/${dailyLimit} stories generated today). Increase their Daily Limit in Source Registry → Famous Person if needed.`,
+        },
+        { status: 429 }
+      );
     }
 
     // 2. Prepare prompt for Gemini
@@ -116,7 +134,8 @@ Return your synthesis strictly as valid JSON inside \`\`\`json ... \`\`\` with s
       return Response.json({ error: 'No Gemini API keys are configured.' }, { status: 500 });
     }
 
-    const models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+    const configuredModel = process.env.GEMINI_MODEL?.trim().replace(/^models\//, '') || 'gemini-flash-lite-latest';
+    const models = Array.from(new Set([configuredModel, 'gemini-flash-lite-latest', 'gemini-2.0-flash']));
     let generatedStory: any = null;
     let lastError: string | null = null;
 
