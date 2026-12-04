@@ -2124,6 +2124,7 @@ export function AiDraftsWorkspace({
             <option value={4}>Every 4 minutes</option>
             <option value={5}>Every 5 minutes</option>
             <option value={10}>Every 10 minutes (Default)</option>
+            <option value={30}>Every 30 minutes</option>
             <option value={60}>Every 1 hour</option>
             <option value={120}>Every 2 hours</option>
             <option value={180}>Every 3 hours</option>

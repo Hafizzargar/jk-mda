@@ -432,14 +432,32 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
   });
   const districtLabel = editorial.cardDistrict;
 
-  // Check if an explicit photo was uploaded for this story
+  // Check if the image is from the hardcoded thematic stock library
+  const isThematicStockPhoto = Boolean(
+    imageUrl &&
+    typeof imageUrl === 'string' &&
+    (imageUrl.includes('/article-images/doda/') ||
+     imageUrl.includes('/article-images/kishtwar/') ||
+     imageUrl.includes('/article-images/jammu/') ||
+     imageUrl.includes('/article-images/rajouri/') ||
+     imageUrl.includes('/article-images/poonch/') ||
+     imageUrl.includes('/article-images/kashmir/') ||
+     imageUrl.includes('/article-images/ladakh/') ||
+     imageUrl.includes('/article-images/accident/') ||
+     imageUrl.includes('/article-images/fire/') ||
+     imageUrl.includes('/article-images/war/') ||
+     imageUrl.includes('/images/diplomacy/') ||
+     imageUrl.includes('photo-1585829365295') ||
+     imageUrl.includes('photo-1529107386315') ||
+     imageUrl.includes('photo-1579783900882'))
+  );
+
+  // Check if an explicit, real photo was manually uploaded or linked by the user
   const hasExplicitImage = Boolean(
     imageUrl &&
-      typeof imageUrl === 'string' &&
-      imageUrl.trim() &&
-      !imageUrl.includes('photo-1585829365295') &&
-      !imageUrl.includes('photo-1529107386315') &&
-      !imageUrl.includes('photo-1579783900882')
+    typeof imageUrl === 'string' &&
+    imageUrl.trim() &&
+    !isThematicStockPhoto
   );
 
   const rawDomain = (websiteDomain || 'kjcpl.site')

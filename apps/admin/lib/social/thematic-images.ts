@@ -609,27 +609,27 @@ export const THEMATIC_SOCIAL_POOLS: ThematicImagePool[] = [
     keywords: /\b(accident|accidents|crash|crashes|collision|collided|overturned|overturns|pileup|mishap|mishaps|road mishap|skidded|plunges|plunged|hit and run|head-on|fatal crash|fatal accident)\b/i,
     images: [
       {
-        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-1.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accident/accident-1.jpg',
         label: 'Two-Vehicle Head-On Crash & Severe Side Impact Collision',
       },
       {
-        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-2.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accident/accident-2.jpg',
         label: 'Overturned Vehicle Highway Mishap & Emergency Responders',
       },
       {
-        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-3.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accident/accident-3.jpg',
         label: 'Mountain Gorge Ravine Passenger Minibus Crash & Rescue Operation',
       },
       {
-        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-4.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accident/accident-4.jpg',
         label: 'Severe Multi-Vehicle Highway Rear-End Collision',
       },
       {
-        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-5.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accident/accident-5.jpg',
         label: 'Highway Transit Collision Scene with Yellow Caution Barrier Tape',
       },
       {
-        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accidents/accident-6.jpg',
+        url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/accident/accident-6.jpg',
         label: 'Two-Vehicle Severe Side-Impact Crash & Crushed Chassis Incident',
       },
     ],

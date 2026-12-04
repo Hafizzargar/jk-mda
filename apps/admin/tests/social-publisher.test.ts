@@ -133,7 +133,7 @@ describe('Social Media Publishing & Distribution', () => {
       id: 'art-accident-1',
     });
     assert.ok(
-      accidentPhoto.includes('accidents/accident-') ||
+      accidentPhoto.includes('accident/accident-') ||
       accidentPhoto.includes('accident-1') ||
       accidentPhoto.includes('accident-2') ||
       accidentPhoto.includes('accident-3') ||
@@ -329,7 +329,7 @@ describe('Social Media Publishing & Distribution', () => {
       id: 'art-accident-title-check',
     });
     assert.ok(
-      accidentTitleSample.includes('accidents/accident-'),
+      accidentTitleSample.includes('accident/accident-'),
       'Any title mentioning "accident" must strictly resolve to one of the user-provided accident photos'
     );
   });
