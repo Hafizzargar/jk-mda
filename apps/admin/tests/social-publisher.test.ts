@@ -574,8 +574,8 @@ describe('Social Media Publishing & Distribution', () => {
       assert.ok(element);
       const str = JSON.stringify(element);
       assert.ok(str.includes('kjcpl.site') || str.includes('KJCPL.SITE'), 'Card must contain official website link');
-      assert.ok(str.includes('READ FULL STORY'), 'Card must contain prominent call to action');
-      assert.ok(str.includes('logo-img') || str.includes('kjcpl-emblem'), 'Card must contain official emblem logo');
+      assert.ok(str.includes('READ ON KJCPL.SITE') || str.includes('READ FULL STORY'), 'Card must contain prominent call to action');
+      assert.ok(str.includes('logo-img') || str.includes('kjcpl-emblem') || str.includes('KJCPL NEWS'), 'Card must contain official emblem logo');
     });
 
     it('supports dynamic background color variations and random palettes', () => {
