@@ -431,6 +431,349 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     content: options.content,
   });
   const districtLabel = editorial.cardDistrict;
+
+  // Check if an explicit photo was uploaded for this story
+  const hasExplicitImage = Boolean(
+    imageUrl &&
+      typeof imageUrl === 'string' &&
+      imageUrl.trim() &&
+      !imageUrl.includes('photo-1585829365295') &&
+      !imageUrl.includes('photo-1529107386315') &&
+      !imageUrl.includes('photo-1579783900882')
+  );
+
+  const rawDomain = (websiteDomain || 'kjcpl.site')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+  const cleanDomain = (!rawDomain || rawDomain.includes('kjcpl') || rawDomain.includes('kjin') || rawDomain.includes('vercel') || rawDomain.includes('localhost'))
+    ? 'kjcpl.site'
+    : rawDomain;
+
+  // =========================================================================
+  // NO-IMAGE TEMPLATE: Broadsheet Dual-Tone Editorial Layout (Matching Screenshots 3 & 4)
+  // =========================================================================
+  if (!hasExplicitImage) {
+    const categoryName = (category || (editorial.scope === 'International' ? 'International' : editorial.scope === 'National' ? 'National' : 'Local News')).trim().toUpperCase();
+    const datelineStr = formatDateline(date);
+    const scopeWire = editorial.scope === 'International' ? 'GLOBAL WIRE' : editorial.scope === 'National' ? 'NATIONAL WIRE' : `${(districtLabel || 'REGIONAL').toUpperCase()} WIRE`;
+
+    return React.createElement(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          width: '1080px',
+          height: '1080px',
+          backgroundColor: '#0B192C', // Deep navy top
+          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          overflow: 'hidden',
+          position: 'relative',
+        },
+      },
+      // 1. TOP SECTION: Deep Navy Header with Masthead & Sun Vector Graphic (420px height)
+      React.createElement(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            height: '420px',
+            backgroundColor: '#0B192C',
+            padding: '48px 56px 0 56px',
+            position: 'relative',
+          },
+        },
+        // Top Masthead Bar
+        React.createElement(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              width: '100%',
+              zIndex: 10,
+            },
+          },
+          // Left: Brand Emblem & KJCPL NEWS
+          React.createElement(
+            'div',
+            { style: { display: 'flex', alignItems: 'center', gap: '14px' } },
+            React.createElement(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '12px',
+                  backgroundColor: '#e11d48',
+                  color: '#ffffff',
+                  fontWeight: 900,
+                  fontSize: '28px',
+                },
+              },
+              'K'
+            ),
+            React.createElement(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column' } },
+              React.createElement(
+                'span',
+                {
+                  style: {
+                    fontSize: '24px',
+                    fontWeight: 900,
+                    letterSpacing: '0.12em',
+                    color: '#ffffff',
+                    textTransform: 'uppercase',
+                  },
+                },
+                'KJCPL NEWS'
+              ),
+              React.createElement(
+                'span',
+                {
+                  style: {
+                    fontSize: '11px',
+                    letterSpacing: '0.18em',
+                    color: '#94a3b8',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                  },
+                },
+                'JOURNALISTIC FIELD PRESS'
+              )
+            )
+          ),
+          // Right: Verified Report Badge
+          React.createElement(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                border: '1.5px solid rgba(255, 255, 255, 0.25)',
+                color: '#ffffff',
+                padding: '8px 20px',
+                borderRadius: '9999px',
+                fontSize: '12px',
+                fontWeight: 800,
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+              },
+            },
+            'VERIFIED REPORT'
+          )
+        ),
+        // Vector Sun & Waves Illustration in Top Center
+        React.createElement(
+          'div',
+          {
+            style: {
+              position: 'absolute',
+              bottom: '-20px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '320px',
+              height: '320px',
+            },
+          },
+          // Sun Outer Ring
+          React.createElement('div', {
+            style: {
+              position: 'absolute',
+              width: '260px',
+              height: '260px',
+              borderRadius: '9999px',
+              border: '2px solid rgba(245, 158, 11, 0.35)',
+            },
+          }),
+          // Golden Sun Disk
+          React.createElement('div', {
+            style: {
+              position: 'absolute',
+              width: '180px',
+              height: '180px',
+              borderRadius: '9999px',
+              backgroundColor: '#f59e0b',
+              boxShadow: '0 0 60px rgba(245, 158, 11, 0.5)',
+            },
+          }),
+          // Geometric Waves Silhouette
+          React.createElement(
+            'svg',
+            {
+              width: '320',
+              height: '100',
+              viewBox: '0 0 320 100',
+              fill: '#0B192C',
+              style: {
+                position: 'absolute',
+                bottom: '10px',
+              },
+            },
+            React.createElement('path', {
+              d: 'M0,40 Q80,10 160,40 T320,40 L320,100 L0,100 Z',
+              fill: '#0B192C',
+            })
+          )
+        )
+      ),
+
+      // 2. BOTTOM SECTION: Off-White Broadsheet Panel (660px height)
+      React.createElement(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            height: '660px',
+            backgroundColor: '#FAF8F5',
+            padding: '48px 56px 48px 56px',
+            justifyContent: 'space-between',
+            position: 'relative',
+          },
+        },
+        React.createElement(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column' } },
+          // Red Accent Line + Category Name
+          React.createElement(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                marginBottom: '24px',
+              },
+            },
+            React.createElement('div', {
+              style: {
+                width: '36px',
+                height: '4px',
+                backgroundColor: '#dc2626',
+                borderRadius: '2px',
+              },
+            }),
+            React.createElement(
+              'span',
+              {
+                style: {
+                  fontSize: '15px',
+                  fontWeight: 900,
+                  letterSpacing: '0.18em',
+                  color: '#dc2626',
+                  textTransform: 'uppercase',
+                },
+              },
+              categoryName
+            )
+          ),
+          // Big Bold Authoritative Broadsheet Serif Headline
+          React.createElement(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                fontSize:
+                  cleanTitle.length > 120
+                    ? '38px'
+                    : cleanTitle.length > 85
+                    ? '44px'
+                    : '50px',
+                fontWeight: 900,
+                lineHeight: 1.25,
+                color: '#0F172A',
+                fontFamily: 'Georgia, Cambria, "Times New Roman", Times, serif',
+                maxHeight: '360px',
+                overflow: 'hidden',
+              },
+            },
+            cleanTitle
+          )
+        ),
+
+        // Bottom Footer Bar
+        React.createElement(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              flexDirection: 'column',
+              width: '100%',
+              marginTop: 'auto',
+            },
+          },
+          // Divider Line
+          React.createElement('div', {
+            style: {
+              width: '100%',
+              height: '1.5px',
+              backgroundColor: '#cbd5e1',
+              marginBottom: '24px',
+            },
+          }),
+          React.createElement(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+              },
+            },
+            // Dateline & Scope Wire
+            React.createElement(
+              'span',
+              {
+                style: {
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  letterSpacing: '0.1em',
+                  color: '#475569',
+                  textTransform: 'uppercase',
+                },
+              },
+              `${datelineStr} • ${scopeWire}`
+            ),
+            // Read on KJCPL.SITE Button
+            React.createElement(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  backgroundColor: '#0F172A',
+                  color: '#ffffff',
+                  padding: '12px 28px',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: 900,
+                  letterSpacing: '0.12em',
+                  textTransform: 'uppercase',
+                },
+              },
+              `READ ON ${cleanDomain.toUpperCase()} →`
+            )
+          )
+        )
+      )
+    );
+  }
+
   let bgImage = resolvePublicImageUrl(imageUrl, {
     title: cleanTitle,
     category,
@@ -457,15 +800,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     theme.tagline = editorial.cardTagline;
   }
 
-  const siteUrl = getOfficialSiteUrl();
-  const activeLogo = logoUrl || `${siteUrl}/kjcpl-emblem.png`;
-  const rawDomain = (websiteDomain || 'kjcpl.site')
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '');
-  // Strictly enforce canonical kjcpl.site domain (never show kjcpl.com, localhost, or vercel.app)
-  const cleanDomain = (!rawDomain || rawDomain.includes('kjcpl') || rawDomain.includes('kjin') || rawDomain.includes('vercel') || rawDomain.includes('localhost'))
-    ? 'kjcpl.site'
-    : rawDomain;
+
 
   const children: React.ReactNode[] = [];
 
@@ -566,7 +901,7 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     hasCustomLogo
       ? React.createElement('img', {
           key: 'logo-img',
-          src: activeLogo,
+          src: logoUrl || `${getOfficialSiteUrl()}/kjcpl-emblem.png`,
           width: 58,
           height: 58,
           alt: 'KJCPL Emblem',
