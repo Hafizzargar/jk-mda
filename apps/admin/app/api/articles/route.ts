@@ -52,34 +52,35 @@ export async function POST(request: Request) {
         .trim() ||
       title;
 
-    let rewritten;
+    let finalTitle = title;
+    let finalExcerpt = safeExcerpt;
+    let finalContent = content;
+    let finalCategory = category;
+    let finalDistrict = district;
+
     try {
-      rewritten = await rewriteNewsWithGemini({
+      const aiResult = await rewriteNewsWithGemini({
         title,
         excerpt: safeExcerpt,
         content,
         category,
         district,
       });
+      if (category === 'General' && aiResult.suggestedCategory) {
+        finalCategory = aiResult.suggestedCategory;
+      }
+      if (!district && aiResult.suggestedDistrict) {
+        finalDistrict = aiResult.suggestedDistrict;
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'AI rewrite failed.';
-      console.error('[ArticlesAPI] Required AI rewrite failed:', error);
-      return Response.json(
-        { error: `Article was not created because its AI rewrite failed. ${message}` },
-        { status: message.includes('API key is not configured') ? 503 : 502 }
-      );
+      console.warn('[ArticlesAPI] Optional AI rewrite skipped or failed during manual article creation, preserving user content:', error);
     }
-
-    const finalCategory = category === 'General' && rewritten.suggestedCategory
-      ? rewritten.suggestedCategory
-      : category;
-    const finalDistrict = district || rewritten.suggestedDistrict;
 
     // Call the secured database RPC
     const { data, error } = await userClient.rpc('create_article', {
-      p_title: rewritten.title,
-      p_excerpt: rewritten.excerpt || safeExcerpt,
-      p_content: rewritten.content,
+      p_title: finalTitle,
+      p_excerpt: finalExcerpt,
+      p_content: finalContent,
       p_slug: slug,
       p_district: finalDistrict,
       p_category: finalCategory,

@@ -165,7 +165,15 @@ SOURCE ARTICLE:
 ${content}`;
   const failures: string[] = [];
   const configuredModel = process.env.GEMINI_MODEL?.trim().replace(/^models\//, '') || 'gemini-flash-lite-latest';
-  const models = Array.from(new Set([configuredModel, 'gemini-flash-lite-latest']));
+  const models = Array.from(
+    new Set([
+      configuredModel,
+      'gemini-2.5-flash',
+      'gemini-2.0-flash',
+      'gemini-1.5-flash',
+      'gemini-flash-lite-latest',
+    ])
+  );
   const deadline = Number.isFinite(input.maxDurationMs) && Number(input.maxDurationMs) > 0
     ? Date.now() + Number(input.maxDurationMs)
     : Infinity;

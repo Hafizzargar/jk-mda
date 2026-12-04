@@ -12,7 +12,7 @@ export const NEWS_LATEST_CACHE_KEY = 'news_latest_feed_cache';
 export const NEWS_LATEST_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_ITEMS_PER_FEED = 25;
 const MAX_CACHED_RAW_ITEMS = 250;
-const FEED_FETCH_TIMEOUT_MS = 5_000;
+const FEED_FETCH_TIMEOUT_MS = 10_000;
 const GOOGLE_NEWS_HOST = 'news.google.com';
 const GOOGLE_NEWS_CONCURRENCY = 3;
 const GOOGLE_NEWS_BATCH_DELAY_MS = 200;
@@ -77,7 +77,11 @@ async function parseFeedXml(
   if (!response.ok) {
     throw new Error(`Status code ${response.status}`);
   }
-  const xml = await response.text();
+  let xml = await response.text();
+  // Sanitize raw XML entities (e.g. unescaped & in URLs or malformed HTML entities like Line 36 Column 124 Char: =)
+  xml = xml
+    .replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
   return parser.parseString(xml);
 }
 

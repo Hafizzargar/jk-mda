@@ -66,36 +66,67 @@ export async function PATCH(
         .trim() ||
       title;
 
-    let rewritten: Awaited<ReturnType<typeof rewriteNewsWithGemini>>;
+    // Fetch existing article status & metadata to protect published URL slugs and satisfy DB published triggers
+    const { data: existingArticle, error: fetchErr } = await authorization.service
+      .from('articles')
+      .select('id, status, slug, category, district, published_at, published_by')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchErr || !existingArticle) {
+      return new Response(JSON.stringify({ error: 'Article not found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Auto-heal missing published_at / published_by for published articles to satisfy DB integrity triggers
+    if (existingArticle.status === 'published' && (!existingArticle.published_by || !existingArticle.published_at)) {
+      await authorization.service
+        .from('articles')
+        .update({
+          published_at: existingArticle.published_at || new Date().toISOString(),
+          published_by: existingArticle.published_by || authorization.user.id,
+        })
+        .eq('id', id);
+    }
+
+    // Preserve original slug if article is published or archived to protect URLs and satisfy triggers
+    const finalSlug = (existingArticle.status === 'published' || existingArticle.status === 'archived')
+      ? existingArticle.slug
+      : (slug || existingArticle.slug);
+
+    let finalTitle = title;
+    let finalExcerpt = safeExcerpt;
+    let finalContent = content;
+    let rewrittenCategory = category;
+    let rewrittenDistrict = district;
+
     try {
-      rewritten = await rewriteNewsWithGemini({
+      const aiResult = await rewriteNewsWithGemini({
         title,
         excerpt: safeExcerpt,
         content,
         category,
         district,
       });
+      if (category === 'General' && aiResult.suggestedCategory) {
+        rewrittenCategory = aiResult.suggestedCategory;
+      }
+      if (!district && aiResult.suggestedDistrict) {
+        rewrittenDistrict = aiResult.suggestedDistrict;
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'AI rewrite failed.';
-      console.error('[ArticlesAPI] Required AI rewrite failed while editing:', error);
-      return Response.json(
-        { error: `Article was not updated because its AI rewrite failed. ${message}` },
-        { status: message.includes('API key is not configured') ? 503 : 502 }
-      );
+      console.warn('[ArticlesAPI] Optional AI rewrite skipped or failed during manual article update, saving user content directly:', error);
     }
 
-    const rewrittenCategory = category === 'General' && rewritten.suggestedCategory
-      ? rewritten.suggestedCategory
-      : category;
-    const rewrittenDistrict = district || rewritten.suggestedDistrict;
-
-    // Call the secured database RPC
+    // Call the secured database RPC with the user's manual content and safe slug
     const { data, error } = await userClient.rpc('update_article', {
       p_article_id: id,
-      p_title: rewritten.title,
-      p_excerpt: rewritten.excerpt || safeExcerpt,
-      p_content: rewritten.content,
-      p_slug: slug,
+      p_title: finalTitle,
+      p_excerpt: finalExcerpt,
+      p_content: finalContent,
+      p_slug: finalSlug,
       p_district: rewrittenDistrict,
       p_category: rewrittenCategory,
       p_source_name: source_name,
@@ -141,20 +172,6 @@ export async function PATCH(
       const isPrivilegedStaff = ['owner', 'superadmin', 'admin', 'editor'].includes(authorization.profile.role_key);
 
       if (isPrivilegedStaff) {
-        // Attempt authoritative update via service client
-        const { data: existingArticle, error: fetchErr } = await authorization.service
-          .from('articles')
-          .select('id, status, slug')
-          .eq('id', id)
-          .maybeSingle();
-
-        if (fetchErr || !existingArticle) {
-          return new Response(JSON.stringify({ error: 'Article not found' }), {
-            status: 404,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-
         // Calculate next version
         const { data: maxVerRow } = await authorization.service
           .from('article_versions')
@@ -166,15 +183,10 @@ export async function PATCH(
 
         const nextVersion = (maxVerRow?.version_number || 0) + 1;
 
-        // Preserve original slug if article is published or archived to protect URLs
-        const finalSlug = (existingArticle.status === 'published' || existingArticle.status === 'archived')
-          ? existingArticle.slug
-          : slug;
-
         const updateFields: Record<string, unknown> = {
-          title: rewritten.title,
-          excerpt: rewritten.excerpt || safeExcerpt,
-          content: rewritten.content,
+          title: finalTitle,
+          excerpt: finalExcerpt,
+          content: finalContent,
           slug: finalSlug,
           district: rewrittenDistrict,
           category: rewrittenCategory,
@@ -200,9 +212,9 @@ export async function PATCH(
           await authorization.service.from('article_versions').insert({
             article_id: id,
             version_number: nextVersion,
-            title: rewritten.title,
-            excerpt: rewritten.excerpt || safeExcerpt,
-            content: rewritten.content,
+            title: finalTitle,
+            excerpt: finalExcerpt,
+            content: finalContent,
             edited_by: authorization.user.id,
           });
 
@@ -236,7 +248,7 @@ export async function PATCH(
         });
       }
 
-      return new Response(JSON.stringify({ error: 'Unable to update article' }), {
+      return new Response(JSON.stringify({ error: error.message || 'Unable to update article' }), {
         status: 500,
         headers: { 'Content-Type': 'application/json' },
       });
