@@ -573,7 +573,7 @@ describe('Social Media Publishing & Distribution', () => {
 
       assert.ok(element);
       const str = JSON.stringify(element);
-      assert.ok(str.includes('kjcpl.site'), 'Card must contain official website link');
+      assert.ok(str.includes('kjcpl.site') || str.includes('KJCPL.SITE'), 'Card must contain official website link');
       assert.ok(str.includes('READ FULL STORY'), 'Card must contain prominent call to action');
       assert.ok(str.includes('logo-img') || str.includes('kjcpl-emblem'), 'Card must contain official emblem logo');
     });
@@ -583,6 +583,7 @@ describe('Social Media Publishing & Distribution', () => {
         title: 'Special Report on Pahalgam Winter Tourism Rush',
         category: 'Culture',
         colorTheme: 'violet',
+        imageUrl: '/test-image.jpg',
       });
       const elementEmerald = renderSocialCardElement({
         title: 'Special Report on Pahalgam Winter Tourism Rush',
