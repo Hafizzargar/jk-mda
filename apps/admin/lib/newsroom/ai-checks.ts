@@ -240,10 +240,15 @@ export function runAutomaticAiChecks(input: {
   if (input.rawSourceTitle) {
     const normRaw = input.rawSourceTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
     const normHead = headline.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (normRaw && normHead === normRaw) {
+    const rawWords = input.rawSourceTitle.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+    const headWords = new Set(headline.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 3));
+    const shared = rawWords.filter((w) => headWords.has(w)).length;
+    const union = new Set([...rawWords, ...headWords]).size;
+    const jaccard = union > 0 ? shared / union : 0;
+    if (normRaw && (normHead === normRaw || (rawWords.length >= 4 && jaccard >= 0.8))) {
       qualityPassed = false;
       qualityScore -= 50;
-      qualityNotes.push('Headline matches raw wire source title verbatim');
+      qualityNotes.push('Headline copies or closely mirrors raw wire source title');
     }
   }
 

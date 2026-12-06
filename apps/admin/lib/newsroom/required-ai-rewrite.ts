@@ -87,6 +87,29 @@ function normalizeText(text: string): string {
     .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'after',
+  'amid', 'near', 'under', 'says', 'said', 'are', 'was', 'were', 'has', 'have',
+]);
+
+export function computeWordSimilarity(a: string, b: string): number {
+  const tokenize = (s: string) =>
+    plainText(s)
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  const tokensA = new Set(tokenize(a));
+  const tokensB = new Set(tokenize(b));
+  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+  let intersection = 0;
+  for (const w of tokensA) {
+    if (tokensB.has(w)) intersection += 1;
+  }
+  const union = tokensA.size + tokensB.size - intersection;
+  return union > 0 ? intersection / union : 0;
+}
+
 function countSentences(text: string): number {
   return plainText(text)
     .split(/(?<=[.!?।۔])\s+/)
@@ -143,16 +166,18 @@ export async function rewriteNewsWithGemini(input: RequiredAiRewriteInput): Prom
           .join('\n')}\nCRITICAL ANTI-DUPLICATE RULE: ONLY mark as duplicate if this source report covers the EXACT SAME specific incident, accident, arrest, court order, match, or official announcement already listed above. NEVER mark two different stories as duplicates just because they share a region, ministry, or leader name (e.g. two separate Ladakh stories or two separate Defence stories are NOT duplicates). If it truly IS the exact same news event, return JSON: {"duplicateTopic": true, "duplicateOf": "<exact matched headline>"}.`
       : '';
 
-  const prompt = `You are a careful KJCPL newsroom editor. ${languageInstruction} Preserve only verifiable facts. Do not invent quotes, dates, numbers, official actions, or context. If the source does not contain enough information for a factual rewrite, return "sourceInsufficient": true and do not invent missing details.
+  const prompt = `You are a senior KJCPL broadsheet newsroom editor. ${languageInstruction} Preserve ONLY verifiable facts from the source. Never invent quotes, dates, numbers, official actions, or context. If the source does not contain enough information for a factual, engaging multi-paragraph rewrite, return {"sourceInsufficient": true} and do not invent missing details.
 
 ANTI-PROMOTION RULE (STRICT): If the source text is a promotional post, advertisement, grand opening, discount/sale offer, admissions/batch advertisement for a private coaching institute, academy, school, shop, showroom, restaurant, salon, or private business (rather than genuine public-interest news, civic issue, accident, administration work, health impact, or incident), return {"sourceInsufficient": true} immediately.
 
-Rewrite the headline, short excerpt, and full article body with fresh sentence structures. Return JSON only with these fields: "title", "excerpt", "content", "suggestedCategory", "suggestedDistrict", optional "duplicateTopic", optional "duplicateOf", and optional "sourceInsufficient".
+NEVER COPY THE SOURCE: Never reuse the source headline, source sentences, or any external/source website or newspaper name (such as Jammu Links News, Daily Excelsior, Greater Kashmir, PTI, ANI, etc.). Every headline and paragraph must be freshly written in original KJCPL broadsheet style.
+
+Return JSON only with these fields: "title", "excerpt", "content", "suggestedCategory", "suggestedDistrict", optional "duplicateTopic", optional "duplicateOf", and optional "sourceInsufficient".
 
 Requirements:
-- "title": clear, original news headline (not copied verbatim from the source, and completely distinct from all headlines listed below).
-- "excerpt": strictly 1 to 2 concise sentences (20-45 words) summarizing the main takeaway WITHOUT any uppercase dateline prefix. It MUST read differently from the body paragraphs of "content".
-- "content": a thorough, multi-paragraph HTML article using 3 to 4 <p>...</p> paragraphs, containing between ${targetMinSentences} and ${targetMaxSentences} sentences total (minimum ${targetMinSentences} lines/sentences, maximum ${targetMaxSentences} lines/sentences — NEVER a 2-3 sentence blurb). Start Paragraph 1 with an uppercase location dateline (e.g. "SRINAGAR — " or "NEW DELHI — "), and organize the verified who/what/where/when, administrative/institutional context, and public implications across the paragraphs without copying "excerpt" verbatim or fabricating unverified numbers/quotes.
+- "title": an engaging, compelling, reader-friendly broadsheet headline (strong active verbs, clear public/human stakes, completely fresh wording — NEVER copied or lightly tweaked from the source headline, and zero fabricated clickbait).
+- "excerpt": strictly 1 to 2 crisp, intriguing sentences (20-45 words) summarizing the key takeaway WITHOUT any uppercase dateline prefix. It MUST read differently from the body paragraphs of "content".
+- "content": an engaging, easy-to-read, multi-paragraph HTML article using 3 to 4 <p>...</p> paragraphs, containing between ${targetMinSentences} and ${targetMaxSentences} sentences total (minimum ${targetMinSentences} sentences, maximum ${targetMaxSentences} sentences — NEVER a 1-3 sentence stub). Start Paragraph 1 with an uppercase location dateline (e.g. "SRINAGAR — " or "JAMMU — " or "NEW DELHI — ") followed by a strong lead hook, then organize the verified who/what/where/when, background context, and what it means for citizens/readers in clear, engaging prose without copying "excerpt" verbatim or fabricating unverified numbers/quotes.
 - Category: ${category}. District: ${district}.${duplicateBlock}
 
 SOURCE HEADLINE:
@@ -194,7 +219,7 @@ ${content}`;
               body: JSON.stringify({
                 contents: [{ parts: [{ text: `${prompt}${retryInstruction}` }] }],
                 generationConfig: {
-                  temperature: attempt === 0 ? 0.25 : 0.45,
+                  temperature: attempt === 0 ? 0.4 : 0.6,
                   maxOutputTokens: 8192,
                   responseMimeType: 'application/json',
                 },
@@ -287,6 +312,9 @@ ${content}`;
             qualityIssues.push(`article body has fewer than ${Number(input.minSentences)} sentences`);
           }
           if (normalizeText(rewrittenTitle) === normalizeText(title)) qualityIssues.push('title unchanged');
+          if (computeWordSimilarity(rewrittenTitle, title) >= 0.78) {
+            qualityIssues.push('headline too similar to source');
+          }
           const normRewrittenTitle = normalizeText(rewrittenTitle);
           const normBodyNoDateline = normalizeText(
             articleText.replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,35})\s*(?:—|–|-|:)\s*/, '')
@@ -309,8 +337,8 @@ ${content}`;
           ) {
             qualityIssues.push('excerpt duplicates article body');
           }
-          if (content && normArticle === normalizeText(content)) {
-            qualityIssues.push('article body unchanged');
+          if (content && (normArticle === normalizeText(content) || computeWordSimilarity(articleText, content) >= 0.8)) {
+            qualityIssues.push('article body unchanged or too similar to source');
           }
           if (qualityIssues.length > 0) {
             failures.push(`${model}: ${qualityIssues.join(', ')}`);

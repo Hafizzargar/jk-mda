@@ -150,4 +150,23 @@ describe('Automatic AI Checks & Dual-Track Decision Engine', () => {
       assert.equal(OFFICIAL_NEWS_FEEDS[0].priorityTier, 1, 'First search feed must be J&K Priority 1');
     });
   });
+
+  it('blocks headlines that closely mirror the raw wire source headline', async () => {
+    const { computeWordSimilarity } = await import('../lib/newsroom/required-ai-rewrite');
+
+    const rawSourceTitle = 'FDA continues Food Safety awareness campaign under Mission Safe Food';
+    const nearlyCopiedTitle = 'FDA continues Food Safety awareness campaign under Mission Safe Food Drive';
+
+    assert.ok(computeWordSimilarity(rawSourceTitle, nearlyCopiedTitle) >= 0.78);
+
+    const checkResult = runAutomaticAiChecks({
+      headline: nearlyCopiedTitle,
+      summary: 'JAMMU — Food safety officials conducted inspections across local markets in Jammu to verify hygiene standards. Traders were briefed on mandatory labeling rules.',
+      category: 'Local News',
+      district: 'jammu',
+      rawSourceTitle,
+      isAiRewritten: true,
+    });
+    assert.equal(checkResult.passed, false, 'Nearly copied source headline must be blocked');
+  });
 });
