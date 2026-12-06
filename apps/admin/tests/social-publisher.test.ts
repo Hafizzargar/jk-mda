@@ -672,5 +672,83 @@ describe('Social Media Publishing & Distribution', () => {
       const afterRemoval = await isAlreadyBroadcasted(mockSupabase, 'art-dup-1', 'facebook');
       assert.equal(afterRemoval, false, 'Article 1 should be inactive after removal');
     });
+
+    it('allows re-publishing to Facebook after an article has been unpublished', async () => {
+      const { postArticleToFacebook } = await import('../lib/social/facebook');
+
+      const mockRegistry: Record<string, any> = {
+        'art-repub-1': {
+          facebook: { live: false, postId: 'fb-old-1', unpublishedAt: new Date().toISOString() },
+        },
+      };
+      const mockAuditLogs: any[] = [
+        {
+          action: 'social.facebook.unbroadcasted',
+          target_id: 'art-repub-1',
+          reason: 'Article "Chief Secretary Reviews Major Road and Flyover" removed from Facebook',
+          details: null,
+        },
+        {
+          action: 'social.facebook.published',
+          target_id: 'art-repub-1',
+          reason: 'Article "Chief Secretary Reviews Major Road and Flyover" published to Facebook Page (Post ID: fb-old-1)',
+          details: null,
+        },
+      ];
+
+      const mockSupabase = {
+        from: (table: string) => ({
+          select: () => ({
+            eq: (_col: string, key: string) => ({
+              maybeSingle: async () => ({
+                data: table === 'site_settings' && key === 'social_broadcast_registry' ? { value: mockRegistry } : null,
+              }),
+            }),
+            in: () => ({
+              order: () => ({
+                limit: async () => ({ data: mockAuditLogs }),
+              }),
+            }),
+          }),
+        }),
+      } as any;
+
+      const originalFetch = globalThis.fetch;
+      let graphPublishCalls = 0;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('fields=access_token')) {
+          return new Response(JSON.stringify({ access_token: 'page-tok-1' }), { status: 200 });
+        }
+        if (url.includes('/photos')) {
+          graphPublishCalls += 1;
+          return new Response(JSON.stringify({ id: 'photo_999', post_id: 'page_new_post_999' }), { status: 200 });
+        }
+        if (url.includes('/feed')) {
+          graphPublishCalls += 1;
+          return new Response(JSON.stringify({ id: 'page_new_post_999' }), { status: 200 });
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      }) as typeof fetch;
+
+      try {
+        const res = await postArticleToFacebook(
+          mockSupabase,
+          {
+            id: 'art-repub-1',
+            title: 'Chief Secretary Reviews Major Road and Flyover Expansion Plans',
+            slug: 'chief-secretary-reviews-major-road',
+          },
+          { page_id: '1425986433936931', access_token: 'user-tok-1' }
+        );
+
+        assert.equal(res.success, true);
+        assert.notEqual(res.skipped, true, 'Re-publishing after unpublish must not be skipped as duplicate');
+        assert.equal(res.postId, 'page_new_post_999');
+        assert.equal(graphPublishCalls, 1, 'Facebook Graph API /feed endpoint should be called');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });

@@ -201,16 +201,36 @@ export async function postArticleToFacebook(
         };
       }
 
-      // Check recent audit logs for duplicate broadcast by headline similarity
+      // Check recent audit logs for duplicate broadcast by headline similarity,
+      // ignoring articles whose latest state is unbroadcasted or marked live: false in registry.
       const { data: recentLogs } = await supabase
         .from('audit_logs')
-        .select('target_id, details, reason')
-        .eq('action', 'social.facebook.published')
+        .select('action, target_id, details, reason')
+        .in('action', ['social.facebook.published', 'social.facebook.unbroadcasted'])
         .order('created_at', { ascending: false })
-        .limit(30);
+        .limit(60);
 
       const normalizedCurrent = (article.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const resolvedTargets = new Set<string>();
       const duplicateLog = recentLogs?.find((log: any) => {
+        const targetId = log.target_id as string | undefined;
+        if (targetId) {
+          if (resolvedTargets.has(targetId)) {
+            return false;
+          }
+          resolvedTargets.add(targetId);
+
+          if (log.action === 'social.facebook.unbroadcasted') {
+            return false;
+          }
+
+          if (registry?.[targetId]?.facebook && registry[targetId].facebook.live === false) {
+            return false;
+          }
+        } else if (log.action === 'social.facebook.unbroadcasted') {
+          return false;
+        }
+
         const loggedTitle = (log.details?.title || log.reason || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         return loggedTitle && (loggedTitle === normalizedCurrent || (loggedTitle.length > 20 && normalizedCurrent.length > 20 && (loggedTitle.includes(normalizedCurrent) || normalizedCurrent.includes(loggedTitle))));
       });

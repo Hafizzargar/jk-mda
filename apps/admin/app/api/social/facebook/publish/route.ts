@@ -46,23 +46,25 @@ export async function POST(request: Request) {
     );
 
     if (postResult.success) {
-      await Promise.all([
-        authorization.service.from('audit_logs').insert({
-          actor_profile_id: authorization.user.id,
-          action: 'social.facebook.published',
-          target_type: 'article',
-          target_id: article.id,
-          result: 'success',
-          reason: `Article "${article.title.slice(0, 50)}" published to Facebook Page (Post ID: ${postResult.postId})`,
-          ...authorization.auditContext,
-        }),
-        recordSocialBroadcast(authorization.service, {
-          articleId: article.id,
-          platform: 'facebook',
-          postId: postResult.postId,
-          permalink: postResult.permalink,
-        }),
-      ]);
+      if (!postResult.skipped) {
+        await Promise.all([
+          authorization.service.from('audit_logs').insert({
+            actor_profile_id: authorization.user.id,
+            action: 'social.facebook.published',
+            target_type: 'article',
+            target_id: article.id,
+            result: 'success',
+            reason: `Article "${article.title.slice(0, 50)}" published to Facebook Page (Post ID: ${postResult.postId})`,
+            ...authorization.auditContext,
+          }),
+          recordSocialBroadcast(authorization.service, {
+            articleId: article.id,
+            platform: 'facebook',
+            postId: postResult.postId,
+            permalink: postResult.permalink,
+          }),
+        ]);
+      }
 
       return Response.json({
         success: true,
