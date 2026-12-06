@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolvePublicImageUrl } from './instagram';
 import { resolveEditorialScopeAndDateline, LEADING_DATELINE_REGEX } from './dateline-helper';
 import { getOfficialSiteUrl } from './constants';
+import { isAdminPortalImageUrl, selectThematicSocialImage } from './thematic-images';
 
 export type NewsCardTemplateType = 'warning' | 'breaking' | 'civic' | 'standard';
 
@@ -432,34 +433,6 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
   });
   const districtLabel = editorial.cardDistrict;
 
-  // Check if the image is from the hardcoded thematic stock library
-  const isThematicStockPhoto = Boolean(
-    imageUrl &&
-    typeof imageUrl === 'string' &&
-    (imageUrl.includes('/article-images/doda/') ||
-     imageUrl.includes('/article-images/kishtwar/') ||
-     imageUrl.includes('/article-images/jammu/') ||
-     imageUrl.includes('/article-images/rajouri/') ||
-     imageUrl.includes('/article-images/poonch/') ||
-     imageUrl.includes('/article-images/kashmir/') ||
-     imageUrl.includes('/article-images/ladakh/') ||
-     imageUrl.includes('/article-images/accident/') ||
-     imageUrl.includes('/article-images/fire/') ||
-     imageUrl.includes('/article-images/war/') ||
-     imageUrl.includes('/images/diplomacy/') ||
-     imageUrl.includes('photo-1585829365295') ||
-     imageUrl.includes('photo-1529107386315') ||
-     imageUrl.includes('photo-1579783900882'))
-  );
-
-  // Check if an explicit, real photo was manually uploaded or linked by the user
-  const hasExplicitImage = Boolean(
-    imageUrl &&
-    typeof imageUrl === 'string' &&
-    imageUrl.trim() &&
-    !isThematicStockPhoto
-  );
-
   const rawDomain = (websiteDomain || 'kjcpl.site')
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '');
@@ -467,339 +440,30 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     ? 'kjcpl.site'
     : rawDomain;
 
-  // =========================================================================
-  // NO-IMAGE TEMPLATE: Broadsheet Dual-Tone Editorial Layout (Matching Screenshots 3 & 4)
-  // =========================================================================
-  if (!hasExplicitImage) {
-    const categoryName = (category || (editorial.scope === 'International' ? 'International' : editorial.scope === 'National' ? 'National' : 'Local News')).trim().toUpperCase();
-    const datelineStr = formatDateline(date);
-    const scopeWire = editorial.scope === 'International' ? 'GLOBAL WIRE' : editorial.scope === 'National' ? 'NATIONAL WIRE' : `${(districtLabel || 'REGIONAL').toUpperCase()} WIRE`;
+  // Always use the classic full-bleed editorial card structure with an admin-portal image.
+  // Never take images from external stock sources (e.g. Unsplash) when falling back.
+  let bgImage = (imageUrl && typeof imageUrl === 'string' && imageUrl.trim())
+    ? resolvePublicImageUrl(imageUrl, {
+        title: cleanTitle,
+        category,
+        district: districtLabel || district,
+        id: options.articleId || undefined,
+        content: options.content,
+        excerpt: options.excerpt,
+      })
+    : '';
 
-    return React.createElement(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          flexDirection: 'column',
-          width: '1080px',
-          height: '1080px',
-          backgroundColor: '#0B192C', // Deep navy top
-          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          overflow: 'hidden',
-          position: 'relative',
-        },
-      },
-      // 1. TOP SECTION: Deep Navy Header with Masthead & Sun Vector Graphic (420px height)
-      React.createElement(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            flexDirection: 'column',
-            width: '100%',
-            height: '420px',
-            backgroundColor: '#0B192C',
-            padding: '48px 56px 0 56px',
-            position: 'relative',
-          },
-        },
-        // Top Masthead Bar
-        React.createElement(
-          'div',
-          {
-            style: {
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              width: '100%',
-              zIndex: 10,
-            },
-          },
-          // Left: Brand Emblem & KJCPL NEWS
-          React.createElement(
-            'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '14px' } },
-            React.createElement(
-              'div',
-              {
-                style: {
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '48px',
-                  height: '48px',
-                  borderRadius: '12px',
-                  backgroundColor: '#e11d48',
-                  color: '#ffffff',
-                  fontWeight: 900,
-                  fontSize: '28px',
-                },
-              },
-              'K'
-            ),
-            React.createElement(
-              'div',
-              { style: { display: 'flex', flexDirection: 'column' } },
-              React.createElement(
-                'span',
-                {
-                  style: {
-                    fontSize: '24px',
-                    fontWeight: 900,
-                    letterSpacing: '0.12em',
-                    color: '#ffffff',
-                    textTransform: 'uppercase',
-                  },
-                },
-                'KJCPL NEWS'
-              ),
-              React.createElement(
-                'span',
-                {
-                  style: {
-                    fontSize: '11px',
-                    letterSpacing: '0.18em',
-                    color: '#94a3b8',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                  },
-                },
-                'JOURNALISTIC FIELD PRESS'
-              )
-            )
-          ),
-          // Right: Verified Report Badge
-          React.createElement(
-            'div',
-            {
-              style: {
-                display: 'flex',
-                alignItems: 'center',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                border: '1.5px solid rgba(255, 255, 255, 0.25)',
-                color: '#ffffff',
-                padding: '8px 20px',
-                borderRadius: '9999px',
-                fontSize: '12px',
-                fontWeight: 800,
-                letterSpacing: '0.16em',
-                textTransform: 'uppercase',
-              },
-            },
-            'VERIFIED REPORT'
-          )
-        ),
-        // Vector Sun & Waves Illustration in Top Center
-        React.createElement(
-          'div',
-          {
-            style: {
-              position: 'absolute',
-              bottom: '-20px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '320px',
-              height: '320px',
-            },
-          },
-          // Sun Outer Ring
-          React.createElement('div', {
-            style: {
-              position: 'absolute',
-              width: '260px',
-              height: '260px',
-              borderRadius: '9999px',
-              border: '2px solid rgba(245, 158, 11, 0.35)',
-            },
-          }),
-          // Golden Sun Disk
-          React.createElement('div', {
-            style: {
-              position: 'absolute',
-              width: '180px',
-              height: '180px',
-              borderRadius: '9999px',
-              backgroundColor: '#f59e0b',
-              boxShadow: '0 0 60px rgba(245, 158, 11, 0.5)',
-            },
-          }),
-          // Geometric Waves Silhouette
-          React.createElement(
-            'svg',
-            {
-              width: '320',
-              height: '100',
-              viewBox: '0 0 320 100',
-              fill: '#0B192C',
-              style: {
-                position: 'absolute',
-                bottom: '10px',
-              },
-            },
-            React.createElement('path', {
-              d: 'M0,40 Q80,10 160,40 T320,40 L320,100 L0,100 Z',
-              fill: '#0B192C',
-            })
-          )
-        )
-      ),
-
-      // 2. BOTTOM SECTION: Off-White Broadsheet Panel (660px height)
-      React.createElement(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            flexDirection: 'column',
-            width: '100%',
-            height: '660px',
-            backgroundColor: '#FAF8F5',
-            padding: '48px 56px 48px 56px',
-            justifyContent: 'space-between',
-            position: 'relative',
-          },
-        },
-        React.createElement(
-          'div',
-          { style: { display: 'flex', flexDirection: 'column' } },
-          // Red Accent Line + Category Name
-          React.createElement(
-            'div',
-            {
-              style: {
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                marginBottom: '24px',
-              },
-            },
-            React.createElement('div', {
-              style: {
-                width: '36px',
-                height: '4px',
-                backgroundColor: '#dc2626',
-                borderRadius: '2px',
-              },
-            }),
-            React.createElement(
-              'span',
-              {
-                style: {
-                  fontSize: '15px',
-                  fontWeight: 900,
-                  letterSpacing: '0.18em',
-                  color: '#dc2626',
-                  textTransform: 'uppercase',
-                },
-              },
-              categoryName
-            )
-          ),
-          // Big Bold Authoritative Broadsheet Serif Headline
-          React.createElement(
-            'div',
-            {
-              style: {
-                display: 'flex',
-                fontSize:
-                  cleanTitle.length > 120
-                    ? '38px'
-                    : cleanTitle.length > 85
-                    ? '44px'
-                    : '50px',
-                fontWeight: 900,
-                lineHeight: 1.25,
-                color: '#0F172A',
-                fontFamily: 'Georgia, Cambria, "Times New Roman", Times, serif',
-                maxHeight: '360px',
-                overflow: 'hidden',
-              },
-            },
-            cleanTitle
-          )
-        ),
-
-        // Bottom Footer Bar
-        React.createElement(
-          'div',
-          {
-            style: {
-              display: 'flex',
-              flexDirection: 'column',
-              width: '100%',
-              marginTop: 'auto',
-            },
-          },
-          // Divider Line
-          React.createElement('div', {
-            style: {
-              width: '100%',
-              height: '1.5px',
-              backgroundColor: '#cbd5e1',
-              marginBottom: '24px',
-            },
-          }),
-          React.createElement(
-            'div',
-            {
-              style: {
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-              },
-            },
-            // Dateline & Scope Wire
-            React.createElement(
-              'span',
-              {
-                style: {
-                  fontSize: '14px',
-                  fontWeight: 800,
-                  letterSpacing: '0.1em',
-                  color: '#475569',
-                  textTransform: 'uppercase',
-                },
-              },
-              `${datelineStr} • ${scopeWire}`
-            ),
-            // Read on KJCPL.SITE Button
-            React.createElement(
-              'div',
-              {
-                style: {
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  backgroundColor: '#0F172A',
-                  color: '#ffffff',
-                  padding: '12px 28px',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  fontWeight: 900,
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                },
-              },
-              `READ ON ${cleanDomain.toUpperCase()} →`
-            )
-          )
-        )
-      )
-    );
+  if (!bgImage || !isAdminPortalImageUrl(bgImage)) {
+    bgImage = selectThematicSocialImage({
+      title: cleanTitle,
+      category,
+      district: districtLabel || district,
+      id: options.articleId || undefined,
+      content: options.content,
+      excerpt: options.excerpt,
+      adminPortalOnly: true,
+    });
   }
-
-  let bgImage = resolvePublicImageUrl(imageUrl, {
-    title: cleanTitle,
-    category,
-    district: districtLabel || district,
-    id: options.articleId || undefined,
-    content: options.content,
-    excerpt: options.excerpt,
-  });
   if (bgImage && bgImage.startsWith('/')) {
     const siteUrl = getOfficialSiteUrl();
     bgImage = `${siteUrl}${bgImage}`;
@@ -1338,12 +1002,54 @@ export async function getOrUploadSocialCard(
 ): Promise<string> {
   const siteUrl = getOfficialSiteUrl();
   const templateType = detectNewsCardTemplate(article.title, article.category);
+
+  // Resolve background image strictly from the article's own uploaded image or the admin portal's
+  // configured social image pools (never from external stock sites like Unsplash).
+  let poolOverrides: {
+    topics?: Record<string, { url: string; label: string }[]>;
+    districts?: Record<string, { url: string; label: string }[]>;
+  } | null = null;
+  try {
+    const { data: poolData } = await supabase
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'social_thematic_image_pools')
+      .maybeSingle();
+    poolOverrides = poolData?.value || null;
+  } catch {
+    // Non-fatal if site_settings lookup fails
+  }
+
+  let resolvedImageUrl = '';
+  const rawArticleImage = (article.image_url || '').trim();
+  if (rawArticleImage && isAdminPortalImageUrl(rawArticleImage)) {
+    resolvedImageUrl = resolvePublicImageUrl(rawArticleImage, {
+      title: article.title,
+      category: article.category,
+      district: article.district,
+      id: article.id,
+      content: article.content,
+      excerpt: article.excerpt,
+    });
+  } else {
+    resolvedImageUrl = selectThematicSocialImage({
+      title: article.title,
+      category: article.category,
+      district: article.district,
+      id: article.id,
+      content: article.content,
+      excerpt: article.excerpt,
+      customOverrides: poolOverrides,
+      adminPortalOnly: true,
+    });
+  }
+
   const dynamicCardUrl = `${siteUrl}/api/social/card?title=${encodeURIComponent(
     article.title
   )}&category=${encodeURIComponent(article.category || '')}&district=${encodeURIComponent(
     article.district || ''
   )}&date=${encodeURIComponent(article.published_at || '')}&image=${encodeURIComponent(
-    article.image_url || ''
+    resolvedImageUrl
   )}&type=${encodeURIComponent(templateType)}`;
 
   try {
@@ -1353,7 +1059,7 @@ export async function getOrUploadSocialCard(
       title: article.title,
       category: article.category,
       district: article.district,
-      imageUrl: article.image_url,
+      imageUrl: resolvedImageUrl,
       date: article.published_at,
       articleId: article.id,
       content: article.content,

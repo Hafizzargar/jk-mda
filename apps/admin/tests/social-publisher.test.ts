@@ -767,5 +767,38 @@ describe('Social Media Publishing & Distribution', () => {
       assert.equal(formatKilobytes(5 * 1024 + 512), '5.5 KB');
       assert.equal(formatKilobytes(0), '0 KB');
     });
+
+    it('uses only admin-portal images and classic full-bleed card structure when article imageUrl is missing', async () => {
+      const { isAdminPortalImageUrl } = await import('../lib/social/thematic-images');
+
+      const portalUrl = selectThematicSocialImage({
+        title: 'Chief Secretary Reviews Major Road and Flyover Expansion Plans in Jammu',
+        category: 'Local News',
+        district: 'Jammu',
+        adminPortalOnly: true,
+        customOverrides: {
+          districts: {
+            jammu: [
+              {
+                url: 'https://ygpnnktddojcthenrsmm.supabase.co/storage/v1/object/public/article-images/jammu/jammu-1.jpg',
+                label: 'Jammu Flyover Corridor',
+              },
+            ],
+          },
+        },
+      });
+      assert.equal(isAdminPortalImageUrl(portalUrl), true);
+      assert.ok(!portalUrl.includes('unsplash.com'), 'Must never pick external Unsplash URL in adminPortalOnly mode');
+
+      const cardTree = renderSocialCardElement({
+        title: 'Chief Secretary Reviews Major Road and Flyover Expansion Plans in Jammu',
+        category: 'Local News',
+        district: 'Jammu',
+        imageUrl: null,
+      });
+      const serialized = JSON.stringify(cardTree);
+      assert.ok(!serialized.includes('#FAF8F5'), 'Must not render the removed white/orange-circle dual-tone card');
+      assert.ok(serialized.includes('supabase.co/storage/'), 'Card background must come from admin-portal storage');
+    });
   });
 });

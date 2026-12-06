@@ -1362,6 +1362,26 @@ function normalizeDistrictKey(districtStr?: string | null): string | null {
  * 2. Specific District Match (Doda, Kishtwar, Srinagar, Jammu, etc.) -> Authentic Regional Scenery
  * 3. Broadsheet & Himalayan Valley Fallback Pool
  */
+export function isAdminPortalImageUrl(url?: string | null): boolean {
+  const clean = (url || '').trim().toLowerCase();
+  if (!clean) return false;
+  if (
+    clean.includes('unsplash.com') ||
+    clean.includes('pexels.com') ||
+    clean.includes('pixabay.com') ||
+    clean.includes('shutterstock.com') ||
+    clean.includes('istockphoto.com') ||
+    clean.includes('gettyimages.com')
+  ) {
+    return false;
+  }
+  return (
+    clean.includes('.supabase.co/storage/') ||
+    clean.includes('kjcpl.site') ||
+    clean.startsWith('/')
+  );
+}
+
 export function selectThematicSocialImage(context?: {
   title?: string;
   category?: string | null;
@@ -1369,11 +1389,19 @@ export function selectThematicSocialImage(context?: {
   id?: string;
   content?: string | null;
   excerpt?: string | null;
+  adminPortalOnly?: boolean;
   customOverrides?: {
     topics?: Record<string, { url: string; label: string }[]>;
     districts?: Record<string, { url: string; label: string }[]>;
   } | null;
 }): string {
+  const adminPortalOnly = Boolean(context?.adminPortalOnly);
+  const pickFromPool = (pool?: { url: string; label: string }[] | null, hashVal = 0): string | null => {
+    if (!pool || pool.length === 0) return null;
+    const candidates = adminPortalOnly ? pool.filter((img) => isAdminPortalImageUrl(img.url)) : pool;
+    if (candidates.length === 0) return null;
+    return candidates[hashVal % candidates.length].url;
+  };
   const title = (context?.title || '').trim();
   const category = (context?.category || '').trim();
   const rawDistrict = (context?.district || '').trim();
@@ -1400,10 +1428,8 @@ export function selectThematicSocialImage(context?: {
     const accidentPool =
       context?.customOverrides?.topics?.['accidents_collisions'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'accidents_collisions')?.images;
-    if (accidentPool && accidentPool.length > 0) {
-      const idx = absHash % accidentPool.length;
-      return accidentPool[idx].url;
-    }
+    const pickedAccident = pickFromPool(accidentPool, absHash);
+    if (pickedAccident) return pickedAccident;
   }
 
   // 0.1 Absolute Top Priority: Fire & Inferno in Title or Story Context
@@ -1417,10 +1443,8 @@ export function selectThematicSocialImage(context?: {
     const firePool =
       context?.customOverrides?.topics?.['fire_emergency'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'fire_emergency')?.images;
-    if (firePool && firePool.length > 0) {
-      const idx = absHash % firePool.length;
-      return firePool[idx].url;
-    }
+    const pickedFire = pickFromPool(firePool, absHash);
+    if (pickedFire) return pickedFire;
   }
 
   // 0.2 Absolute Top Priority: War & Defense in Title or Story Context
@@ -1435,10 +1459,8 @@ export function selectThematicSocialImage(context?: {
     const warPool =
       context?.customOverrides?.topics?.['war_defense_conflict'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'war_defense_conflict')?.images;
-    if (warPool && warPool.length > 0) {
-      const idx = absHash % warPool.length;
-      return warPool[idx].url;
-    }
+    const pickedWar = pickFromPool(warPool, absHash);
+    if (pickedWar) return pickedWar;
   }
 
   // 0.3 Crime & Police in Title or Category
@@ -1449,10 +1471,8 @@ export function selectThematicSocialImage(context?: {
     const crimePool =
       context?.customOverrides?.topics?.['crime_police'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'crime_police')?.images;
-    if (crimePool && crimePool.length > 0) {
-      const idx = absHash % crimePool.length;
-      return crimePool[idx].url;
-    }
+    const pickedCrime = pickFromPool(crimePool, absHash);
+    if (pickedCrime) return pickedCrime;
   }
 
   // 0.4 Fatalities & Mourning in Title
@@ -1462,10 +1482,8 @@ export function selectThematicSocialImage(context?: {
     const mourningPool =
       context?.customOverrides?.topics?.['fatalities_mourning'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'fatalities_mourning')?.images;
-    if (mourningPool && mourningPool.length > 0) {
-      const idx = absHash % mourningPool.length;
-      return mourningPool[idx].url;
-    }
+    const pickedMourning = pickFromPool(mourningPool, absHash);
+    if (pickedMourning) return pickedMourning;
   }
 
   // 0.45 Explicit Government Circular / Secretariat Orders / Administrative Notifications
@@ -1475,10 +1493,8 @@ export function selectThematicSocialImage(context?: {
     const govtPool =
       context?.customOverrides?.topics?.['government_administration'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'government_administration')?.images;
-    if (govtPool && govtPool.length > 0) {
-      const idx = absHash % govtPool.length;
-      return govtPool[idx].url;
-    }
+    const pickedGovt = pickFromPool(govtPool, absHash);
+    if (pickedGovt) return pickedGovt;
   }
 
   // 0.5 Environment & Pollution Tribunal (top priority before district scenery)
@@ -1489,10 +1505,8 @@ export function selectThematicSocialImage(context?: {
     const envPool =
       context?.customOverrides?.topics?.['environment_waste_tribunal'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'environment_waste_tribunal')?.images;
-    if (envPool && envPool.length > 0) {
-      const idx = absHash % envPool.length;
-      return envPool[idx].url;
-    }
+    const pickedEnv = pickFromPool(envPool, absHash);
+    if (pickedEnv) return pickedEnv;
   }
 
   // 0.6 Healthcare & Clinical Hospital
@@ -1503,10 +1517,8 @@ export function selectThematicSocialImage(context?: {
     const healthPool =
       context?.customOverrides?.topics?.['healthcare'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'healthcare')?.images;
-    if (healthPool && healthPool.length > 0) {
-      const idx = absHash % healthPool.length;
-      return healthPool[idx].url;
-    }
+    const pickedHealth = pickFromPool(healthPool, absHash);
+    if (pickedHealth) return pickedHealth;
   }
 
   // 0.7 Protests, Demonstrations, Strikes & Aspirants Agitations
@@ -1518,10 +1530,8 @@ export function selectThematicSocialImage(context?: {
     const protestPool =
       context?.customOverrides?.topics?.['protests_demonstrations'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'protests_demonstrations')?.images;
-    if (protestPool && protestPool.length > 0) {
-      const idx = absHash % protestPool.length;
-      return protestPool[idx].url;
-    }
+    const pickedProtest = pickFromPool(protestPool, absHash);
+    if (pickedProtest) return pickedProtest;
   }
 
   // 1. District-First Priority for Development, Infrastructure, Governance & Regional News:
@@ -1534,10 +1544,8 @@ export function selectThematicSocialImage(context?: {
 
   if (matchedDistrictKey) {
     const districtPool = context?.customOverrides?.districts?.[matchedDistrictKey] || DISTRICT_SCENERY_POOLS[matchedDistrictKey];
-    if (districtPool && districtPool.length > 0) {
-      const idx = absHash % districtPool.length;
-      return districtPool[idx].url;
-    }
+    const pickedDistrict = pickFromPool(districtPool, absHash);
+    if (pickedDistrict) return pickedDistrict;
   }
 
   // 1.5 Government Circular / Secretariat Orders (when no specific district scenery matched)
@@ -1548,29 +1556,54 @@ export function selectThematicSocialImage(context?: {
     const govtPool =
       context?.customOverrides?.topics?.['government_administration'] ||
       THEMATIC_SOCIAL_POOLS.find((p) => p.domain === 'government_administration')?.images;
-    if (govtPool && govtPool.length > 0) {
-      const idx = absHash % govtPool.length;
-      return govtPool[idx].url;
-    }
+    const pickedGovt = pickFromPool(govtPool, absHash);
+    if (pickedGovt) return pickedGovt;
   }
 
   // 2. Topic Matching: For stories without a district match (or global/national stories)
   for (const pool of THEMATIC_SOCIAL_POOLS) {
     if (pool.keywords.test(combined)) {
       const poolImages = context?.customOverrides?.topics?.[pool.domain] || pool.images;
-      if (poolImages && poolImages.length > 0) {
-        const idx = absHash % poolImages.length;
-        return poolImages[idx].url;
-      }
+      const pickedTopic = pickFromPool(poolImages, absHash);
+      if (pickedTopic) return pickedTopic;
     }
   }
 
   // 3. Geographic Regional Fallback: Match authentic district scenery (Doda, Kishtwar, Srinagar, Jammu, etc.)
   if (matchedDistrictKey) {
     const districtPool = context?.customOverrides?.districts?.[matchedDistrictKey] || DISTRICT_SCENERY_POOLS[matchedDistrictKey];
-    if (districtPool && districtPool.length > 0) {
-      const idx = absHash % districtPool.length;
-      return districtPool[idx].url;
+    const pickedDistrict = pickFromPool(districtPool, absHash);
+    if (pickedDistrict) return pickedDistrict;
+  }
+
+  // If strict adminPortalOnly mode is enabled, never return external stock URLs (e.g. Unsplash).
+  if (adminPortalOnly) {
+    const customPoolUrls: string[] = [];
+    for (const items of Object.values(context?.customOverrides?.topics || {})) {
+      for (const item of items || []) {
+        if (isAdminPortalImageUrl(item.url)) customPoolUrls.push(item.url);
+      }
+    }
+    for (const items of Object.values(context?.customOverrides?.districts || {})) {
+      for (const item of items || []) {
+        if (isAdminPortalImageUrl(item.url)) customPoolUrls.push(item.url);
+      }
+    }
+    if (customPoolUrls.length > 0) {
+      return customPoolUrls[absHash % customPoolUrls.length];
+    }
+
+    const portalJkImages = JK_AUTHENTIC_SCENIC_POOL.filter((u) => isAdminPortalImageUrl(u));
+    if (portalJkImages.length > 0) {
+      return portalJkImages[absHash % portalJkImages.length];
+    }
+
+    const allPortalDistrictImages = Object.values(DISTRICT_SCENERY_POOLS)
+      .flat()
+      .map((img) => img.url)
+      .filter((u) => isAdminPortalImageUrl(u));
+    if (allPortalDistrictImages.length > 0) {
+      return allPortalDistrictImages[absHash % allPortalDistrictImages.length];
     }
   }
 
