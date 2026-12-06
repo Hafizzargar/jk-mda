@@ -750,5 +750,22 @@ describe('Social Media Publishing & Distribution', () => {
         globalThis.fetch = originalFetch;
       }
     });
+
+    it('calculates scaled image dimensions and formats KB sizes cleanly for web performance', async () => {
+      const { calculateScaledDimensions, formatKilobytes } = await import('../lib/social/image-optimizer');
+
+      const largeLandscape = calculateScaledDimensions(4000, 3000, 1200);
+      assert.deepEqual(largeLandscape, { width: 1200, height: 900, resized: true });
+
+      const largePortrait = calculateScaledDimensions(2400, 3600, 1200);
+      assert.deepEqual(largePortrait, { width: 800, height: 1200, resized: true });
+
+      const alreadySmall = calculateScaledDimensions(1080, 1080, 1200);
+      assert.deepEqual(alreadySmall, { width: 1080, height: 1080, resized: false });
+
+      assert.equal(formatKilobytes(150 * 1024), '150 KB');
+      assert.equal(formatKilobytes(5 * 1024 + 512), '5.5 KB');
+      assert.equal(formatKilobytes(0), '0 KB');
+    });
   });
 });

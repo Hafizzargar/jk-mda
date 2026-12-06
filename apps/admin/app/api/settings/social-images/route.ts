@@ -240,6 +240,57 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'update_image') {
+      const oldUrl = (body.oldImageUrl || imageUrl || '').trim();
+      const newUrl = (body.newImageUrl || image?.url || '').trim();
+      const cleanLabel = (body.newLabel || body.label || image?.label || '').trim();
+
+      if (!categoryId || !oldUrl || !newUrl || !cleanLabel) {
+        return Response.json(
+          { error: 'categoryId, oldImageUrl, newImageUrl, and non-empty newLabel are required.' },
+          { status: 400 }
+        );
+      }
+
+      if (!newUrl.startsWith('http://') && !newUrl.startsWith('https://')) {
+        return Response.json({ error: 'Image URL must start with http:// or https://' }, { status: 400 });
+      }
+
+      const targetPool = categoryType === 'district' ? overrides.districts : overrides.topics;
+
+      if (!targetPool[categoryId]) {
+        if (categoryType === 'district') {
+          targetPool[categoryId] = [...(DISTRICT_SCENERY_POOLS[categoryId] || [])];
+        } else {
+          const defaultTopic = THEMATIC_SOCIAL_POOLS.find((p) => p.domain === categoryId);
+          targetPool[categoryId] = [...(defaultTopic?.images || [])];
+        }
+      }
+
+      if (oldUrl !== newUrl && targetPool[categoryId].some((img) => img.url === newUrl)) {
+        return Response.json({ error: 'This image URL already exists in this category pool.' }, { status: 400 });
+      }
+
+      const foundIndex = targetPool[categoryId].findIndex((img) => img.url === oldUrl);
+      if (foundIndex !== -1) {
+        targetPool[categoryId][foundIndex] = { url: newUrl, label: cleanLabel };
+      } else {
+        targetPool[categoryId].push({ url: newUrl, label: cleanLabel });
+      }
+
+      await authorization.service.from('site_settings').upsert({
+        key: 'social_thematic_image_pools',
+        value: overrides,
+        updated_at: new Date().toISOString(),
+      });
+
+      return Response.json({
+        success: true,
+        message: oldUrl !== newUrl ? 'Image and summary updated successfully!' : 'Image summary updated successfully!',
+        categories: getThematicCatalog(overrides),
+      });
+    }
+
     if (action === 'remove') {
       if (!categoryId || !imageUrl) {
         return Response.json({ error: 'categoryId and imageUrl are required.' }, { status: 400 });
