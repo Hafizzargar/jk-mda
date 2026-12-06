@@ -337,7 +337,7 @@ describe('Social Media Publishing & Distribution', () => {
   it('provides full thematic catalog and prioritizes custom admin overrides', () => {
     // 1. Default catalog contains all topics and districts
     const defaultCatalog = getThematicCatalog();
-    assert.ok(defaultCatalog.length >= 24, 'Must have at least 24 categories (14 topics + 10 districts)');
+    assert.ok(defaultCatalog.length >= 23, 'Must have at least 23 categories (18 topics + 5 combined districts)');
     const accidentCat = defaultCatalog.find((c: any) => c.id === 'accidents_collisions');
     assert.ok(accidentCat, 'Must contain accidents_collisions');
     assert.ok(accidentCat.images.length > 0);

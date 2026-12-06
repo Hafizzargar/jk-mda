@@ -1355,10 +1355,13 @@ function normalizeDistrictKey(districtStr?: string | null): string | null {
   if (d.includes('rajouri') || d.includes('nowshera') || d.includes('sunderbani') || d.includes('pir panjal')) return 'rajouri';
   if (d.includes('leh') || d.includes('kargil') || d.includes('ladakh') || d.includes('zanskar') || d.includes('nubra') || d.includes('drass') || d.includes('changthang')) return 'ladakh';
 
-  // 3. Kashmir Valley
-  if (d.includes('srinagar') || d.includes('dal lake') || d.includes('lal chowk') || d.includes('zabarwan')) return 'srinagar';
-  const valleyDistricts = ['anantnag', 'baramulla', 'kupwara', 'pulwama', 'kulgam', 'shopian', 'budgam', 'ganderbal', 'bandipora', 'kashmir'];
-  if (valleyDistricts.some((vd) => d.includes(vd))) return 'kashmir_valley';
+  // 3. Kashmir Valley & Srinagar (Dal Lake) Combined
+  if (
+    d.includes('srinagar') || d.includes('dal lake') || d.includes('lal chowk') || d.includes('zabarwan') ||
+    ['anantnag', 'baramulla', 'kupwara', 'pulwama', 'kulgam', 'shopian', 'budgam', 'ganderbal', 'bandipora', 'kashmir', 'gulmarg', 'pahalgam', 'sonamarg'].some((vd) => d.includes(vd))
+  ) {
+    return 'kashmir_valley';
+  }
 
   return null;
 }
@@ -1770,23 +1773,28 @@ export const DISTRICT_METADATA: Record<string, { name: string; emoji: string; de
     description: 'Doda, Bhaderwah, Kishtwar, Marwah, Ramban & Banihal mountain corridors and Chenab basin.',
     keywordsSample: 'doda, bhaderwah, kishtwar, marwah, ramban, banihal, chenab valley',
   },
-  srinagar: { name: 'Srinagar & Dal Lake', emoji: '🚤', description: 'Dal Lake dawn waters, Zabarwan foothills, pine valley.', keywordsSample: 'srinagar, dal lake, zabarwan' },
+  rajouri: { name: 'Rajouri & Pir Panjal', emoji: '🌲', description: 'Pir Panjal mountain range, highland valleys.', keywordsSample: 'rajouri, pir panjal, nowshera' },
   jammu: {
     name: 'Jammu, Reasi & Poonch',
     emoji: '🏰',
     description: 'Jammu, Udhampur, Katra, Akhnoor, Samba, Mansar, Reasi (Chenab Bridge) & Poonch (Mughal Road).',
     keywordsSample: 'jammu, udhampur, katra, akhnoor, samba, mansar, reasi, chenab bridge, poonch, mughal road',
   },
-  rajouri: { name: 'Rajouri & Pir Panjal', emoji: '🌲', description: 'Pir Panjal mountain range, highland valleys.', keywordsSample: 'rajouri, pir panjal, nowshera' },
-  kashmir_valley: { name: 'Kashmir Valley', emoji: '🍎', description: 'Apple orchards, waterways, rural farmland across valley.', keywordsSample: 'kashmir valley, anantnag, baramulla, kupwara' },
+  kashmir_valley: {
+    name: 'Kashmir Valley & Srinagar (Dal Lake)',
+    emoji: '🚤',
+    description: 'Srinagar, Dal Lake, Zabarwan foothills, apple orchards, waterways, and valley districts.',
+    keywordsSample: 'srinagar, dal lake, zabarwan, kashmir valley, anantnag, baramulla, kupwara, gulmarg, pahalgam',
+  },
   ladakh: { name: 'Ladakh & Leh', emoji: '🏔️', description: 'Glacial trans-Himalayan peaks and high-altitude cold plateau.', keywordsSample: 'ladakh, leh, kargil, zanskar' },
 };
 
 const COMBINED_SUB_DISTRICTS: Record<string, string[]> = {
   doda: ['kishtwar', 'ramban'],
   jammu: ['reasi', 'poonch'],
+  kashmir_valley: ['srinagar'],
 };
-const HIDDEN_COMBINED_DISTRICT_KEYS = new Set(['kishtwar', 'ramban', 'reasi', 'poonch']);
+const HIDDEN_COMBINED_DISTRICT_KEYS = new Set(['kishtwar', 'ramban', 'reasi', 'poonch', 'srinagar']);
 
 /**
  * Returns the full catalog of configurable thematic and district visual asset pools,
