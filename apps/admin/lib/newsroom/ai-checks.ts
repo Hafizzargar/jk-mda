@@ -192,11 +192,27 @@ export function runAutomaticAiChecks(input: {
     qualityNotes.push('Headline written in all-caps');
   }
 
-  // Summary quality & depth
-  if (summary.length < 80) {
+  // Summary quality & depth (strip HTML tags and leading dateline before measuring)
+  const plainSummary = summary.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const bodyWithoutDateline = plainSummary.replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,35})\s*(?:—|–|-|:)\s*/, '').trim();
+  if (plainSummary.length < 150) {
     qualityPassed = false;
     qualityScore -= 50;
-    qualityNotes.push('Summary content insufficient / stub (<80 chars)');
+    qualityNotes.push('Summary content insufficient / 1-line stub (<150 chars)');
+  }
+
+  // Reject if body is just the headline repeated without actual reporting
+  const normHeadCheck = headline.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normBodyCheck = bodyWithoutDateline.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (
+    normHeadCheck &&
+    normBodyCheck &&
+    (normBodyCheck === normHeadCheck ||
+      (normBodyCheck.includes(normHeadCheck) && normBodyCheck.length - normHeadCheck.length < 60))
+  ) {
+    qualityPassed = false;
+    qualityScore -= 50;
+    qualityNotes.push('Article body only repeats the headline without multi-paragraph reporting');
   }
 
   // Dateline check
@@ -207,9 +223,10 @@ export function runAutomaticAiChecks(input: {
   }
 
   // Minimum sentences
-  const sentenceCount = summary.split(/[.?!]\s+/).filter(Boolean).length;
+  const sentenceCount = plainSummary.split(/[.?!]\s+/).filter(Boolean).length;
   if (sentenceCount < 2) {
-    qualityScore -= 20;
+    qualityPassed = false;
+    qualityScore -= 30;
     qualityNotes.push('Summary has fewer than 2 sentences');
   }
 

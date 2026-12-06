@@ -266,3 +266,26 @@ test('Source Sanitizer: sanitizeDateline preserves <p> wrapper without duplicate
   assert.equal(excerpt, 'SRINAGAR — Anantnag Police stepped up anti-drug enforcement. More than 600 cases were filed.');
 });
 
+test('Source Sanitizer & AI Checks: strips Jammu Links News and blocks 1-line headline-copy stubs', async () => {
+  const { runAutomaticAiChecks } = await import('../lib/newsroom/ai-checks');
+
+  const dirtyHeadline = 'FDA continues Food Safety awareness campaign under Mission Safe Food - Jammu Links News';
+  const cleanHeadline = sanitizeHeadline(dirtyHeadline);
+  assert.ok(!/Jammu Links News/i.test(cleanHeadline), 'Jammu Links News must be stripped from headline');
+
+  const dirtyBody = '<p>JAMMU — FDA continues Food Safety awareness campaign under ‘Mission Safe Food’ Jammu Links News</p>';
+  const cleanBody = stripExternalSourcesFromText(dirtyBody);
+  assert.ok(!/Jammu Links News/i.test(cleanBody), 'Jammu Links News must be stripped from body');
+
+  const checkResult = runAutomaticAiChecks({
+    headline: 'FDA continues Food Safety awareness campaign under ‘Mission Safe Food’',
+    summary: dirtyBody,
+    category: 'Local News',
+    district: 'jammu',
+    rawSourceTitle: 'FDA continues Food Safety awareness campaign under ‘Mission Safe Food’',
+    isAiRewritten: true,
+  });
+  assert.equal(checkResult.passed, false, '1-line stub repeating headline with competitor attribution must fail AI checks');
+});
+
+

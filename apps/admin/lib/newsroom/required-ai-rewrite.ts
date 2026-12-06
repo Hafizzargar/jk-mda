@@ -287,6 +287,18 @@ ${content}`;
             qualityIssues.push(`article body has fewer than ${Number(input.minSentences)} sentences`);
           }
           if (normalizeText(rewrittenTitle) === normalizeText(title)) qualityIssues.push('title unchanged');
+          const normRewrittenTitle = normalizeText(rewrittenTitle);
+          const normBodyNoDateline = normalizeText(
+            articleText.replace(/^(?:[A-Z][A-Z\s&.,'/-]{1,35})\s*(?:—|–|-|:)\s*/, '')
+          );
+          if (
+            normBodyNoDateline &&
+            (normBodyNoDateline === normRewrittenTitle ||
+              normBodyNoDateline === normalizeText(title) ||
+              (normBodyNoDateline.includes(normRewrittenTitle) && normBodyNoDateline.length - normRewrittenTitle.length < 60))
+          ) {
+            qualityIssues.push('article body only repeats headline');
+          }
           const normExcerpt = normalizeText(rewrittenExcerpt);
           const normArticle = normalizeText(articleText);
           if (
