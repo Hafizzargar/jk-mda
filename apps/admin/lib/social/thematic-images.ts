@@ -1331,16 +1331,28 @@ function normalizeDistrictKey(districtStr?: string | null): string | null {
   if (!districtStr) return null;
   const d = districtStr.toLowerCase().trim();
 
-  // 1. Chenab Valley / Doda / Kishtwar / Ramban
-  if (d.includes('doda') || d.includes('bhaderwah') || d.includes('gandoh') || d.includes('thathri') || d.includes('assar') || d.includes('premnagar') || d.includes('bhalessa') || d.includes('marmat') || d.includes('pul doda') || d.includes('chenab valley')) return 'doda';
-  if (d.includes('kishtwar') || d.includes('marwah') || d.includes('warwan') || d.includes('paddar') || d.includes('padder') || d.includes('dachhan') || d.includes('chowgan') || d.includes('sinthan') || d.includes('chattran')) return 'kishtwar';
-  if (d.includes('ramban') || d.includes('banihal') || d.includes('batote') || d.includes('ramsu') || d.includes('gool')) return 'ramban';
+  // 1. Chenab Valley Combined (Doda, Kishtwar, Marwah, Ramban, Banihal)
+  if (
+    d.includes('doda') || d.includes('bhaderwah') || d.includes('gandoh') || d.includes('thathri') ||
+    d.includes('assar') || d.includes('premnagar') || d.includes('bhalessa') || d.includes('marmat') ||
+    d.includes('pul doda') || d.includes('chenab valley') ||
+    d.includes('kishtwar') || d.includes('marwah') || d.includes('warwan') || d.includes('paddar') ||
+    d.includes('padder') || d.includes('dachhan') || d.includes('chowgan') || d.includes('sinthan') ||
+    d.includes('chattran') || d.includes('ramban') || d.includes('banihal') || d.includes('batote') ||
+    d.includes('ramsu') || d.includes('gool')
+  ) return 'doda';
 
-  // 2. Jammu Region
-  if (d.includes('jammu') || d.includes('bahu fort') || d.includes('tawi') || d.includes('akhnoor') || d.includes('rs pura') || d.includes('nagrota') || d.includes('kathua') || d.includes('samba') || d.includes('udhampur')) return 'jammu';
-  if (d.includes('reasi') || d.includes('katra') || d.includes('salal')) return 'reasi';
-  if (d.includes('rajouri') || d.includes('nowshera') || d.includes('sunderbani')) return 'rajouri';
-  if (d.includes('poonch') || d.includes('mandi') || d.includes('surankote')) return 'poonch';
+  // 2. Jammu, Reasi, Poonch & Surrounding Belts (Jammu, Udhampur, Katra, Akhnoor, Samba, Mansar, Reasi, Poonch)
+  if (
+    d.includes('jammu') || d.includes('bahu fort') || d.includes('tawi') || d.includes('akhnoor') ||
+    d.includes('rs pura') || d.includes('nagrota') || d.includes('kathua') || d.includes('samba') ||
+    d.includes('udhampur') || d.includes('mansar') || d.includes('surinsar') ||
+    d.includes('reasi') || d.includes('katra') || d.includes('salal') || d.includes('vaishno devi') ||
+    d.includes('chenab bridge') || d.includes('poonch') || d.includes('mandi') || d.includes('surankote') ||
+    d.includes('mendhar') || d.includes('mughal road')
+  ) return 'jammu';
+
+  if (d.includes('rajouri') || d.includes('nowshera') || d.includes('sunderbani') || d.includes('pir panjal')) return 'rajouri';
   if (d.includes('leh') || d.includes('kargil') || d.includes('ladakh') || d.includes('zanskar') || d.includes('nubra') || d.includes('drass') || d.includes('changthang')) return 'ladakh';
 
   // 3. Kashmir Valley
@@ -1751,18 +1763,30 @@ export const THEMATIC_CATEGORY_METADATA: Record<
   },
 };
 
-export const DISTRICT_METADATA: Record<string, { name: string; emoji: string; description: string }> = {
-  doda: { name: 'Doda & Chenab Valley', emoji: '🏔️', description: 'Bhaderwah pine slopes, Chenab river basin, highland terrain.' },
-  kishtwar: { name: 'Kishtwar & Marwah', emoji: '🏔️', description: 'Alpine cliffs, high-altitude passes, Chenab gorge.' },
-  srinagar: { name: 'Srinagar & Dal Lake', emoji: '🚤', description: 'Dal Lake dawn waters, Zabarwan foothills, pine valley.' },
-  jammu: { name: 'Jammu & Heritage', emoji: '🏰', description: 'Jammu regional architecture, stone heritage, Shivalik foothills.' },
-  ramban: { name: 'Ramban & Banihal', emoji: '🌉', description: 'Mountain pass highways, Chenab engineering curves.' },
-  reasi: { name: 'Reasi & Chenab Bridge', emoji: '🌁', description: 'World-famous Chenab rail bridge corridor, mountain valleys.' },
-  rajouri: { name: 'Rajouri & Pir Panjal', emoji: '🌲', description: 'Pir Panjal mountain range, highland valleys.' },
-  poonch: { name: 'Poonch & Mughal Road', emoji: '🛣️', description: 'Mughal Road alpine pass, scenic highland ridges.' },
-  kashmir_valley: { name: 'Kashmir Valley', emoji: '🍎', description: 'Apple orchards, waterways, rural farmland across valley.' },
-  ladakh: { name: 'Ladakh & Leh', emoji: '🏔️', description: 'Glacial trans-Himalayan peaks and high-altitude cold plateau.' },
+export const DISTRICT_METADATA: Record<string, { name: string; emoji: string; description: string; keywordsSample?: string }> = {
+  doda: {
+    name: 'Chenab Valley (Doda, Kishtwar & Ramban)',
+    emoji: '🏔️',
+    description: 'Doda, Bhaderwah, Kishtwar, Marwah, Ramban & Banihal mountain corridors and Chenab basin.',
+    keywordsSample: 'doda, bhaderwah, kishtwar, marwah, ramban, banihal, chenab valley',
+  },
+  srinagar: { name: 'Srinagar & Dal Lake', emoji: '🚤', description: 'Dal Lake dawn waters, Zabarwan foothills, pine valley.', keywordsSample: 'srinagar, dal lake, zabarwan' },
+  jammu: {
+    name: 'Jammu, Reasi & Poonch',
+    emoji: '🏰',
+    description: 'Jammu, Udhampur, Katra, Akhnoor, Samba, Mansar, Reasi (Chenab Bridge) & Poonch (Mughal Road).',
+    keywordsSample: 'jammu, udhampur, katra, akhnoor, samba, mansar, reasi, chenab bridge, poonch, mughal road',
+  },
+  rajouri: { name: 'Rajouri & Pir Panjal', emoji: '🌲', description: 'Pir Panjal mountain range, highland valleys.', keywordsSample: 'rajouri, pir panjal, nowshera' },
+  kashmir_valley: { name: 'Kashmir Valley', emoji: '🍎', description: 'Apple orchards, waterways, rural farmland across valley.', keywordsSample: 'kashmir valley, anantnag, baramulla, kupwara' },
+  ladakh: { name: 'Ladakh & Leh', emoji: '🏔️', description: 'Glacial trans-Himalayan peaks and high-altitude cold plateau.', keywordsSample: 'ladakh, leh, kargil, zanskar' },
 };
+
+const COMBINED_SUB_DISTRICTS: Record<string, string[]> = {
+  doda: ['kishtwar', 'ramban'],
+  jammu: ['reasi', 'poonch'],
+};
+const HIDDEN_COMBINED_DISTRICT_KEYS = new Set(['kishtwar', 'ramban', 'reasi', 'poonch']);
 
 /**
  * Returns the full catalog of configurable thematic and district visual asset pools,
@@ -1804,8 +1828,9 @@ export function getThematicCatalog(
     });
   }
 
-  // 2. Districts
+  // 2. Districts (combining sub-districts into unified regional pools)
   for (const [key, defaultImages] of Object.entries(DISTRICT_SCENERY_POOLS)) {
+    if (HIDDEN_COMBINED_DISTRICT_KEYS.has(key)) continue;
     seenIds.add(key);
     const meta = DISTRICT_METADATA[key] || {
       name: key.toUpperCase(),
@@ -1813,7 +1838,20 @@ export function getThematicCatalog(
       description: `Scenic regional landscape for ${key}.`,
     };
 
-    const images = userOverrides?.districts?.[key] || defaultImages;
+    const mergedImages = [...(userOverrides?.districts?.[key] || defaultImages)];
+    for (const subKey of COMBINED_SUB_DISTRICTS[key] || []) {
+      const subImages = userOverrides?.districts?.[subKey];
+      if (subImages && subImages.length > 0) {
+        mergedImages.push(...subImages);
+      }
+    }
+    const seenUrls = new Set<string>();
+    const images = mergedImages.filter((img) => {
+      const u = (img?.url || '').trim();
+      if (!u || seenUrls.has(u)) return false;
+      seenUrls.add(u);
+      return true;
+    });
 
     result.push({
       id: key,
@@ -1821,7 +1859,7 @@ export function getThematicCatalog(
       name: meta.name,
       emoji: meta.emoji,
       description: meta.description,
-      keywordsSample: key,
+      keywordsSample: meta.keywordsSample || key,
       images,
     });
   }
