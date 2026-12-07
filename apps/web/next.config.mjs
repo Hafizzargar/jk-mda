@@ -197,6 +197,7 @@ const isProd = process.env.NODE_ENV === 'production';
 export const nextConfig = {
   reactStrictMode: true,
   productionBrowserSourceMaps: false,
+  cacheMaxMemorySize: 0,
   experimental: {
     memoryBasedWorkersCount: true,
     webpackMemoryOptimizations: true,

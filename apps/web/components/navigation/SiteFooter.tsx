@@ -240,9 +240,18 @@ export function SiteFooter({
 
         {/* Sub-Footer Bar */}
         <div className={`border-t ${isDark ? 'border-slate-900 bg-black/60' : 'border-slate-300 bg-stone-200/40'} py-4 px-3 sm:px-6 md:px-8`}>
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-center sm:text-left">
-            <div className={textMuted}>
-              &copy; {new Date().getFullYear()} {brandName}{brandFullName ? ` (${brandFullName})` : ''}. All editorial rights reserved.
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4 text-xs text-center sm:text-left">
+            <div className="flex flex-col items-center sm:items-start gap-2">
+              <div className={textMuted}>
+                &copy; {new Date().getFullYear()} {brandName}{brandFullName ? ` (${brandFullName})` : ''}. All editorial rights reserved.
+              </div>
+              <ChinarLabsCredit
+                isDark={isDark}
+                textPrimary={textPrimary}
+                textSecondary={textSecondary}
+                textMuted={textMuted}
+                accentText={accentText}
+              />
             </div>
 
             <SubfooterDeveloperSnippet
@@ -568,9 +577,18 @@ export function SiteFooter({
 
       {/* 2. Sub-Footer Bar */}
       <div className={`border-t ${isDark ? 'border-slate-900 bg-black/60' : 'border-slate-300 bg-stone-200/40'} py-6 px-3 sm:px-6 md:px-8`}>
-        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-center sm:text-left">
-          <div className={textMuted}>
-            &copy; {new Date().getFullYear()} {brandName}{brandFullName ? ` (${brandFullName})` : ''}. All editorial rights reserved.
+        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4 text-xs text-center sm:text-left">
+          <div className="flex flex-col items-center sm:items-start gap-2.5">
+            <div className={textMuted}>
+              &copy; {new Date().getFullYear()} {brandName}{brandFullName ? ` (${brandFullName})` : ''}. All editorial rights reserved.
+            </div>
+            <ChinarLabsCredit
+              isDark={isDark}
+              textPrimary={textPrimary}
+              textSecondary={textSecondary}
+              textMuted={textMuted}
+              accentText={accentText}
+            />
           </div>
 
           <SubfooterDeveloperSnippet
@@ -780,6 +798,76 @@ function SubfooterDeveloperSnippet({
           Call Support
         </a>
       )}
+    </div>
+  );
+}
+
+const CHINAR_LABS_URL = 'https://chinar-labs-746019461163.asia-southeast1.run.app/';
+const CHINAR_LABS_EMAIL = 'chinarlabs0@gmail.com';
+
+function ChinarLabsCredit({
+  isDark,
+  textPrimary,
+  textSecondary,
+  textMuted,
+  accentText,
+}: {
+  isDark: boolean;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  accentText: string;
+}) {
+  return (
+    <div
+      className={`flex flex-col sm:flex-row items-center sm:items-center gap-2.5 px-3 py-2 rounded-lg border ${
+        isDark ? 'bg-slate-900/70 border-slate-800' : 'bg-white/80 border-slate-300/80'
+      }`}
+    >
+      <a
+        href={CHINAR_LABS_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="shrink-0 hover:opacity-90 transition-opacity"
+        title="Visit Chinar Labs — Custom Software Development"
+      >
+        <img
+          src="/chinar-labs-logo.jpg"
+          alt="Chinar Labs — Custom Software Development"
+          className="h-8 w-auto rounded border border-slate-200/80 object-contain bg-[#fcfaf2]"
+        />
+      </a>
+      <div className="flex flex-col items-center sm:items-start text-[11px] leading-snug">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1">
+          <span className={textMuted}>Developed by</span>
+          <a
+            href={CHINAR_LABS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`font-bold ${textPrimary} hover:underline`}
+          >
+            Chinar Labs
+          </a>
+        </div>
+        <div className={`flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5 ${textSecondary}`}>
+          <span>Need custom software? Connect:</span>
+          <a
+            href={`mailto:${CHINAR_LABS_EMAIL}`}
+            className={`font-mono font-semibold ${accentText} hover:underline`}
+          >
+            {CHINAR_LABS_EMAIL}
+          </a>
+          <span className={textMuted}>&bull;</span>
+          <a
+            href={CHINAR_LABS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`font-semibold ${accentText} hover:underline`}
+          >
+            Website ↗
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

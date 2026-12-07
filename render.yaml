@@ -5,7 +5,7 @@ services:
     plan: free
     # Run from the root of the monorepo to properly link workspace packages
     buildCommand: npm install -g pnpm && pnpm install && pnpm --filter @kjin/web build
-    startCommand: pnpm --filter @kjin/web start
+    startCommand: apps/web/node_modules/.bin/next start apps/web -p $PORT
     envVars:
       - key: NODE_VERSION
         value: 20

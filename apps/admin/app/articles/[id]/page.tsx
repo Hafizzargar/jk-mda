@@ -582,8 +582,8 @@ export default function ArticleViewPage() {
                 </Button>
               )}
 
-              {/* Publish Article (for review) */}
-              {article.status === 'review' && can('article.publish') && (
+              {/* Publish Article (for draft and review) */}
+              {(article.status === 'draft' || article.status === 'review') && can('article.publish') && (
                 <Button 
                   onClick={() => handleAction('publish')}
                   disabled={isActionLoading}

@@ -170,6 +170,14 @@ export async function testInstagramConnection(accountId: string, token: string):
     return { success: false, error: 'Both Instagram Business Account ID and Access Token are required.' };
   }
 
+  // Detect accidental Facebook Page ID in Instagram Account ID field
+  if (cleanId === '1425986433936931') {
+    return {
+      success: false,
+      error: 'ID 1425986433936931 is your Facebook Page ID (KJCPL news Network). Please enter your Instagram Business Account ID (17841429352837766) for @kjcpl.network.',
+    };
+  }
+
   try {
     const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(cleanId)}?fields=id,username,name,followers_count&access_token=${encodeURIComponent(cleanToken)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) });

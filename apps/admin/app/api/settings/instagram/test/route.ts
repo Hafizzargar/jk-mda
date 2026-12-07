@@ -64,13 +64,13 @@ export async function POST(request: Request) {
         target_type: 'site_settings',
         target_id: 'instagram_settings',
         result: 'success',
-        reason: `Verified Instagram connection for @${testResult.username}`,
+        reason: `Verified Instagram connection for @${testResult.username || 'unknown'}`,
         ...authorization.auditContext,
       });
 
       return Response.json({
         success: true,
-        message: `Successfully connected to Instagram account @${testResult.username}!`,
+        message: `Successfully connected to Instagram account @${testResult.username || 'unknown'}!`,
         account: testResult,
       });
     }
