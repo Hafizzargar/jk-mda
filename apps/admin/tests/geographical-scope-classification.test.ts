@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyNewsGeographicalScope } from '../lib/taxonomy-options';
+import {
+  classifyNewsGeographicalScope,
+  classifyLocalSubCategory,
+  formatPrimaryCategoryOptions,
+} from '../lib/taxonomy-options';
 
 describe('3-Tier Geographic Scope Classifier (Local vs National vs International)', () => {
   it('correctly classifies J&K districts as Local News', () => {
@@ -46,11 +50,31 @@ describe('3-Tier Geographic Scope Classifier (Local vs National vs International
     assert.equal(r6.category, 'Local News');
   });
 
-  it('correctly classifies civic and infrastructure issues in J&K as Problems category', () => {
+  it('routes Day-1 J&K stories (including civic issues) to Local News and Ladakh to Leh News', () => {
     const r = classifyNewsGeographicalScope('Villagers protest severe water supply disruption in Doda');
     assert.equal(r.scope, 'Local News');
-    assert.equal(r.category, 'Problems');
+    assert.equal(r.category, 'Local News');
     assert.equal(r.district, 'doda');
+
+    const lehStory = classifyNewsGeographicalScope('New winter air connectivity announced for Leh and Kargil');
+    assert.equal(lehStory.scope, 'Local News');
+    assert.equal(lehStory.category, 'Leh News');
+    assert.equal(lehStory.district, 'leh');
+
+    const primary = formatPrimaryCategoryOptions().map((c) => c.value);
+    assert.deepEqual(primary, ['Local News', 'Leh News', 'National', 'International']);
+  });
+
+  it('classifies expired Day-2 Local News into the 9 editorial sub-categories', () => {
+    assert.equal(classifyLocalSubCategory('Villagers protest severe water supply disruption in Doda'), 'Problems');
+    assert.equal(classifyLocalSubCategory('Cabinet approves new governance policy in Assembly'), 'Politics');
+    assert.equal(classifyLocalSubCategory('Kashmir apple horticulture trade sees record budget boost'), 'Economy');
+    assert.equal(classifyLocalSubCategory('Traditional Sufi music and heritage festival begins in Srinagar'), 'Culture');
+    assert.equal(classifyLocalSubCategory('JKBOSE announces Class 12 exam schedule for schools'), 'Education');
+    assert.equal(classifyLocalSubCategory('ACB raids office in vigilance corruption probe'), 'Investigation');
+    assert.equal(classifyLocalSubCategory('Editorial analysis: perspective on regional connectivity'), 'Opinion');
+    assert.equal(classifyLocalSubCategory('New AI and digital 5G research hub inaugurated'), 'Science & Technology');
+    assert.equal(classifyLocalSubCategory('District administration holds weekly review meeting'), 'General');
   });
 
   it('correctly classifies Indian news outside J&K as National News', () => {

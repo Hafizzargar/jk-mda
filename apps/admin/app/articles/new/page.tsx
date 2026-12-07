@@ -7,8 +7,7 @@ import { supabase } from '@/lib/supabase';
 import {
   DISTRICT_GROUPS,
   IMAGE_PRESETS,
-  fetchDynamicCategories,
-  formatCategoryOptions,
+  formatPrimaryCategoryOptions,
   type DynamicCategoryItem,
 } from '@/lib/taxonomy-options';
 import { ImageUploader } from '@/components/ImageUploader';
@@ -39,7 +38,7 @@ export default function NewArticlePage() {
   // Image mode state & live preview
   const [hasFeaturedImage, setHasFeaturedImage] = useState(true);
   const [imageUrl, setImageUrl] = useState('');
-  const [categories, setCategories] = useState<DynamicCategoryItem[]>(() => formatCategoryOptions([]));
+  const [categories] = useState<DynamicCategoryItem[]>(() => formatPrimaryCategoryOptions());
   const [selectedCategory, setSelectedCategory] = useState('Local News');
   const [selectedDistrict, setSelectedDistrict] = useState('');
   const [authorDisplayName, setAuthorDisplayName] = useState(TRUSTED_CORRESPONDENTS[0].name);
@@ -82,24 +81,6 @@ export default function NewArticlePage() {
       }
 
       setIsAuthorized(true);
-
-      // Load dynamic active categories, prioritizing J&K categories (Local News, Problems)
-      try {
-        const dynamicCats = await fetchDynamicCategories(supabase, false);
-        if (dynamicCats && dynamicCats.length > 0) {
-          setCategories(dynamicCats);
-          const preferredDefault = dynamicCats.find((c) =>
-            ['local news', 'local', 'problems'].includes(c.value.toLowerCase())
-          );
-          if (preferredDefault) {
-            setSelectedCategory(preferredDefault.value);
-          } else {
-            setSelectedCategory(dynamicCats[0].value);
-          }
-        }
-      } catch (catErr) {
-        console.warn('Failed to load dynamic categories:', catErr);
-      }
     }
     checkAuth();
   }, [router]);

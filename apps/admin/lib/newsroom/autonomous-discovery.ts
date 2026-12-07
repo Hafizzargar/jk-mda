@@ -28,6 +28,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import Parser from 'rss-parser';
 import { generateSlug } from './gemini-drafter';
+import { classifyLocalSubCategory } from '../taxonomy-options';
 import { areStoriesDuplicate, canonicalizeSourceUrl, type ExistingStoryRecord } from './duplicate-guard';
 import { getCanonicalCategory } from '../taxonomy-options';
 import { sendNewsApprovalAlert, sendAutoApprovedEmailAlert } from './email-notifier';
@@ -1516,10 +1517,68 @@ export async function cancelArticleAutoPublish(
 /**
  * Checks for any pending scheduled articles whose grace period has completed and publishes them.
  */
+/**
+ * Automatically rotates published J&K "Local News" articles older than 24 hours
+ * into their editorial sub-category (Problems, Politics, Economy, Culture,
+ * Education, Investigation, Opinion, Science & Technology, or General).
+ */
+export async function rotateExpiredLocalNewsToSubCategories(
+  service: any,
+  now: Date = new Date()
+): Promise<{ rotated: number }> {
+  try {
+    const cutoffIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+    const { data: expiredArticles, error } = await service
+      .from('articles')
+      .select('id, title, excerpt, content, category, published_at')
+      .eq('status', 'published')
+      .eq('category', 'Local News')
+      .lte('published_at', cutoffIso)
+      .limit(50);
+
+    if (error || !expiredArticles || expiredArticles.length === 0) {
+      return { rotated: 0 };
+    }
+
+    let rotated = 0;
+    for (const art of expiredArticles) {
+      const targetSubCategory = classifyLocalSubCategory(
+        art.title || '',
+        art.content || art.excerpt || ''
+      );
+      const { error: updErr } = await service
+        .from('articles')
+        .update({ category: targetSubCategory })
+        .eq('id', art.id);
+      if (!updErr) {
+        rotated += 1;
+      }
+    }
+
+    if (rotated > 0) {
+      await recordAiHistoryEvent({
+        service,
+        eventType: 'local_news_24h_rotated',
+        triggerSource: 'cron_auto_publish',
+        outcome: 'published',
+        summary: `Rotated ${rotated} Local News article(s) older than 24 hours into sub-categories`,
+        rawDetails: { rotatedCount: rotated, cutoffIso },
+      }).catch(() => null);
+    }
+
+    return { rotated };
+  } catch (err) {
+    console.warn('[AutoPublish] Error rotating expired Local News articles:', err);
+    return { rotated: 0 };
+  }
+}
+
 export async function processPendingAutoPublishes(
   service: any
-): Promise<{ processed: number; publishedIds: string[] }> {
+): Promise<{ processed: number; publishedIds: string[]; rotatedSubCategories?: number }> {
   try {
+    const rotationResult = await rotateExpiredLocalNewsToSubCategories(service);
+
     const { data: row } = await service
       .from('site_settings')
       .select('value')
@@ -1527,7 +1586,7 @@ export async function processPendingAutoPublishes(
       .maybeSingle();
 
     if (!row?.value?.scheduled_queue || !Array.isArray(row.value.scheduled_queue)) {
-      return { processed: 0, publishedIds: [] };
+      return { processed: 0, publishedIds: [], rotatedSubCategories: rotationResult.rotated };
     }
 
     const now = new Date();
@@ -1569,10 +1628,10 @@ export async function processPendingAutoPublishes(
       }
     }
 
-    return { processed: matureItems.length, publishedIds };
+    return { processed: matureItems.length, publishedIds, rotatedSubCategories: rotationResult.rotated };
   } catch (err) {
     console.warn('[AutoPublish] Error in processPendingAutoPublishes:', err);
-    return { processed: 0, publishedIds: [] };
+    return { processed: 0, publishedIds: [], rotatedSubCategories: 0 };
   }
 }
 

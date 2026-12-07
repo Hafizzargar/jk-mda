@@ -6,6 +6,81 @@ export interface CategoryOption {
   description: string;
 }
 
+export const PRIMARY_CATEGORY_OPTIONS: CategoryOption[] = [
+  {
+    value: 'Local News',
+    label: 'Local News — Jammu & Kashmir Daily Dispatches',
+    description: 'Day-1 Jammu & Kashmir news (automatically moves to sub-categories after 24 hours)',
+  },
+  {
+    value: 'Leh News',
+    label: 'Leh News — Leh, Kargil & Ladakh Dispatches',
+    description: 'Regional news and ground reporting across Leh, Kargil, and Ladakh',
+  },
+  {
+    value: 'National',
+    label: 'National — Union Affairs & Pan-India Policy',
+    description: 'National governance, union ministry directives, Supreme Court rulings, and national security',
+  },
+  {
+    value: 'International',
+    label: 'International — Global & Diaspora Relations',
+    description: 'Global developments, diaspora connections, trade diplomacy, and cross-border relations',
+  },
+];
+
+export const SUB_CATEGORY_OPTIONS: CategoryOption[] = [
+  { value: 'Problems', label: 'Problems — Civic Issues & Breakdowns', description: 'Road/water/power breakdowns, civic grievances, and infrastructure issues' },
+  { value: 'Politics', label: 'Politics — Governance & Assemblies', description: 'Elections, legislative deliberations, administrative policy, and public affairs' },
+  { value: 'Economy', label: 'Economy — Agriculture, Trade & Industry', description: 'Apple harvests, saffron, horticulture, trade corridors, and tourism' },
+  { value: 'Culture', label: 'Culture — Heritage, Arts & Traditions', description: 'Oral histories, crafts, architecture, and festivals of Jammu and Kashmir' },
+  { value: 'Education', label: 'Education — Universities & Schools', description: 'Colleges, research patents, literacy, and student affairs' },
+  { value: 'Investigation', label: 'Investigation — In-Depth & Accountability', description: 'Investigative reporting, policy audits, and public funds inquiries' },
+  { value: 'Opinion', label: 'Opinion — Columns & Editorials', description: 'Guest essays, expert analysis, and editorial board stances' },
+  { value: 'General', label: 'General — Regional News Bulletins', description: 'General interest dispatches and public announcements' },
+  { value: 'Science & Technology', label: 'Science & Technology — Innovation & Digital', description: 'Science, technology, AI, computing, space, and research developments' },
+];
+
+export function formatPrimaryCategoryOptions(): DynamicCategoryItem[] {
+  return PRIMARY_CATEGORY_OPTIONS.map((c) => ({
+    value: c.value,
+    label: c.label,
+    slug: getCategorySlug(c.value),
+    description: c.description,
+    is_active: true,
+  }));
+}
+
+export function classifyLocalSubCategory(title: string = '', content?: string | null): string {
+  const text = `${title} ${content || ''}`.toLowerCase();
+
+  if (/\b(scam|vigilance|cbi|acb|nia|probe|inquiry|raid|raids|seized|narcotics|smuggling|arrest|arrested|fir|corruption|embezzlement|audit)\b/i.test(text)) {
+    return 'Investigation';
+  }
+  if (/\b(water supply|power outage|load shedding|blackout|pdd|jal shakti|pothole|broken road|drainage|grievance|shortage|protest|dharna|landslide|flood|accident|mishap|collapsed|blocked)\b/i.test(text)) {
+    return 'Problems';
+  }
+  if (/\b(school|schools|college|colleges|university|universities|exam|exams|jkbose|jkpsc|jkssb|student|students|teacher|teachers|scholarship|syllabus|admission|campus)\b/i.test(text)) {
+    return 'Education';
+  }
+  if (/\b(ai|artificial intelligence|cyber|digital|5g|internet|telecom|solar|satellite|research|innovation|software|tech|technology|science|scientific|isro)\b/i.test(text)) {
+    return 'Science & Technology';
+  }
+  if (/\b(election|elections|mla|mp|assembly|cabinet|minister|chief minister|lieutenant governor|lg |party|bjp|nc|pdp|congress|parliament|ordinance|circular|secretariat|governance|policy)\b/i.test(text)) {
+    return 'Politics';
+  }
+  if (/\b(economy|economic|budget|trade|market|markets|apple|saffron|horticulture|agriculture|farmer|tourism|tourist|industry|gst|bank|credit|employment|job|jobs|crore|rupees)\b/i.test(text)) {
+    return 'Economy';
+  }
+  if (/\b(culture|cultural|heritage|festival|festivals|art|arts|craft|crafts|shrine|temple|mosque|sufi|music|poetry|museum|tradition|traditional)\b/i.test(text)) {
+    return 'Culture';
+  }
+  if (/\b(opinion|editorial|column|commentary|perspective|analysis)\b/i.test(text)) {
+    return 'Opinion';
+  }
+  return 'General';
+}
+
 export const CATEGORY_OPTIONS: CategoryOption[] = [
   { value: 'Local News', label: 'Local News — J&K Daily Ground Dispatches & Regional Events', description: 'Daily district news, local developments, community bulletins, and grassroots reporting across J&K' },
   { value: 'Problems', label: 'Problems • Civic Issues — In-Depth Grievances, Public Breakdown & Infrastructure', description: 'In-depth citizen issues, road/water/power breakdowns, hospital shortages, and ground grievances raised on J&K issues' },
@@ -65,6 +140,9 @@ export function getCategorySlug(category?: string | null): string {
   }
   if (norm === 'local news' || norm === 'local-news') {
     return 'local';
+  }
+  if (norm === 'leh news' || norm === 'leh-news' || norm === 'leh') {
+    return 'leh-news';
   }
   if (
     norm === 'problems' ||
@@ -257,7 +335,7 @@ export type GeographicalNewsScope = 'Local News' | 'National' | 'International';
 
 export interface ScopeClassificationResult {
   scope: GeographicalNewsScope;
-  category: 'Local News' | 'Problems' | 'National' | 'International';
+  category: 'Local News' | 'Leh News' | 'Problems' | 'National' | 'International';
   district: string | null;
   dateline: string;
   matchedReason: string;
@@ -391,12 +469,13 @@ export function classifyNewsGeographicalScope(
   for (const item of jkKeywords) {
     const regex = new RegExp(`\\b${item.term.replace('&', '\\&')}\\b`, 'i');
     if (regex.test(storyText)) {
+      const isLehRegion = item.district === 'leh' || item.district === 'kargil';
       return {
         scope: 'Local News',
-        category: isCivicProblem ? 'Problems' : 'Local News',
+        category: isLehRegion ? 'Leh News' : 'Local News',
         district: item.district,
         dateline: item.dateline,
-        matchedReason: `J&K local match: ${item.term}`,
+        matchedReason: isLehRegion ? `Leh/Ladakh match: ${item.term}` : `J&K local match: ${item.term}`,
       };
     }
   }
@@ -620,6 +699,11 @@ export function getCanonicalCategory(
     raw === 'india'
   ) {
     return { name: 'National', slug: 'national' };
+  }
+
+  // 2.5 Leh / Ladakh
+  if (raw === 'leh news' || raw === 'leh-news' || raw === 'leh' || raw === 'ladakh') {
+    return { name: 'Leh News', slug: 'leh-news' };
   }
 
   // 3. Exact mappings for Regional / Local J&K

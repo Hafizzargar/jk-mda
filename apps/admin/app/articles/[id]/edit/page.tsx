@@ -9,8 +9,7 @@ import { supabase } from '@/lib/supabase';
 import {
   DISTRICT_GROUPS,
   IMAGE_PRESETS,
-  fetchDynamicCategories,
-  formatCategoryOptions,
+  formatPrimaryCategoryOptions,
   getCanonicalCategory,
   type DynamicCategoryItem,
 } from '@/lib/taxonomy-options';
@@ -62,8 +61,8 @@ export default function EditArticlePage() {
   // Image mode state & live preview
   const [hasFeaturedImage, setHasFeaturedImage] = useState(true);
   const [imageUrl, setImageUrl] = useState('');
-  const [categories, setCategories] = useState<DynamicCategoryItem[]>(() => formatCategoryOptions([]));
-  const [selectedCategory, setSelectedCategory] = useState('Local');
+  const [categories, setCategories] = useState<DynamicCategoryItem[]>(() => formatPrimaryCategoryOptions());
+  const [selectedCategory, setSelectedCategory] = useState('Local News');
   const [selectedDistrict, setSelectedDistrict] = useState('');
   const [authorDisplayName, setAuthorDisplayName] = useState('');
 
@@ -152,35 +151,34 @@ export default function EditArticlePage() {
       setSelectedDistrict(a.district || '');
       setAuthorDisplayName(a.author_display_name || TRUSTED_CORRESPONDENTS[0].name);
 
-      // Load dynamic categories from database, ensuring article's current category is retained
-      try {
-        const dynamicCats = await fetchDynamicCategories(supabase, true);
-        const canonical = getCanonicalCategory(a.category);
-        const matched = dynamicCats.find(
-          (c) =>
-            c.value.toLowerCase() === (a.category || '').toLowerCase() ||
-            c.value.toLowerCase() === canonical.name.toLowerCase() ||
-            c.slug.toLowerCase() === canonical.slug.toLowerCase()
-        );
-        if (matched) {
-          setSelectedCategory(matched.value);
-        } else if (a.category) {
-          dynamicCats.unshift({
+      // Only offer the 4 primary editorial categories (Local News, Leh News, National, International),
+      // while preserving an older article's rotated sub-category if it has already transitioned after 24h.
+      const primaryCats = formatPrimaryCategoryOptions();
+      const canonical = getCanonicalCategory(a.category);
+      const matched = primaryCats.find(
+        (c) =>
+          c.value.toLowerCase() === (a.category || '').toLowerCase() ||
+          c.value.toLowerCase() === canonical.name.toLowerCase() ||
+          c.slug.toLowerCase() === canonical.slug.toLowerCase()
+      );
+      if (matched) {
+        setCategories(primaryCats);
+        setSelectedCategory(matched.value);
+      } else if (a.category) {
+        setCategories([
+          {
             value: a.category,
-            label: `${a.category} (Current)`,
-            slug: a.category.toLowerCase().replace(/\s+/g, '-'),
-            description: 'Assigned article category',
+            label: `${a.category} (Rotated Sub-Category)`,
+            slug: canonical.slug,
+            description: 'Automatically rotated sub-category after 24 hours',
             is_active: true,
-          });
-          setSelectedCategory(a.category);
-        } else {
-          setSelectedCategory('General');
-        }
-        if (dynamicCats && dynamicCats.length > 0) {
-          setCategories(dynamicCats);
-        }
-      } catch (catErr) {
-        console.warn('Failed to load dynamic categories:', catErr);
+          },
+          ...primaryCats,
+        ]);
+        setSelectedCategory(a.category);
+      } else {
+        setCategories(primaryCats);
+        setSelectedCategory('Local News');
       }
 
       setIsAuthorized(true);
