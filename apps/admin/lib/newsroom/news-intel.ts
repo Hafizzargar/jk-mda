@@ -302,6 +302,13 @@ export const OFFICIAL_NEWS_FEEDS: OfficialNewsFeed[] = [
     region: 'Global Desk',
     category: 'International',
   },
+  {
+    name: 'TRT World',
+    url: 'https://www.trtworld.com/feed/rss.xml',
+    priorityTier: 4,
+    region: 'Global Desk',
+    category: 'International',
+  },
 ];
 
 export const FALLBACK_FREE_MODELS = [

@@ -22,9 +22,24 @@ function ArticlesPageContent() {
   const can = (permission: string) => permissions.includes(permission);
 
   useEffect(() => {
+    const AUTH_CACHE_KEY = 'kjcpl_admin_articles_auth_v1';
+    try {
+      const raw = sessionStorage.getItem(AUTH_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { permissions?: string[]; cachedAt?: number };
+        if (Array.isArray(parsed.permissions) && typeof parsed.cachedAt === 'number' && Date.now() - parsed.cachedAt < 120_000) {
+          setPermissions(parsed.permissions);
+          setIsAuthorized(true);
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+
     async function checkAuth() {
       const { data, error } = await supabase.auth.getSession();
       if (error || !data.session) {
+        sessionStorage.removeItem(AUTH_CACHE_KEY);
         setAuthStatus('Sign in required.');
         setIsAuthorized(false);
         return;
@@ -56,8 +71,14 @@ function ArticlesPageContent() {
         }
       }
 
-      setPermissions((permResult.data as string[] | null) ?? []);
+      const nextPermissions = (permResult.data as string[] | null) ?? [];
+      setPermissions(nextPermissions);
       setIsAuthorized(true);
+      try {
+        sessionStorage.setItem(AUTH_CACHE_KEY, JSON.stringify({ permissions: nextPermissions, cachedAt: Date.now() }));
+      } catch {
+        // ignore quota errors
+      }
 
       try {
         const res = await fetch('/api/social/status', {

@@ -38,7 +38,7 @@ export type HistoryArticle = {
 
 type TopicMode = 'news' | 'civic' | 'all';
 
-const DEFAULT_PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 10;
 
 const RETRACTION_REASON_PRESETS = [
   'Reported as fake / false news',

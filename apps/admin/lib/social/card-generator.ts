@@ -432,7 +432,32 @@ export function renderSocialCardElement(options: SocialCardOptions): React.React
     content: options.content,
   });
   const districtLabel = editorial.cardDistrict;
+This list shows more than the earlier screenshots, and the URLs fall into three groups.
 
+1. Real articles that should be indexed (the main problem)
+
+Most of the list is news articles, such as /en/local/the-riemann-hypothesis-yddy, /en/national/40-45-shz7 and /en/problems/dgp-inaugurates-...-pe6q. They span several sections and were crawled from Nov 29 to Dec 8, so the noindex is persistent and comes from a shared template. It is not a one-time glitch.
+
+One thing to check is whether your app sets noindex in the initial HTML and removes it with JavaScript after the article loads. This is common with React Helmet or a client-side SEO component that has a default noindex placeholder. If the raw HTML contains noindex, Google can honor it without ever running your JavaScript. To test, open the article, press Ctrl+U (View Source, not Inspect) and search for noindex. If it appears there, that is your bug. The default should be index, follow, or the tag should be omitted entirely.
+
+2. Duplicate articles
+
+unsafe-fruits-vegetables-eix5 and unsafe-fruits-vegetables-ugie share the same slug with different random suffixes. Your CMS or publishing flow is probably creating two URLs for one story. That likely explains your first email, "Google chose different canonical than user." Pick one URL per story and have the other 301 redirect to it, or give both the same canonical. Also check whether the same article is reachable both with and without the /en/ prefix (like the /international/... URL you saw earlier). If so, that is another source of duplicates.
+
+3. URLs where noindex is probably fine
+
+/en/category/local?limit=6&page=19 is a deep paginated page with query parameters. Keeping it out of the index is harmless, as long as your sitemap and internal links point to the clean category URL.
+https://www.kjcpl.site/& is a junk URL, most likely from a broken link with a stray & in an href. Find where that link comes from (check the referring page in URL Inspection) and fix it.
+
+Suggested order
+
+Fix the global robots default so articles output index, follow in the server-rendered HTML.
+Add a self-referencing canonical on every article (full https://www.kjcpl.site/... URL, same format everywhere).
+Fix the duplicate-slug problem and redirect extra versions to one canonical URL.
+Generate a sitemap that lists only the canonical article URLs, then resubmit it in Search Console (it showed a processing error earlier).
+Run Test Live URL on two or three articles to confirm the noindex is gone, then click Validate Fix on this "Excluded by 'noindex' tag" issue.
+
+If you paste the file that sets your meta tags (layout, head component, or SEO helper) from your repo, I can point to the exact line causing the noindex.
   const rawDomain = (websiteDomain || 'kjcpl.site')
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '');

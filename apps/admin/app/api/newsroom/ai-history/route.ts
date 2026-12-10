@@ -136,7 +136,7 @@ export async function GET(request: Request) {
       .select('id, actor_profile_id, action, target_type, target_id, result, reason, details, created_at')
       .or('action.like.ai_newsroom.%,action.eq.ai_draft.approved_and_published')
       .order('created_at', { ascending: false })
-      .limit(download ? 1000 : 400);
+      .limit(download ? 1000 : 160);
 
     if (sinceIso) {
       query = query.gte('created_at', sinceIso);

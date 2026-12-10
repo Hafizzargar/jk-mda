@@ -72,7 +72,10 @@ export async function POST(request: Request) {
       if (!district && aiResult.suggestedDistrict) {
         finalDistrict = aiResult.suggestedDistrict;
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.name === 'DuplicateTopicError' || error?.message?.includes('Duplicate topic detected')) {
+        return Response.json({ error: error.message }, { status: 409 });
+      }
       console.warn('[ArticlesAPI] Optional AI rewrite skipped or failed during manual article creation, preserving user content:', error);
     }
 

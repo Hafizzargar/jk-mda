@@ -232,24 +232,30 @@ export async function GET(request: Request) {
       return Response.json({ error: error.message }, { status: 500 });
     }
 
+    const canReusePendingCount = status === 'pending' && !query && (!category || category === 'all');
+
     const [
       { count: pendingCount },
-      { count: rewriteNewsCount },
+      { count: queriedRewriteNewsCount },
       { count: autoApprovingCount },
       { count: readyCount },
       { count: approvedCount },
       { count: rejectedCount },
+      fbSettings,
+      breaker,
     ] = await Promise.all([
       service.from('ai_drafts')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'pending')
         .or('claims->>auto_approved.is.null,claims->>auto_approved.eq.false')
         .or(freshnessFilter),
-      service.from('ai_drafts')
-        .select('id', { count: 'exact', head: true })
-        .in('status', ['pending', 'ready'])
-        .or('status.eq.ready,claims->>auto_approved.is.null,claims->>auto_approved.eq.false')
-        .or(freshnessFilter),
+      canReusePendingCount
+        ? Promise.resolve({ count })
+        : service.from('ai_drafts')
+            .select('id', { count: 'exact', head: true })
+            .in('status', ['pending', 'ready'])
+            .or('status.eq.ready,claims->>auto_approved.is.null,claims->>auto_approved.eq.false')
+            .or(freshnessFilter),
       service.from('ai_drafts')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'pending')
@@ -265,7 +271,10 @@ export async function GET(request: Request) {
       service.from('ai_drafts')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'rejected'),
+      getFacebookSettings(service),
+      isGeminiInCooldown(service),
     ]);
+    const rewriteNewsCount = queriedRewriteNewsCount;
 
     const autoApprovalEnabled = Boolean(settingsRow?.value?.auto_publish_enabled);
     const autoApproveIntervalMinutes = resolveAutoApproveIntervalMinutes(settingsRow?.value);
@@ -280,10 +289,6 @@ export async function GET(request: Request) {
       : lastAutoScanAt && Number.isFinite(Date.parse(lastAutoScanAt))
       ? new Date(Date.parse(lastAutoScanAt) + autoApproveIntervalMinutes * 60 * 1000).toISOString()
       : null;
-    const [fbSettings, breaker] = await Promise.all([
-      getFacebookSettings(service),
-      isGeminiInCooldown(service),
-    ]);
     const autoFbEnabled = Boolean(fbSettings.auto_post_enabled);
 
     // Compute live Gemini AI status and circuit breaker telemetry
@@ -322,19 +327,27 @@ export async function GET(request: Request) {
     const articleByUrl = new Map<string, any>();
     const articleByTitle = new Map<string, any>();
     if (approvedDrafts.length > 0) {
-      const [{ data: urlMatched }, { data: recentMatched }] = await Promise.all([
-        sourceUrls.length > 0
-          ? service
-              .from('articles')
-              .select('id, title, slug, status, category, district, featured_image_url, author_display_name, published_at, created_at, updated_at, source_url')
-              .in('source_url', sourceUrls)
-          : Promise.resolve({ data: [] as any[] }),
-        service
-          .from('articles')
-          .select('id, title, slug, status, category, district, featured_image_url, author_display_name, published_at, created_at, updated_at, source_url')
-          .order('created_at', { ascending: false })
-          .limit(250),
-      ]);
+      const { data: urlMatched } = sourceUrls.length > 0
+        ? await service
+            .from('articles')
+            .select('id, title, slug, status, category, district, featured_image_url, author_display_name, published_at, created_at, updated_at, source_url')
+            .in('source_url', sourceUrls)
+        : { data: [] as any[] };
+
+      const matchedUrlSet = new Set(
+        (urlMatched || []).map((art: any) => (typeof art.source_url === 'string' ? art.source_url.trim() : '')).filter(Boolean)
+      );
+      const hasUnmatchedByUrl = approvedDrafts.some(
+        (d) => !d.source_url || !matchedUrlSet.has(String(d.source_url).trim())
+      );
+
+      const { data: recentMatched } = hasUnmatchedByUrl
+        ? await service
+            .from('articles')
+            .select('id, title, slug, status, category, district, featured_image_url, author_display_name, published_at, created_at, updated_at, source_url')
+            .order('created_at', { ascending: false })
+            .limit(60)
+        : { data: [] as any[] };
 
       for (const art of [...(urlMatched || []), ...(recentMatched || [])]) {
         if (typeof art.source_url === 'string' && art.source_url.trim() && !articleByUrl.has(art.source_url.trim())) {

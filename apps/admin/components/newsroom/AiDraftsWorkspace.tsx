@@ -165,7 +165,6 @@ export function AiDraftsWorkspace({
     }
     return 10;
   });
-  const [currentTime, setCurrentTime] = useState<number>(Date.now());
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -264,15 +263,10 @@ export function AiDraftsWorkspace({
   const [actionLoading, setActionLoading] = useState<Record<string, 'approve' | 'reject' | 'convert_to_draft' | 'schedule_auto' | 'rewrite_ai' | 'convert_with_gemini' | 'reopen' | null>>({});
   const [activeLangTab, setActiveLangTab] = useState<Record<string, 'en' | 'hi' | 'ur'>>({});
 
-  // 1-second live countdown ticker
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(Date.now());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   const syncInProgressRef = useRef(false);
+  const accessTokenRef = useRef<string | null>(null);
+  const draftsAbortRef = useRef<AbortController | null>(null);
+  const draftsRequestSeqRef = useRef(0);
 
   const autoBatchRunningRef = useRef(false);
   const lastAutoScanAtRef = useRef<string | null>(null);
@@ -524,11 +518,23 @@ export function AiDraftsWorkspace({
     }
 
     try {
+      if (draftsAbortRef.current) {
+        draftsAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      draftsAbortRef.current = controller;
+      const requestSeq = ++draftsRequestSeqRef.current;
+
       if (!cached) setLoading(true);
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) {
-        router.push('/login');
-        return;
+      let token = accessTokenRef.current;
+      if (!token) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData.session) {
+          router.push('/login');
+          return;
+        }
+        token = sessionData.session.access_token;
+        accessTokenRef.current = token;
       }
 
       const params = new URLSearchParams();
@@ -538,10 +544,13 @@ export function AiDraftsWorkspace({
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
 
       const res = await fetch(`/api/newsroom/ai-drafts?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
+      if (requestSeq !== draftsRequestSeqRef.current) return;
 
       const data = await res.json();
+      if (requestSeq !== draftsRequestSeqRef.current) return;
       if (data.tableReady === false) {
         setTableReady(false);
         setMigrationSql(data.migrationSql || '');
@@ -612,7 +621,8 @@ export function AiDraftsWorkspace({
           // ignore quota errors
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading AI drafts:', err);
       toast.error('Failed to load drafts from server.');
     } finally {
@@ -1889,14 +1899,6 @@ export function AiDraftsWorkspace({
   });
 
   const activeDraft = drafts.find((d) => d.id === selectedDraftId) || filteredDrafts[0] || null;
-  const nextTakeTargetMs = computeNextAutoTakeTargetMs({
-    autoApprovalEnabled,
-    intervalMinutes: autoApproveIntervalMinutes,
-    lastAutoScanAt,
-    nextAutoScanAt,
-    nowMs: currentTime,
-  });
-  const nextTakeRemainingSeconds = getRemainingSecondsToNextTake(nextTakeTargetMs, currentTime);
 
   return (
     <div className="mx-auto max-w-7xl px-2 py-2 sm:px-3 sm:py-3 space-y-4">
@@ -2007,20 +2009,13 @@ export function AiDraftsWorkspace({
               <option value={1440}>24 hours</option>
             </select>
 
-            {autoApprovalEnabled && nextTakeRemainingSeconds !== null && (
-              <span
-                data-testid="auto-take-countdown"
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-100/90 dark:bg-emerald-900/60 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-950 dark:text-emerald-200 tabular-nums whitespace-nowrap"
-                title="Live countdown until Auto-approve next scans feeds and takes fresh news"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>
-                  {isTogglingAutoApproval || nextTakeRemainingSeconds === 0
-                    ? 'Taking news...'
-                    : `Next in ${formatTakeCountdown(nextTakeRemainingSeconds)}`}
-                </span>
-              </span>
-            )}
+            <NextAutoTakeCountdown
+              autoApprovalEnabled={autoApprovalEnabled}
+              intervalMinutes={autoApproveIntervalMinutes}
+              lastAutoScanAt={lastAutoScanAt}
+              nextAutoScanAt={nextAutoScanAt}
+              isTogglingAutoApproval={isTogglingAutoApproval}
+            />
 
             <label
               htmlFor="auto-approve-delay-minutes"
@@ -2670,13 +2665,7 @@ export function AiDraftsWorkspace({
               }
 
               if (activeTab === 'auto_approving') {
-                const countdown = getDraftCountdown(draft, currentTime);
-                return (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/80 border border-amber-200 dark:border-amber-800/80 px-2.5 py-1 rounded-lg whitespace-nowrap">
-                    <span className="inline-block animate-spin text-[11px]">⏱️</span>
-                    <span>{Math.floor(countdown.secondsLeft / 60)}m {countdown.secondsLeft % 60}s</span>
-                  </span>
-                );
+                return <DraftScheduledCountdown draft={draft} />;
               }
 
               if (draft.status === 'approved') {
@@ -3667,5 +3656,77 @@ export function AiDraftsWorkspace({
         </div>
       )}
     </div>
+  );
+}
+
+/** Isolated 1-second timer so the full Newsroom Desk workspace never re-renders every second. */
+function NextAutoTakeCountdown({
+  autoApprovalEnabled,
+  intervalMinutes,
+  lastAutoScanAt,
+  nextAutoScanAt,
+  isTogglingAutoApproval,
+}: {
+  autoApprovalEnabled: boolean;
+  intervalMinutes: number;
+  lastAutoScanAt: string | null;
+  nextAutoScanAt: string | null;
+  isTogglingAutoApproval: boolean;
+}) {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!autoApprovalEnabled) return;
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [autoApprovalEnabled]);
+
+  const targetMs = computeNextAutoTakeTargetMs({
+    autoApprovalEnabled,
+    intervalMinutes,
+    lastAutoScanAt,
+    nextAutoScanAt,
+    nowMs,
+  });
+  const remainingSeconds = getRemainingSecondsToNextTake(targetMs, nowMs);
+
+  if (!autoApprovalEnabled || remainingSeconds === null) return null;
+
+  return (
+    <span
+      data-testid="auto-take-countdown"
+      className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-100/90 dark:bg-emerald-900/60 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-950 dark:text-emerald-200 tabular-nums whitespace-nowrap"
+      title="Live countdown until Auto-approve next scans feeds and takes fresh news"
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+      <span>
+        {isTogglingAutoApproval || remainingSeconds === 0
+          ? 'Taking news...'
+          : `Next in ${formatTakeCountdown(remainingSeconds)}`}
+      </span>
+    </span>
+  );
+}
+
+/** Isolated 1-second timer for individual scheduled auto-approve rows. */
+function DraftScheduledCountdown({ draft }: { draft: AIDraft }) {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const countdown = getDraftCountdown(draft, nowMs);
+
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/80 border border-amber-200 dark:border-amber-800/80 px-2.5 py-1 rounded-lg whitespace-nowrap">
+      <span className="inline-block animate-spin text-[11px]">⏱️</span>
+      <span>{Math.floor(countdown.secondsLeft / 60)}m {countdown.secondsLeft % 60}s</span>
+    </span>
   );
 }
