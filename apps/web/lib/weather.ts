@@ -220,9 +220,9 @@ async function refreshWeatherInBackground(): Promise<void> {
       try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&current_weather=true`;
         const res = await fetch(url, {
-          next: { revalidate: 600 },
+          next: { revalidate: 3600 }, // 1 hour caching
           headers: { 'User-Agent': 'KJCPL-Regional-Telemetry/1.0' },
-          signal: AbortSignal.timeout(3500),
+          signal: AbortSignal.timeout(8000), // Extended timeout to 8 seconds
         });
 
         if (!res.ok) {

@@ -4,7 +4,7 @@ services:
     env: node
     plan: free
     # Run from the root of the monorepo to properly link workspace packages
-    buildCommand: npm install -g pnpm && pnpm install && pnpm --filter @kjin/web build
+    buildCommand: npm install -g pnpm && pnpm config set store-dir /opt/render/.pnpm-store && NODE_OPTIONS="--max-old-space-size=4096" pnpm install && pnpm --filter @kjin/web build
     startCommand: apps/web/node_modules/.bin/next start apps/web -p $PORT
     envVars:
       - key: NODE_VERSION
