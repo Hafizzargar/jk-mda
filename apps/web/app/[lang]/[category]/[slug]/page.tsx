@@ -417,7 +417,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     rawParamCategory !== articleCategorySlug ||
     (resolvedParams.lang && resolvedParams.lang !== 'en')
   ) {
-    permanentRedirect(`/en/${targetCategory}/${canonicalSlug}`);
+    redirect(`/en/${targetCategory}/${canonicalSlug}`);
   }
 
   const [brandSettings, navbarSettings, contactSettings, telemetry] = await Promise.all([
